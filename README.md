@@ -854,7 +854,12 @@ Token Secret as sensitive as an API key that can move money.
   earn separately vs. after trading (usually close — the same figs are bought either
   way — so the real win is one copy ready now and fewer items to chase), what was paid
   (pooled, split across the copies by value as cost basis) with profit/ROI, a "Make … the
-  complete one" button per other copy and "Break up". (An earlier version merged pieces
+  complete one" button per other copy and "Break up". A small **⇄ icon** at the right of
+  a card's head (collapsed or open; hover/long-press says "Could combine with
+  75192-2_SW: …") marks a copy the app would pair with another — the same test as the
+  hint (`sortComboSuggestion`). It shows on undecided and decided sets alike (setting
+  **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
+  marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
 - **Ready to sell → Add Inventory** — a "Send these sets to Add Inventory…" button
   under the Ready to sell list puts each set there as a row to review (confirmation
