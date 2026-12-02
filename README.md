@@ -856,8 +856,16 @@ Token Secret as sensitive as an API key that can move money.
   (pooled, split across the copies by value as cost basis) with profit/ROI, a "Make … the
   complete one" button per other copy and "Break up". A small **⇄ icon** at the right of
   a card's head (collapsed or open; hover/long-press says "Could combine with
-  75192-2_SW: …") marks a copy the app would pair with another — the same test as the
-  hint (`sortComboSuggestion`). It shows on undecided and decided sets alike (setting
+  75300-2_SW: 75300-1_SW gets 2 figs (f3, f4) from 75300-2_SW — saves buying 5 items,
+  complete") is a *recommendation*, not just a possibility (`sortComboSuggestion`). Moving
+  the same figs between copies doesn't change their total worth, so a pair is only
+  advised when trading leaves **fewer figs / manuals to buy** across the copies that
+  would be sold complete (e.g. the donor was going to bulk or as-is anyway, or its
+  manual is what the other copy would have bought), or earns at least the "Suggest
+  combining" amount, and never costs more than $1. So a copy that's already complete
+  isn't raided just to shift its shortage onto another copy, and three complete copies
+  aren't offered to each other; with several candidates the one that saves the most
+  buying wins. The icon shows on undecided and decided sets alike (setting
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)

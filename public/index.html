@@ -11306,7 +11306,15 @@
       return { entry: ms[i], clone: c, a: a };
     });
     var after = items.reduce(function (n, it) { return n + it.a.best.net; }, 0);
-    var baseline = ms.reduce(function (n, m) { return n + analyzeSortEntry(m, st).best.net; }, 0);
+    var befores = ms.map(function (m) { return analyzeSortEntry(m, st); });
+    var baseline = befores.reduce(function (n, b) { return n + b.best.net; }, 0);
+    // What's left to buy (figs, plus a manual) for the copies that would be
+    // sold complete — trading the same figs around only helps if this drops.
+    var buys = function (e, a) {
+      return a.best.key === "set" && a.best.variant !== "asis" ? a.parts.missingCount + (sortNum(e.manual) === 0 ? 1 : 0) : 0;
+    };
+    var buyBefore = ms.reduce(function (n, m, i) { return n + buys(m, befores[i]); }, 0);
+    var buyAfter = items.reduce(function (n, it) { return n + buys(it.clone, it.a); }, 0);
     // what was paid, pooled and split by value
     var paids = ms.map(sortPaidOf).filter(function (v) { return v !== null; });
     var paidKnown = paids.length > 0;
@@ -11323,6 +11331,7 @@
       members: ms, target: target, targetClone: tc, items: items, moves: given,
       baseline: baseline, after: after, gain: after - baseline,
       completes: cnt.need > 0 && cnt.have >= cnt.need,
+      buyBefore: buyBefore, buyAfter: buyAfter, buySaved: buyBefore - buyAfter,
       paid: paid, paidKnown: paidKnown, profit: after - paid, roi: paid > 0 ? (after - paid) / paid : null,
       label: sortSetLabel(target),
     };
@@ -11357,6 +11366,13 @@
     return Math.abs(g) < 0.005 ? "$0.00" : (g > 0 ? "+" : "") + sortMoney(g);
   }
 
+  function sortComboWhyText(r) {
+    var bits = [];
+    if (r.buySaved > 0) bits.push("saves buying " + r.buySaved + " item" + (r.buySaved === 1 ? "" : "s"));
+    if (r.completes && r.buySaved > 0) bits.push("complete");
+    return bits.length ? " — " + bits.join(", ") : "";
+  }
+
   function sortComboMoveText(r, mv) {
     var n = mv.figs.reduce(function (s, f) { return s + f.qty; }, 0), bits = [];
     if (n) bits.push(n + " fig" + (n === 1 ? "" : "s") + " (" + mv.figs.map(function (f) { return f.itemNo + (f.qty > 1 ? " x" + f.qty : ""); }).join(", ") + ")");
@@ -11375,19 +11391,21 @@
     }).map(function (x) {
       var r = sortComboResult({ id: "pair", members: [e, x] });
       return { entry: x, gain: r.gain, r: r };
-    }).sort(function (u, v) { return v.gain - u.gain; });
+    }).sort(function (u, v) { return (v.r.buySaved - u.r.buySaved) || (v.gain - u.gain); });
   }
 
   // The other copy the app would pair this one with, or null. Trading the same
-  // figs between copies seldom changes the total much — the point is one copy
-  // ready to sell. So it's offered when it completes a copy (or earns real
-  // money) without costing anything. Sets kept in the collection never are.
+  // figs between copies doesn't change their total worth, so it's only advised
+  // when it really helps: fewer figs / manuals left to buy (e.g. a manual or the
+  // missing figs come from a copy that's going to bulk or as-is anyway), or
+  // real money — and never at a loss. A complete copy is never raided just to
+  // move its shortage elsewhere (that adds to what's left to buy). Sets kept in
+  // the collection never are.
   function sortComboSuggestion(e) {
     if (e.status !== "ready" || e.decision === "combine" || e.decision === "keep") return null;
-    var best = sortComboCandidates(e)[0];
-    if (!best || !best.r.moves.length) return null;
-    if (best.gain < -1 || !(best.r.completes || best.gain >= sortSettings.comboMinGain)) return null;
-    return best;
+    return sortComboCandidates(e).filter(function (c) {
+      return c.r.moves.length && c.gain >= -1 && (c.r.buySaved > 0 || c.gain >= sortSettings.comboMinGain);
+    })[0] || null;
   }
 
   // A small icon on the card head (collapsed or not) when the app would
@@ -11396,7 +11414,7 @@
     if (e.decision && !(sortSettings.comboIconDecided > 0)) return "";
     var best = sortComboSuggestion(e);
     if (!best) return "";
-    var tip = "Could combine with " + sortSetLabel(best.entry) + ": " + sortComboMoveText(best.r, best.r.moves[0]) + (best.r.completes ? " — complete" : "");
+    var tip = "Could combine with " + sortSetLabel(best.entry) + ": " + sortComboMoveText(best.r, best.r.moves[0]) + sortComboWhyText(best.r);
     return '<span class="sort-combo-icon" role="img" title="' + escapeHtml(tip) + '" aria-label="' + escapeHtml(tip) + '">⇄</span>';
   }
 
@@ -11427,7 +11445,7 @@
     var best = sortComboSuggestion(e);
     if (!best) return "";
     return '<div class="sort-combo sort-combo-hint"><div>Could combine with <b>' + escapeHtml(sortSetLabel(best.entry)) + '</b>: '
-      + escapeHtml(sortComboMoveText(best.r, best.r.moves[0])) + (best.r.completes ? ' — complete' : '') + ' · <b class="' + (best.gain > 0.005 ? 'sort-good' : '') + '">' + sortGainText(best.gain) + ' vs separately</b></div>'
+      + escapeHtml(sortComboMoveText(best.r, best.r.moves[0]) + sortComboWhyText(best.r)) + ' · <b class="' + (best.gain > 0.005 ? 'sort-good' : '') + '">' + sortGainText(best.gain) + ' vs separately</b></div>'
       + '<button type="button" class="reset-btn" data-act="combo-hint" data-id="' + escapeHtml(e.id) + '" data-with="' + escapeHtml(best.entry.id) + '">Combine</button></div>';
   }
 
