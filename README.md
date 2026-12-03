@@ -865,7 +865,12 @@ Token Secret as sensitive as an API key that can move money.
   combining" amount, and never costs more than $1. So a copy that's already complete
   isn't raided just to shift its shortage onto another copy, and three complete copies
   aren't offered to each other; with several candidates the one that saves the most
-  buying wins. The icon shows on undecided and decided sets alike (setting
+  buying wins. A **looser mode** (setting **Also suggest swaps that just complete a
+  copy**, 1 = yes by default, 0 = only the strict rule above) also offers a pair when
+  one copy would end up with every fig it was missing even though the buying only moves
+  between the two ("completes it; buying only moves between the copies"), provided it
+  costs no more than half the "Suggest combining" amount and the other copy wasn't
+  already complete. The icon shows on undecided and decided sets alike (setting
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)

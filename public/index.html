@@ -9577,6 +9577,7 @@
     condFair: 80,
     condPoor: 60,
     comboMinGain: 10,       // suggest combining copies of a set when it earns at least this much more
+    comboLoose: 1,          // 1 = also suggest swaps that just complete a copy (buying stays the same), 0 = only when it cuts buying or earns
     comboIconDecided: 1,    // 1 = the combine icon also shows on sets already given a decision, 0 = only on undecided ones
     demandWeightPct: 20,    // how far demand can tip a route's value: ±this % at the extremes (0 = ignore demand)
     // Where a card's numbers turn green (at or above "Good") and yellow (at or
@@ -9598,6 +9599,7 @@
     { key: "condFair", label: "Fig worth, Fair", suffix: "%", step: "1" },
     { key: "condPoor", label: "Fig worth, Poor", suffix: "%", step: "1" },
     { key: "comboMinGain", label: "Suggest combining when it earns at least", suffix: "$ more", step: "1" },
+    { key: "comboLoose", label: "Also suggest swaps that just complete a copy", suffix: "1 = yes, 0 = only when it saves", step: "1" },
     { key: "comboIconDecided", label: "Combine icon on decided sets", suffix: "1 = yes, 0 = only undecided", step: "1" },
     { key: "demandWeightPct", label: "Demand tips the pick by up to", suffix: "% of a route’s value", step: "1" },
     { key: "bandValueGood", label: "Value: green at", suffix: "$", step: "1" },
@@ -11324,6 +11326,7 @@
       var tot = vals.reduce(function (a, b) { return a + b; }, 0);
       items.forEach(function (it, i) { it.clone.paid = Math.round(100 * paid * (tot > 0 ? vals[i] / tot : 1 / items.length)) / 100; });
     }
+    var figsDone = function (e) { var c = sortFigCounts(e); return c.need > 0 && c.have >= c.need; };
     var given = moves.filter(function (mv) { return mv.figs.length || mv.manual || mv.box; });
     var cnt = sortFigCounts(tc);
     tc._from = given.map(function (mv) { return sortSetLabel(mv.from); });
@@ -11332,6 +11335,9 @@
       baseline: baseline, after: after, gain: after - baseline,
       completes: cnt.need > 0 && cnt.have >= cnt.need,
       buyBefore: buyBefore, buyAfter: buyAfter, buySaved: buyBefore - buyAfter,
+      // the target had figs missing and now has them all, without raiding a
+      // copy that was already complete
+      completedNew: !figsDone(target) && figsDone(tc) && !given.some(function (mv) { return figsDone(mv.from); }),
       paid: paid, paidKnown: paidKnown, profit: after - paid, roi: paid > 0 ? (after - paid) / paid : null,
       label: sortSetLabel(target),
     };
@@ -11370,6 +11376,7 @@
     var bits = [];
     if (r.buySaved > 0) bits.push("saves buying " + r.buySaved + " item" + (r.buySaved === 1 ? "" : "s"));
     if (r.completes && r.buySaved > 0) bits.push("complete");
+    else if (r.completedNew) bits.push("completes it; buying only moves between the copies");
     return bits.length ? " — " + bits.join(", ") : "";
   }
 
@@ -11394,17 +11401,23 @@
     }).sort(function (u, v) { return (v.r.buySaved - u.r.buySaved) || (v.gain - u.gain); });
   }
 
-  // The other copy the app would pair this one with, or null. Trading the same
-  // figs between copies doesn't change their total worth, so it's only advised
-  // when it really helps: fewer figs / manuals left to buy (e.g. a manual or the
-  // missing figs come from a copy that's going to bulk or as-is anyway), or
-  // real money — and never at a loss. A complete copy is never raided just to
-  // move its shortage elsewhere (that adds to what's left to buy). Sets kept in
-  // the collection never are.
+  // The other copy the app would pair this one with, or null. Moving the same
+  // figs between copies doesn't change their total worth, so a pair is advised
+  // when trading leaves fewer figs / manuals to buy across the copies that would
+  // be sold complete (e.g. the donor was going to bulk or as-is anyway), or
+  // earns at least the "Suggest combining" amount, and never costs more than
+  // $1. With "Also suggest swaps that just complete a copy" on (the default) a
+  // pair is also offered when one copy ends up with every fig it was missing,
+  // even though the buying only moves between them, so long as it costs no more
+  // than half that amount. A copy that was already complete is never raided
+  // for that. Sets kept in the collection never are.
   function sortComboSuggestion(e) {
     if (e.status !== "ready" || e.decision === "combine" || e.decision === "keep") return null;
+    var min = sortSettings.comboMinGain, loose = sortSettings.comboLoose > 0;
     return sortComboCandidates(e).filter(function (c) {
-      return c.r.moves.length && c.gain >= -1 && (c.r.buySaved > 0 || c.gain >= sortSettings.comboMinGain);
+      if (!c.r.moves.length) return false;
+      if (c.gain >= -1 && (c.r.buySaved > 0 || c.gain >= min)) return true;
+      return loose && c.r.completedNew && c.gain >= -min / 2;
     })[0] || null;
   }
 
