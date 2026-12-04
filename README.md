@@ -881,9 +881,13 @@ Token Secret as sensitive as an API key that can move money.
   understood; imports add to what's in the box), then **Check**
   (`sortParseFigList`, `sortFigMatch`). It matches the list against the figs still
   missing on the sets in the Sort list (either version of a fig with alternates counts;
-  sets marked Part out or Keep are skipped), filling the sets closest to done first, and
-  shows each set it would help ("completes it" / "N still missing", which figs), how many
-  of the missing figs the list covers, and any figs in the list no set needs. Nothing
+  every set is checked, including ones set to Part out or Keep, since the list may be an
+  eBay lot you haven't bought yet), filling the sets closest to done first, and shows
+  each set it would help ("completes it" / "N still missing", which figs, its current
+  decision), how many of the missing figs the list covers, and any figs in the list no
+  set needs. Each set also shows how the figs would change its numbers — "Your decision,
+  Part out $358 → with these figs, Sell complete $450 (+$92)" (or the app's own pick
+  when undecided), with a count of sets that would change best route. Nothing
   changes until **Check these N off in the sets…** (confirmation first), which ticks the
   figs off, remembers which version of an alternate was found, saves, and clears the
   box — the Figs to buy / Ready to sell lists update from there.

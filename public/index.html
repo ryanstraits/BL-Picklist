@@ -807,6 +807,7 @@
   .sort-out-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
   .sort-settings { margin-top: 12px; }
   .sort-fig-textarea { width: 100%; box-sizing: border-box; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .sort-flag-inline { color: var(--text-secondary); font-size: 12px; font-weight: 400; }
   .sort-file-btn { display: inline-flex; align-items: center; cursor: pointer; }
   .sort-settings summary { cursor: pointer; font-size: 13.5px; font-weight: 600; }
   .sort-save-status { font-size: 12px; color: var(--text-secondary); min-height: 16px; margin-top: 4px; }
@@ -12151,8 +12152,11 @@
   // Paste a list (or import a CSV / text file) of figs you have or have found —
   // one per line or comma / tab separated, a quantity as "x3", "3x" or a Qty
   // column — and the app matches it against the figs the sets on this list are
-  // still missing (either version of a fig with alternates counts). Sets closest
-  // to done are filled first. Nothing changes until "Check these off".
+  // still missing (either version of a fig with alternates counts), including
+  // sets set to Part out or Keep — a lot you're thinking of buying may turn a
+  // part-out into a complete set, so each set shows how its best route would
+  // change. Sets closest to done are filled first. Nothing changes until
+  // "Check these off" (for figs you actually have).
   var sortFigListText = "", sortFigListNote = "";
   var SORT_FIG_NO = /\b(?:[a-z]{2,6}\d{2,5}[a-z]?|fig-\d{4,7})\b/gi;
 
@@ -12204,7 +12208,7 @@
     items.forEach(function (i) { supply[i.itemNo] = (supply[i.itemNo] || 0) + i.qty; });
     var asked = items.reduce(function (n, i) { return n + i.qty; }, 0);
     var entries = (sortList || []).filter(function (e) {
-      return e.figs && e.figs.length && e.status !== "loading" && e.decision !== "part" && e.decision !== "keep";
+      return e.figs && e.figs.length && e.status !== "loading";
     }).sort(function (a, b) { return sortMissingOf(a) - sortMissingOf(b); });
     var missingAll = 0, sets = [];
     entries.forEach(function (e) {
@@ -12222,7 +12226,29 @@
       });
       if (got.length) {
         var sum = got.reduce(function (n, g) { return n + g.qty; }, 0);
-        sets.push({ entry: e, got: got, before: before, after: before - sum, count: sum });
+        // What it would do to the best route (e.g. Part out → Sell complete)
+        // if these figs were in hand.
+        var route = null;
+        try {
+          var c = Object.assign({}, e);
+          c.figs = (e.figs || []).map(function (f) { return Object.assign({}, f); });
+          got.forEach(function (g) {
+            var cf = c.figs.filter(function (f) { return f.itemNo === g.fig.itemNo; })[0];
+            if (cf) cf.have = sortClamp((cf.have || 0) + g.qty, 0, cf.qty || 1);
+          });
+          var a0 = analyzeSortEntry(e, sortSettings), a1 = analyzeSortEntry(c, sortSettings);
+          var nameOf = function (a) { return a.best.key === "set" ? (a.best.variant === "asis" ? "Sell as-is" : "Sell complete") : "Part out"; };
+          if (a0.hasData && a1.hasData) {
+            // "now" is the route you've chosen when you've chosen a selling one,
+            // otherwise the app's own pick
+            var now = a0.best.net, nowName = nameOf(a0);
+            if (e.decision === "part") { now = a0.routes[1].net; nowName = "Part out"; }
+            else if (e.decision === "set") { now = a0.complete.net; nowName = "Sell complete"; }
+            else if (e.decision === "asis") { now = a0.now.net; nowName = "Sell as-is"; }
+            route = { from: nowName, to: nameOf(a1), net0: now, net1: a1.best.net, chosen: e.decision === "part" || e.decision === "set" || e.decision === "asis" };
+          }
+        } catch (err) { route = null; }
+        sets.push({ entry: e, got: got, before: before, after: before - sum, count: sum, route: route });
       }
     });
     var matched = sets.reduce(function (n, x) { return n + x.count; }, 0);
@@ -12238,11 +12264,21 @@
     }
     var m = sortFigMatch(items);
     var html = note + '<div class="sort-out-sub"><b>' + m.matched + ' of the ' + m.missingAll + ' missing fig' + (m.missingAll === 1 ? '' : 's') + '</b> on your sets ' + (m.matched === 1 ? 'is' : 'are') + ' in your list of ' + m.asked + '.</div>';
+    var flips = m.sets.filter(function (x) { return x.route && x.route.from !== x.route.to; });
+    if (flips.length) html += '<div class="sort-out-sub"><b>' + flips.length + ' set' + (flips.length === 1 ? '' : 's') + ' would change best route</b> with these figs.</div>';
     html += m.sets.map(function (x) {
-      return sortOutRow('<span class="mono">' + escapeHtml(sortSetLabel(x.entry)) + '</span> ' + escapeHtml(x.entry.name || ''),
+      var dec = SORT_DECISIONS.filter(function (d) { return d.key && d.key === x.entry.decision; })[0];
+      var routeLine = '';
+      if (x.route) {
+        var d = x.route.net1 - x.route.net0;
+        routeLine = '<br>' + (x.route.chosen ? 'Your decision, ' : 'Best route now, ') + escapeHtml(x.route.from) + ' ' + sortMoney(x.route.net0)
+          + ' → with these figs, ' + (x.route.from === x.route.to ? '' : '<b>') + escapeHtml(x.route.to) + ' ' + sortMoney(x.route.net1) + (x.route.from === x.route.to ? '' : '</b>')
+          + ' (<span class="' + (d >= 0 ? 'sort-good' : 'sort-bad') + '">' + sortGainText(d) + '</span>)';
+      }
+      return sortOutRow('<span class="mono">' + escapeHtml(sortSetLabel(x.entry)) + '</span> ' + escapeHtml(x.entry.name || '') + ' <span class="sort-flag-inline">· ' + (dec ? escapeHtml(dec.label) : 'undecided') + '</span>',
         x.after === 0 ? 'completes it' : (x.after + ' still missing'),
         x.got.map(function (g) { return '<span class="mono">' + escapeHtml(g.itemNo) + '</span>' + (g.qty > 1 ? ' ×' + g.qty : '') + ' ' + escapeHtml(g.name); }).join(', ')
-        + ' · was missing ' + x.before);
+        + ' · was missing ' + x.before + routeLine);
     }).join('');
     if (!m.sets.length) html += '<div class="sort-out-sub">None of those figs are missing from your sets.</div>';
     if (m.spare.length) {
@@ -12254,7 +12290,7 @@
 
   function sortFigMatchPanelHtml() {
     return '<details class="sort-settings" id="sortFigMatch"' + (sortFigListText.trim() || sortFigListNote ? ' open' : '') + '><summary>🔎 Check a fig list against missing figs</summary>'
-      + '<div class="manage-inventory-hint">Paste figs (one per line, or comma / tab separated; “x3” or a Qty column for more than one) or import a CSV. Nothing changes until you confirm.</div>'
+      + '<div class="manage-inventory-hint">Paste figs (one per line, or comma / tab separated; “x3” or a Qty column for more than one) or import a CSV — e.g. an eBay lot you’re considering. Every set is checked, including Part out and Keep, and shows how its best route would change. Nothing changes until you confirm.</div>'
       + '<textarea id="sortFigListText" class="sort-fig-textarea" rows="5" placeholder="sw0927&#10;sw0100, 2&#10;hp123 x3" autocomplete="off" spellcheck="false">' + escapeHtml(sortFigListText) + '</textarea>'
       + '<div class="sort-out-actions">'
       + '<button type="button" class="reset-btn" id="sortFigCheckBtn">Check</button>'
@@ -12273,7 +12309,7 @@
     var m = sortFigMatch(sortParseFigList(sortFigListText));
     if (!m.sets.length) return;
     var done = m.sets.filter(function (x) { return x.after === 0; }).length;
-    if (!window.confirm("Check off " + m.matched + " fig" + (m.matched === 1 ? "" : "s") + " in " + m.sets.length + " set" + (m.sets.length === 1 ? "" : "s") + (done ? " (" + done + " would be complete)" : "") + "?")) return;
+    if (!window.confirm("Check off " + m.matched + " fig" + (m.matched === 1 ? "" : "s") + " in " + m.sets.length + " set" + (m.sets.length === 1 ? "" : "s") + (done ? " (" + done + " would be complete)" : "") + "?\nOnly do this for figs you actually have — decisions stay as they are.")) return;
     m.sets.forEach(function (x) {
       x.got.forEach(function (g) {
         var f = g.fig;
