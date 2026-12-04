@@ -874,6 +874,19 @@ Token Secret as sensitive as an API key that can move money.
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
+- **Check a fig list against missing figs (Dec 4, 2026)** — a "🔎 Check a fig list
+  against missing figs" panel at the top of the Sort page. Paste figs (one per line, or
+  comma / tab / semicolon separated; a quantity as "x3", "3x" or a Qty column; extra
+  text like names is ignored) or **Import CSV…** (a header row with a Qty column is
+  understood; imports add to what's in the box), then **Check**
+  (`sortParseFigList`, `sortFigMatch`). It matches the list against the figs still
+  missing on the sets in the Sort list (either version of a fig with alternates counts;
+  sets marked Part out or Keep are skipped), filling the sets closest to done first, and
+  shows each set it would help ("completes it" / "N still missing", which figs), how many
+  of the missing figs the list covers, and any figs in the list no set needs. Nothing
+  changes until **Check these N off in the sets…** (confirmation first), which ticks the
+  figs off, remembers which version of an alternate was found, saves, and clears the
+  box — the Figs to buy / Ready to sell lists update from there.
 - **Ready to sell → Add Inventory** — a "Send these sets to Add Inventory…" button
   under the Ready to sell list puts each set there as a row to review (confirmation
   first; nothing reaches BrickLink until it's submitted in Add Inventory). Each row is a

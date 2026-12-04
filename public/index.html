@@ -806,6 +806,8 @@
   .sort-out-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .sort-out-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
   .sort-settings { margin-top: 12px; }
+  .sort-fig-textarea { width: 100%; box-sizing: border-box; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .sort-file-btn { display: inline-flex; align-items: center; cursor: pointer; }
   .sort-settings summary { cursor: pointer; font-size: 13.5px; font-weight: 600; }
   .sort-save-status { font-size: 12px; color: var(--text-secondary); min-height: 16px; margin-top: 4px; }
   .item-type-tag.sale-tag {
@@ -12144,6 +12146,151 @@
     return '<datalist id="sortThemeCodes">' + opts.join("") + '</datalist>';
   }
 
+  // ---- Checking a list of figs against the sets' missing figs ----
+  //
+  // Paste a list (or import a CSV / text file) of figs you have or have found —
+  // one per line or comma / tab separated, a quantity as "x3", "3x" or a Qty
+  // column — and the app matches it against the figs the sets on this list are
+  // still missing (either version of a fig with alternates counts). Sets closest
+  // to done are filled first. Nothing changes until "Check these off".
+  var sortFigListText = "", sortFigListNote = "";
+  var SORT_FIG_NO = /\b(?:[a-z]{2,6}\d{2,5}[a-z]?|fig-\d{4,7})\b/gi;
+
+  function sortParseFigList(text) {
+    var rows = parseCSV(String(text || "")).map(function (r) {
+      var cells = [];
+      r.forEach(function (c) { String(c).split(/\t|;/).forEach(function (x) { cells.push(x.trim()); }); });
+      return cells;
+    }).filter(function (r) { return r.some(function (c) { return c; }); });
+    var qtyCol = -1;
+    if (rows.length) {
+      var first = rows[0];
+      var hasFig = first.some(function (c) { return (c.match(SORT_FIG_NO) || []).length; });
+      var q = first.map(function (c) { return /^(qty|quantity|count|have|owned)$/i.test(c); }).indexOf(true);
+      if (!hasFig && (q !== -1 || first.some(function (c) { return /^(item|minifig|fig|number|no)/i.test(c); }))) { qtyCol = q; rows.shift(); }
+    }
+    var by = {}, order = [];
+    rows.forEach(function (cells) {
+      var found = [];
+      cells.forEach(function (c) { (c.match(SORT_FIG_NO) || []).forEach(function (m) { found.push(m.toLowerCase()); }); });
+      if (!found.length) return;
+      var qty = 1;
+      if (found.length === 1) {
+        var n = null;
+        if (qtyCol !== -1 && /^\d{1,3}$/.test(cells[qtyCol] || "")) n = parseInt(cells[qtyCol], 10);
+        if (n === null) {
+          cells.forEach(function (c) {
+            if (n !== null) return;
+            var m = /^x?(\d{1,3})x?$/i.exec(c) || /\bx(\d{1,3})\b|\b(\d{1,3})x\b/i.exec(c);
+            if (m) n = parseInt(m[1] || m[2], 10);
+          });
+        }
+        if (n > 0) qty = n;
+      }
+      found.forEach(function (no) {
+        if (!by[no]) { by[no] = 0; order.push(no); }
+        by[no] += qty;
+      });
+    });
+    return order.map(function (no) { return { itemNo: no, qty: by[no] }; });
+  }
+
+  function sortMissingOf(e) {
+    return (e.figs || []).reduce(function (n, f) { var q = f.qty || 1; return n + q - sortClamp(f.have || 0, 0, q); }, 0);
+  }
+
+  function sortFigMatch(items) {
+    var supply = {};
+    items.forEach(function (i) { supply[i.itemNo] = (supply[i.itemNo] || 0) + i.qty; });
+    var asked = items.reduce(function (n, i) { return n + i.qty; }, 0);
+    var entries = (sortList || []).filter(function (e) {
+      return e.figs && e.figs.length && e.status !== "loading" && e.decision !== "part" && e.decision !== "keep";
+    }).sort(function (a, b) { return sortMissingOf(a) - sortMissingOf(b); });
+    var missingAll = 0, sets = [];
+    entries.forEach(function (e) {
+      var before = sortMissingOf(e), got = [];
+      missingAll += before;
+      (e.figs || []).forEach(function (f) {
+        var miss = (f.qty || 1) - sortClamp(f.have || 0, 0, f.qty || 1);
+        sortFigVariants(f).forEach(function (v) {
+          var no = String(v.itemNo).toLowerCase();
+          if (miss <= 0 || !(supply[no] > 0)) return;
+          var n = Math.min(miss, supply[no]);
+          supply[no] -= n; miss -= n;
+          got.push({ fig: f, itemNo: v.itemNo, name: v.name || f.name || "", qty: n });
+        });
+      });
+      if (got.length) {
+        var sum = got.reduce(function (n, g) { return n + g.qty; }, 0);
+        sets.push({ entry: e, got: got, before: before, after: before - sum, count: sum });
+      }
+    });
+    var matched = sets.reduce(function (n, x) { return n + x.count; }, 0);
+    var spare = Object.keys(supply).filter(function (k) { return supply[k] > 0; }).map(function (k) { return { itemNo: k, qty: supply[k] }; });
+    return { sets: sets, matched: matched, asked: asked, spare: spare, missingAll: missingAll };
+  }
+
+  function sortFigMatchResultHtml() {
+    var note = sortFigListNote ? '<div class="sort-flag sort-good">' + escapeHtml(sortFigListNote) + '</div>' : '';
+    var items = sortParseFigList(sortFigListText);
+    if (!items.length) {
+      return note + (sortFigListText.trim() ? '<div class="sort-flag">No fig numbers found in that — they look like sw0927 or hp123.</div>' : '');
+    }
+    var m = sortFigMatch(items);
+    var html = note + '<div class="sort-out-sub"><b>' + m.matched + ' of the ' + m.missingAll + ' missing fig' + (m.missingAll === 1 ? '' : 's') + '</b> on your sets ' + (m.matched === 1 ? 'is' : 'are') + ' in your list of ' + m.asked + '.</div>';
+    html += m.sets.map(function (x) {
+      return sortOutRow('<span class="mono">' + escapeHtml(sortSetLabel(x.entry)) + '</span> ' + escapeHtml(x.entry.name || ''),
+        x.after === 0 ? 'completes it' : (x.after + ' still missing'),
+        x.got.map(function (g) { return '<span class="mono">' + escapeHtml(g.itemNo) + '</span>' + (g.qty > 1 ? ' ×' + g.qty : '') + ' ' + escapeHtml(g.name); }).join(', ')
+        + ' · was missing ' + x.before);
+    }).join('');
+    if (!m.sets.length) html += '<div class="sort-out-sub">None of those figs are missing from your sets.</div>';
+    if (m.spare.length) {
+      html += '<div class="sort-out-sub">Not needed by any set: ' + m.spare.map(function (r) { return escapeHtml(r.itemNo) + (r.qty > 1 ? ' ×' + r.qty : ''); }).join(', ') + '</div>';
+    }
+    if (m.sets.length) html += '<button type="button" class="reset-btn sort-out-btn" id="sortFigApplyBtn">Check these ' + m.matched + ' off in the sets…</button>';
+    return html;
+  }
+
+  function sortFigMatchPanelHtml() {
+    return '<details class="sort-settings" id="sortFigMatch"' + (sortFigListText.trim() || sortFigListNote ? ' open' : '') + '><summary>🔎 Check a fig list against missing figs</summary>'
+      + '<div class="manage-inventory-hint">Paste figs (one per line, or comma / tab separated; “x3” or a Qty column for more than one) or import a CSV. Nothing changes until you confirm.</div>'
+      + '<textarea id="sortFigListText" class="sort-fig-textarea" rows="5" placeholder="sw0927&#10;sw0100, 2&#10;hp123 x3" autocomplete="off" spellcheck="false">' + escapeHtml(sortFigListText) + '</textarea>'
+      + '<div class="sort-out-actions">'
+      + '<button type="button" class="reset-btn" id="sortFigCheckBtn">Check</button>'
+      + '<label class="reset-btn sort-file-btn">Import CSV…<input type="file" id="sortFigListFile" accept=".csv,.txt,text/csv,text/plain" hidden></label>'
+      + '<button type="button" class="reset-btn" id="sortFigClearBtn">Clear</button>'
+      + '</div>'
+      + '<div id="sortFigMatchResult">' + sortFigMatchResultHtml() + '</div></details>';
+  }
+
+  function renderSortFigMatchResult() {
+    var el = document.getElementById("sortFigMatchResult");
+    if (el) el.innerHTML = sortFigMatchResultHtml();
+  }
+
+  function handleSortFigApply() {
+    var m = sortFigMatch(sortParseFigList(sortFigListText));
+    if (!m.sets.length) return;
+    var done = m.sets.filter(function (x) { return x.after === 0; }).length;
+    if (!window.confirm("Check off " + m.matched + " fig" + (m.matched === 1 ? "" : "s") + " in " + m.sets.length + " set" + (m.sets.length === 1 ? "" : "s") + (done ? " (" + done + " would be complete)" : "") + "?")) return;
+    m.sets.forEach(function (x) {
+      x.got.forEach(function (g) {
+        var f = g.fig;
+        f.have = sortClamp((f.have || 0) + g.qty, 0, f.qty || 1);
+        // an alternate version found: remember which one you have
+        if (f.alts && f.alts.length && g.itemNo !== f.itemNo && !f.variant) f.variant = g.itemNo;
+      });
+    });
+    saveSortList();
+    sortFigListNote = "Checked off " + m.matched + " fig" + (m.matched === 1 ? "" : "s") + " in " + m.sets.length + " set" + (m.sets.length === 1 ? "" : "s") + ".";
+    sortFigListText = "";
+    var ta = document.getElementById("sortFigListText");
+    if (ta) ta.value = "";
+    renderSortList();
+    renderSortFigMatchResult();
+  }
+
   function renderSortView() {
     sortListView.innerHTML = '<div class="state-block">Loading…</div>';
     ensureSortLoaded().then(function () {
@@ -12155,6 +12302,7 @@
         + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="Add a set by number, e.g. 75192" autocomplete="off">'
         + '<button type="button" class="reset-btn" id="sortAddBtn">Add</button>'
         + '</div></div>'
+        + sortFigMatchPanelHtml()
         + sortThemeDatalistHtml()
         + '<div class="sort-save-status" id="sortSaveStatus">' + escapeHtml(sortSaveStatus) + '</div>'
         + '<div id="sortTally"></div>'
@@ -12205,6 +12353,15 @@
       var t = ev.target.closest("button");
       if (!t) return;
       if (t.id === "sortAddBtn") { handleSortAdd(); return; }
+      if (t.id === "sortFigCheckBtn") { sortFigListNote = ""; renderSortFigMatchResult(); return; }
+      if (t.id === "sortFigClearBtn") {
+        sortFigListText = ""; sortFigListNote = "";
+        var cta = document.getElementById("sortFigListText");
+        if (cta) cta.value = "";
+        renderSortFigMatchResult();
+        return;
+      }
+      if (t.id === "sortFigApplyBtn") { handleSortFigApply(); return; }
       if (t.id === "sortRefreshAllBtn") { refreshAllSortPrices(); return; }
       if (t.id === "sortFetchMissingBtn") { refreshAllSortPrices(true); return; }
       if (t.id === "sortExpandAllBtn") {
@@ -12292,6 +12449,24 @@
         saveSortList();
         renderSortList();
       }
+    });
+    sortListView.addEventListener("input", function (ev) {
+      if (ev.target.id === "sortFigListText") sortFigListText = ev.target.value;
+    });
+    sortListView.addEventListener("change", function (ev) {
+      if (ev.target.id !== "sortFigListFile") return;
+      var file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        sortFigListText = (sortFigListText.trim() ? sortFigListText.replace(/\s+$/, "") + "\n" : "") + String(reader.result || "");
+        sortFigListNote = "";
+        var ta = document.getElementById("sortFigListText");
+        if (ta) ta.value = sortFigListText;
+        renderSortFigMatchResult();
+      };
+      reader.readAsText(file);
+      ev.target.value = "";
     });
     sortListView.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter" && ev.target.id === "sortAddInput") { ev.preventDefault(); handleSortAdd(); }
