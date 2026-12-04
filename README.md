@@ -877,7 +877,10 @@ Token Secret as sensitive as an API key that can move money.
 - **Check a fig list against missing figs (Dec 4, 2026)** — a "🔎 Check a fig list
   against missing figs" panel at the top of the Sort page. Paste figs (one per line, or
   comma / tab / semicolon separated; a quantity as "x3", "3x" or a Qty column; extra
-  text like names is ignored) or **Import CSV…** (a header row with a Qty column is
+  text like names, prices and links is ignored — a scanner extension's output with a
+  "#sw0792" line, BrickLink links and "Used: $10.51 34 sold" lines per fig works pasted as
+  is: links are dropped first so each fig counts once per entry (two entries of the same
+  fig = 2), and "No match" entries are skipped) or **Import CSV…** (a header row with a Qty column is
   understood; imports add to what's in the box), then **Check**
   (`sortParseFigList`, `sortFigMatch`). It matches the list against the figs still
   missing on the sets in the Sort list (either version of a fig with alternates counts;
