@@ -880,8 +880,13 @@ Token Secret as sensitive as an API key that can move money.
   text starting with `<` is read as BrickLink inventory XML (one `<ITEM>` per lot; its
   fields — ITEMTYPE, ITEMID, COLOR, CONDITION, QTY, PRICE, … — are read like the CSV's
   columns, and the public DESCRIPTION is used as the description, falling back to
-  REMARKS), anything else as a BrickScan CSV. Unreadable XML or no rows gives a message
-  instead of an empty screen.
+  REMARKS; the private REMARKS stays in Remarks), anything else as a BrickScan CSV. A
+  set's SUBCONDITION / COMPLETE (C / I / S) and a STOCKROOMID of A–C carry over.
+  BrickLink's XML has no item or colour names (the CSV does), so rows without them are
+  filled in after the review screen is up (`fillInventoryRowNames`: item names from
+  BrickLink three at a time, colour names from the colour list; the screen redraws as
+  they land, but never while a field is being edited). Unreadable XML or no rows gives a
+  message instead of an empty screen.
 - **Check a fig list against missing figs (Dec 4, 2026)** — a "🔎 Check a fig list
   against missing figs" panel at the top of the Sort page. Paste figs (one per line, or
   comma / tab / semicolon separated; a quantity as "x3", "3x" or a Qty column; extra
