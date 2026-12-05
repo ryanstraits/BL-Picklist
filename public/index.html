@@ -5334,6 +5334,8 @@
       return Array.prototype.map.call(doc.querySelectorAll("ITEM"), function (item) {
         var o = {};
         Array.prototype.forEach.call(item.children, function (c) { o[c.tagName.toUpperCase()] = c.textContent.trim(); });
+        o._xml = true;
+        o._remarks = o.REMARKS || "";
         o.REMARKS = o.DESCRIPTION || o.REMARKS || "";
         return o;
       }).filter(function (o) { return o.ITEMID; });
@@ -5345,7 +5347,19 @@
     var objs = inventoryObjsFromText(text);
     if (objs === null) { renderInventoryUpload("Couldn’t read that XML — check it was copied in full."); return; }
     if (!objs.length) { renderInventoryUpload("No rows found in " + what + "."); return; }
-    inventoryRows = objs.map(csvObjToInventoryRow);
+    inventoryRows = objs.map(function (o) {
+      var row = csvObjToInventoryRow(o);
+      // XML carries more than the CSV: the private REMARKS, a set's
+      // sub-condition and its stock room.
+      if (o._xml) {
+        row.remarks = o._remarks || "";
+        var sub = (o.SUBCONDITION || o.COMPLETE || "").toUpperCase();
+        if (row.type === "SET" && sub) row.completeness = sub === "I" || sub === "B" ? "B" : sub === "S" ? "S" : "C";
+        var room = (o.STOCKROOMID || o.STOCKROOM || "").toUpperCase();
+        if (/^[ABC]$/.test(room)) row.stockRoomId = room;
+      }
+      return row;
+    });
     renderInventoryView();
     // Best-effort, fire-and-forget, same reasoning as openOrder()'s own
     // call — never delays the review screen itself. A later re-render
@@ -5355,6 +5369,35 @@
     ensureManageInventoryLoaded().then(function () {
       if (currentView === "inventory") patchItemStockCounts(inventoryView);
     }).catch(function () { /* ignore — lines just stay blank */ });
+    fillInventoryRowNames(inventoryRows);
+  }
+
+  // BrickLink's inventory XML has no item names or colour names (the CSV
+  // does), so rows that came in without them are filled from BrickLink / the
+  // colour list after the review screen is up. The screen is redrawn as they
+  // land, but not while a field is being edited.
+  function fillInventoryRowNames(rows) {
+    var redraw = function () {
+      var a = document.activeElement;
+      if (currentView === "inventory" && inventoryRows === rows && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) renderInventoryView();
+    };
+    if (rows.some(function (r) { return r.colorId && !r.colorName; })) {
+      getColors().then(function (map) {
+        rows.forEach(function (r) { if (r.colorId && !r.colorName && map[r.colorId]) r.colorName = map[r.colorId]; });
+        redraw();
+      }).catch(function () { /* colours just stay blank */ });
+    }
+    var todo = rows.filter(function (r) { return !r.name && r.itemNo; });
+    var next = 0;
+    var work = function () {
+      var r = todo[next++];
+      if (!r) return Promise.resolve();
+      return fetchJSON("/api/item-lookup?type=" + encodeURIComponent(r.type) + "&no=" + encodeURIComponent(r.itemNo)).then(function (res) {
+        if (res && res.item && res.item.name) r.name = decodeHtmlEntities(res.item.name);
+        redraw();
+      }).catch(function () { /* the row just stays "(name unknown)" */ }).then(work);
+    };
+    for (var i = 0; i < 3; i++) work();
   }
 
   function handleInventoryFileChange(e) {
