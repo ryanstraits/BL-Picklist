@@ -874,6 +874,14 @@ Token Secret as sensitive as an API key that can move money.
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
+- **Paste CSV / XML into Add Inventory (Dec 5, 2026)** — under the file picker on the Add
+  Inventory page, an "Or paste CSV / XML instead" box with a **Load pasted text** button.
+  The file picker now also takes `.xml`. Both go through `loadInventoryFromText`:
+  text starting with `<` is read as BrickLink inventory XML (one `<ITEM>` per lot; its
+  fields — ITEMTYPE, ITEMID, COLOR, CONDITION, QTY, PRICE, … — are read like the CSV's
+  columns, and the public DESCRIPTION is used as the description, falling back to
+  REMARKS), anything else as a BrickScan CSV. Unreadable XML or no rows gives a message
+  instead of an empty screen.
 - **Check a fig list against missing figs (Dec 4, 2026)** — a "🔎 Check a fig list
   against missing figs" panel at the top of the Sort page. Paste figs (one per line, or
   comma / tab / semicolon separated; a quantity as "x3", "3x" or a Qty column; extra

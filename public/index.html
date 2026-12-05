@@ -5305,32 +5305,63 @@
     topbarInventorySubmitRow.classList.add("hidden");
     topbarProgressRow.classList.add("hidden");
     inventoryView.innerHTML = ""
-      + '<div class="inventory-intro">Upload a BrickScan CSV export to review items before adding them to your BrickLink inventory. Nothing is sent to BrickLink until you approve it on the next screen.</div>'
+      + '<div class="inventory-intro">Upload (or paste) a BrickScan CSV export or an inventory XML to review items before adding them to your BrickLink inventory. Nothing is sent to BrickLink until you approve it on the next screen.</div>'
       + '<div class="inventory-upload">'
-      + '<input type="file" accept=".csv,text/csv" class="inventory-file-input" id="inventoryFileInput">'
+      + '<input type="file" accept=".csv,.xml,text/csv,text/xml" class="inventory-file-input" id="inventoryFileInput">'
       + '</div>'
+      + '<details class="sort-settings" id="inventoryPasteBox"' + (errorMessage ? ' open' : '') + '><summary>Or paste CSV / XML instead</summary>'
+      + '<textarea id="inventoryPasteText" class="sort-fig-textarea" rows="6" placeholder="Paste a BrickScan CSV export or a BrickLink inventory XML here" autocomplete="off" spellcheck="false"></textarea>'
+      + '<div class="sort-out-actions"><button type="button" class="reset-btn" id="inventoryPasteBtn">Load pasted text</button></div>'
+      + '</details>'
       + (errorMessage ? '<div class="state-block error">' + escapeHtml(errorMessage) + '</div>' : '')
       + inventoryManualAddHtml();
     document.getElementById("inventoryFileInput").addEventListener("change", handleInventoryFileChange);
+    document.getElementById("inventoryPasteBtn").addEventListener("click", function () {
+      var text = document.getElementById("inventoryPasteText").value;
+      if (!text.trim()) { renderInventoryUpload("Paste some CSV or XML first."); return; }
+      loadInventoryFromText(text, "pasted text");
+    });
     wireInventoryManualAdd();
+  }
+
+  // CSV (a BrickScan export) or XML (BrickLink's inventory upload format: one
+  // <ITEM> per lot, each field a child element named like the CSV's columns).
+  // In XML the public DESCRIPTION plays the part of the CSV's condition note.
+  function inventoryObjsFromText(text) {
+    if (/^\s*</.test(text)) {
+      var doc = new DOMParser().parseFromString(text, "text/xml");
+      if (doc.querySelector("parsererror")) return null;
+      return Array.prototype.map.call(doc.querySelectorAll("ITEM"), function (item) {
+        var o = {};
+        Array.prototype.forEach.call(item.children, function (c) { o[c.tagName.toUpperCase()] = c.textContent.trim(); });
+        o.REMARKS = o.DESCRIPTION || o.REMARKS || "";
+        return o;
+      }).filter(function (o) { return o.ITEMID; });
+    }
+    return csvTextToObjects(text);
+  }
+
+  function loadInventoryFromText(text, what) {
+    var objs = inventoryObjsFromText(text);
+    if (objs === null) { renderInventoryUpload("Couldn’t read that XML — check it was copied in full."); return; }
+    if (!objs.length) { renderInventoryUpload("No rows found in " + what + "."); return; }
+    inventoryRows = objs.map(csvObjToInventoryRow);
+    renderInventoryView();
+    // Best-effort, fire-and-forget, same reasoning as openOrder()'s own
+    // call — never delays the review screen itself. A later re-render
+    // from editing a field doesn't need this again: manageInventoryRows
+    // is warm by then, so itemStockCountHtml() renders real counts
+    // synchronously from that point on.
+    ensureManageInventoryLoaded().then(function () {
+      if (currentView === "inventory") patchItemStockCounts(inventoryView);
+    }).catch(function () { /* ignore — lines just stay blank */ });
   }
 
   function handleInventoryFileChange(e) {
     var file = e.target.files && e.target.files[0];
     if (!file) return;
     file.text().then(function (text) {
-      var objs = csvTextToObjects(text);
-      if (!objs.length) { renderInventoryUpload("No rows found in that file."); return; }
-      inventoryRows = objs.map(csvObjToInventoryRow);
-      renderInventoryView();
-      // Best-effort, fire-and-forget, same reasoning as openOrder()'s own
-      // call — never delays the review screen itself. A later re-render
-      // from editing a field doesn't need this again: manageInventoryRows
-      // is warm by then, so itemStockCountHtml() renders real counts
-      // synchronously from that point on.
-      ensureManageInventoryLoaded().then(function () {
-        if (currentView === "inventory") patchItemStockCounts(inventoryView);
-      }).catch(function () { /* ignore — lines just stay blank */ });
+      loadInventoryFromText(text, "that file");
     }).catch(function (err) {
       renderInventoryUpload("Couldn't read that file: " + err.message);
     });
