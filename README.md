@@ -868,7 +868,8 @@ Token Secret as sensitive as an API key that can move money.
   buying wins. A **looser mode** (setting **Also suggest swaps that just complete a
   copy**, 1 = yes by default, 0 = only the strict rule above) also offers a pair when
   one copy would end up with every fig it was missing even though the buying only moves
-  between the two ("completes it; buying only moves between the copies"), provided it
+  between the two ("completes it; buying only moves between the copies") — or leaves it
+  only a quarter of its figs (at least one) short ("leaves it 1 fig short of 4"), provided it
   costs no more than half the "Suggest combining" amount and the other copy wasn't
   already complete. The icon shows on undecided and decided sets alike (setting
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
