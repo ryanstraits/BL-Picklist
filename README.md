@@ -885,7 +885,9 @@ Token Secret as sensitive as an API key that can move money.
   checked off in the set (and, for an alternate, its version remembered); a refusal is
   reported and nothing is checked off. The inventory is then reloaded, so the Pull from
   your inventory list and the costs update. It won't run with unsaved edits in Manage
-  Inventory.
+  Inventory. The fig's row then carries a green note — "✓ Taken from your inventory:
+  Stock Room A copy, Dec 8 · live listing at $9.99, Dec 8" (one entry per copy; `fromInv`
+  on the fig, saved with the set and kept through a price refresh).
 - **Paste CSV / XML into Add Inventory (Dec 5, 2026)** — under the file picker on the Add
   Inventory page, an "Or paste CSV / XML instead" box with a **Load pasted text** button.
   The file picker now also takes `.xml`. Both go through `loadInventoryFromText`:

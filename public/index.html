@@ -808,6 +808,7 @@
   .sort-settings { margin-top: 12px; }
   .sort-fig-textarea { width: 100%; box-sizing: border-box; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
   .sort-flag-inline { color: var(--text-secondary); font-size: 12px; font-weight: 400; }
+  .sort-fig-taken { color: var(--success); font-weight: 600; }
   .reset-btn.sort-use-mine { margin-top: 6px; background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
   .reset-btn.sort-use-mine:disabled { opacity: .6; }
   .sort-file-btn { display: inline-flex; align-items: center; cursor: pointer; }
@@ -10465,7 +10466,7 @@
         byNo[x.itemNo] = {
           itemNo: x.itemNo, name: decodeHtmlEntities(x.name || ""), qty: x.quantity || 1,
           have: prev.have || 0, cond: prev.cond || "good", buyCost: prev.buyCost > 0 ? prev.buyCost : null,
-          alts: [], variant: prev.variant || "",
+          alts: [], variant: prev.variant || "", fromInv: prev.fromInv || [],
           soldAvg: 0, soldCount: 0, soldQty: 0, stockQty: 0, yearReleased: 0, setCount: null, stockMin: 0, stockAvg25: 0, stockN: 0, weightG: 0,
         };
         if (x.matchNo !== undefined && x.matchNo !== null) groups[x.matchNo] = byNo[x.itemNo];
@@ -11023,6 +11024,8 @@
     req.then(function (res) {
       if (failed(res)) throw new Error(why(res));
       f0.have = sortClamp((f0.have || 0) + 1, 0, f0.qty || 1);
+      // remember where it came from, shown on the fig's row
+      (f0.fromInv = f0.fromInv || []).push({ at: new Date().toISOString(), itemNo: lot.itemNo, room: room, price: room ? null : (parseFloat(lot.unitPrice) || 0) });
       // an alternate version of the fig was the one used
       if (f0.alts && f0.alts.length && lot.itemNo !== f0.itemNo && !f0.variant) f0.variant = lot.itemNo;
       saveSortList();
@@ -11151,6 +11154,17 @@
       }).join("") + '</div></div>';
   }
 
+  // "Taken from your inventory" — one entry per copy Use mine pulled out.
+  function sortFigTakenHtml(f0) {
+    if (!f0.fromInv || !f0.fromInv.length) return "";
+    var bits = f0.fromInv.map(function (t) {
+      var d = new Date(t.at);
+      return (t.room ? "Stock Room " + t.room + " copy" : "live listing" + (t.price > 0 ? " at " + sortMoney(t.price) : ""))
+        + (t.itemNo !== f0.itemNo ? " (" + t.itemNo + ")" : "") + (isNaN(d) ? "" : ", " + d.toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+    });
+    return '<div class="item-color sort-fig-taken">✓ Taken from your inventory: ' + escapeHtml(bits.join(" · ")) + '</div>';
+  }
+
   function sortFigRowHtml(f0) {
     var f = sortFigActive(f0); // what's shown: the version he has, else the main one
     var qty = f0.qty || 1;
@@ -11174,6 +11188,7 @@
         ? '<div class="item-color">' + escapeHtml('Rarity ' + Math.round(sortFigRarity(f)) + ' (' + Math.max(1, new Date().getFullYear() - f.yearReleased) + ' yrs, in ' + f.setCount + ' set' + (f.setCount === 1 ? '' : 's') + ')') + '</div>'
         : '')
       + sortFigStockHtml(f, f0)
+      + sortFigTakenHtml(f0)
       + '<div class="sort-fig-buy"><label>Your cost to buy, each ($)</label>'
       + '<input type="number" inputmode="decimal" min="0" step="0.01" data-fig="' + escapeHtml(f0.itemNo) + '" data-figf="buyCost" placeholder="est. ' + sortMoney(sortFigBuyEstimate(f0)).replace("$", "") + '" value="' + (f0.buyCost > 0 ? escapeHtml(f0.buyCost) : '') + '"></div>'
       + '<div class="sort-fig-controls">'
