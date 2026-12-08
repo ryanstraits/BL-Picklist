@@ -874,6 +874,18 @@ Token Secret as sensitive as an API key that can move money.
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
+- **Use mine — pull a fig from your inventory into a set (Dec 8, 2026)** — in a set's
+  edit view, a missing fig that's in your BrickLink inventory has a **Use mine — take one
+  off my inventory** button under its "In your inventory" line (`handleSortUseMine`). It
+  picks a Stock Room copy first (not for sale anyway), then the cheapest live listing
+  (after any sale rate) — the order the cost math already assumes, across a fig's
+  alternate versions — and asks you to confirm exactly what changes on BrickLink: the
+  listing is lowered by 1 (`inventory-update` with quantityChange −1), or removed
+  (`inventory-delete`) if it was the last one. Only once BrickLink accepts that is the fig
+  checked off in the set (and, for an alternate, its version remembered); a refusal is
+  reported and nothing is checked off. The inventory is then reloaded, so the Pull from
+  your inventory list and the costs update. It won't run with unsaved edits in Manage
+  Inventory.
 - **Paste CSV / XML into Add Inventory (Dec 5, 2026)** — under the file picker on the Add
   Inventory page, an "Or paste CSV / XML instead" box with a **Load pasted text** button.
   The file picker now also takes `.xml`. Both go through `loadInventoryFromText`:

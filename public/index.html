@@ -10962,15 +10962,76 @@
     return f.rb && f.img ? thumbHtmlUrl(f.img, "MINIFIG") : thumbHtml({ type: "MINIFIG", itemNo: f.itemNo, colorId: 0, newOrUsed: "U" }, f.img);
   }
 
-  function sortFigStockHtml(f) { // f: the version being shown
+  function sortFigStockHtml(f, f0) { // f: the version being shown, f0: the fig as listed in the set
     // From Rebrickable: no BrickLink number yet, so nothing to match against
     // the inventory until BrickLink data loads.
     if (f.rb) return '<div class="item-color sort-fig-stock">From Rebrickable — BrickLink number pending</div>';
     if (!manageInventoryRows) return "";
     var m = setFigLookupMatch({ itemNo: f.itemNo, colorId: 0, type: "MINIFIG" });
     if (!m.haveQty) return '<div class="item-color sort-fig-stock">Not in your inventory</div>';
+    var missing = !!f0 && sortClamp(f0.have || 0, 0, f0.qty || 1) < (f0.qty || 1);
     return '<button type="button" class="item-color sort-fig-stock have sort-fig-stock-link" data-act="figinv" data-fig="' + escapeHtml(f.itemNo) + '">In your inventory: ×' + m.haveQty + ' · '
-      + escapeHtml(inventoryStockPriceSummary(f.itemNo, 0)) + setFigLookupStockRoomHtml(m.roomQtys) + ' ›</button>';
+      + escapeHtml(inventoryStockPriceSummary(f.itemNo, 0)) + setFigLookupStockRoomHtml(m.roomQtys) + ' ›</button>'
+      + (missing ? '<button type="button" class="reset-btn sort-use-mine" data-fig="' + escapeHtml(f0.itemNo) + '">Use mine — take one off my inventory</button>' : '');
+  }
+
+  // "Use mine": one copy of a missing fig comes out of your own BrickLink
+  // inventory and goes into this set. A stock room copy is used first (it isn't
+  // for sale anyway), then the cheapest live listing — the same order the cost
+  // math assumes. The listing is lowered by one, or removed if it was the last,
+  // after a confirmation; only when BrickLink accepts that is the fig checked
+  // off in the set.
+  var sortUseBusy = false;
+  function sortUseMineLot(f0) {
+    var nos = sortFigVariants(f0).map(function (v) { return v.itemNo; });
+    var lots = (manageInventoryRows || []).filter(function (r) {
+      return r.type === "MINIFIG" && nos.indexOf(r.itemNo) !== -1 && !r.markedForDelete && (parseInt(r.quantity, 10) || 0) > 0;
+    });
+    var price = function (r) { return (parseFloat(r.unitPrice) || 0) * (1 - ((r.orig && r.orig.saleRate) || 0) / 100); };
+    lots.sort(function (a, b) {
+      var ra = saleRowInStockRoom(a) ? 0 : 1, rb = saleRowInStockRoom(b) ? 0 : 1;
+      return (ra - rb) || (nos.indexOf(a.itemNo) - nos.indexOf(b.itemNo)) || (price(a) - price(b));
+    });
+    return lots[0] || null;
+  }
+
+  function handleSortUseMine(btn) {
+    if (sortUseBusy) return;
+    var card = btn.closest(".sort-card");
+    var e = card && sortFindEntry(card.getAttribute("data-id"));
+    var f0 = e && (e.figs || []).filter(function (f) { return f.itemNo === btn.getAttribute("data-fig"); })[0];
+    if (!f0 || sortClamp(f0.have || 0, 0, f0.qty || 1) >= (f0.qty || 1)) return;
+    if (!manageInventoryRows) { window.alert("Your inventory hasn’t loaded yet — try again in a moment."); return; }
+    if (manageInventoryRows.some(isManageInventoryRowDirty)) { window.alert("You have unsaved edits in Manage Inventory. Save or cancel them there first."); return; }
+    var lot = sortUseMineLot(f0);
+    if (!lot) { window.alert("Couldn’t find that fig in your inventory."); return; }
+    if (!lot.inventoryId) { window.alert(lot.itemNo + " has a listing with no BrickLink id, so it can’t be changed from here."); return; }
+    var qty = parseInt(lot.quantity, 10) || 0, o = lot.orig || {};
+    var room = lot.stockRoomId || o.stockRoomId || "";
+    var what = room ? "Stock Room " + room + " listing" : "live listing at " + sortMoney(parseFloat(lot.unitPrice) || 0);
+    var line = qty > 1 ? "Lower the " + what + " of " + lot.itemNo + " from ×" + qty + " to ×" + (qty - 1) : "Remove the " + what + " of " + lot.itemNo + " (×1 — the last one)";
+    if (!window.confirm("Use " + lot.itemNo + " " + (lot.name || "") + " for " + sortSetLabel(e) + "?\n\nThis changes your BrickLink inventory:\n• " + line + "\n\nThen it's checked off in the set.")) return;
+    sortUseBusy = true;
+    btn.disabled = true;
+    var failed = function (res) { return !res || !res.results || !res.results[0] || !res.results[0].success; };
+    var why = function (res) { return (res && res.results && res.results[0] && res.results[0].error) || "no result from BrickLink"; };
+    var req = qty > 1
+      ? postJSON("/api/inventory-update", { items: [{ key: lot.key, inventoryId: lot.inventoryId, quantityChange: -1, stockRoomId: room, newOrUsed: o.newOrUsed || lot.newOrUsed, unitPrice: o.unitPrice || lot.unitPrice, description: o.description, remarks: o.remarks }] })
+      : postJSON("/api/inventory-delete", { items: [{ key: lot.key, inventoryId: lot.inventoryId }] });
+    req.then(function (res) {
+      if (failed(res)) throw new Error(why(res));
+      f0.have = sortClamp((f0.have || 0) + 1, 0, f0.qty || 1);
+      // an alternate version of the fig was the one used
+      if (f0.alts && f0.alts.length && lot.itemNo !== f0.itemNo && !f0.variant) f0.variant = lot.itemNo;
+      saveSortList();
+    }).catch(function (err) {
+      window.alert("Nothing was checked off — BrickLink didn’t take it: " + err.message);
+    }).then(function () {
+      return loadManageInventoryRows().catch(function () { window.alert("Couldn’t reload your inventory — refresh it in Manage Inventory."); });
+    }).then(function () {
+      sortUseBusy = false;
+      if (currentView === "sort-list") { patchSortCard(e.id, true); renderSortOutputs(); }
+    });
   }
 
   // Loads the inventory (once per session — Manage Inventory and Lookup share
@@ -11110,7 +11171,7 @@
       + (sortFigRarity(f) !== null
         ? '<div class="item-color">' + escapeHtml('Rarity ' + Math.round(sortFigRarity(f)) + ' (' + Math.max(1, new Date().getFullYear() - f.yearReleased) + ' yrs, in ' + f.setCount + ' set' + (f.setCount === 1 ? '' : 's') + ')') + '</div>'
         : '')
-      + sortFigStockHtml(f)
+      + sortFigStockHtml(f, f0)
       + '<div class="sort-fig-buy"><label>Your cost to buy, each ($)</label>'
       + '<input type="number" inputmode="decimal" min="0" step="0.01" data-fig="' + escapeHtml(f0.itemNo) + '" data-figf="buyCost" placeholder="est. ' + sortMoney(sortFigBuyEstimate(f0)).replace("$", "") + '" value="' + (f0.buyCost > 0 ? escapeHtml(f0.buyCost) : '') + '"></div>'
       + '<div class="sort-fig-controls">'
@@ -12506,6 +12567,7 @@
       if (t.id === "sortReadyToInventoryBtn") { handleSortReadyToInventory(); return; }
       if (t.id === "sortRetryBtn") { sortLoadError = null; renderSortView(); return; }
       if (t.classList.contains("sort-check")) { handleSortFigCheck(t); return; }
+      if (t.classList.contains("sort-use-mine")) { handleSortUseMine(t); return; }
       if (t.classList.contains("sort-variant")) { handleSortVariant(t); return; }
       var act = t.getAttribute("data-act");
       if (!act) return;
