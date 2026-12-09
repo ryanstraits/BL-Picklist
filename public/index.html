@@ -752,6 +752,8 @@
   .sort-card .item-line1.icons-below .item-line1-right { grid-column: 2; grid-row: 1; }
   .sort-dim { opacity: .55; }
   .sort-card.needs-review { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .sort-list-header .sort-review-filter { grid-column: 1 / -1; font-size: 12.5px; padding: 6px 10px; border-color: var(--accent); color: var(--accent); }
+  .sort-list-header .sort-review-filter.on { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
   .sort-review { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
   .sort-review input { width: 18px; height: 18px; accent-color: var(--accent); }
   .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
@@ -9800,6 +9802,9 @@
   var sortLoadPromise = null;
   var sortLoadError = null;
   var sortRankKey = "newest";
+  // "Only to review": show just the cards ticked Need to review. Remembered on this device.
+  var sortReviewOnly = false;
+  try { sortReviewOnly = window.localStorage.getItem("sortReviewOnly") === "1"; } catch (err) { /* just off */ }
   var sortExpanded = {}; // id -> true (open for editing)
   var sortOpen = {};     // id -> true (full card view; the default is a short one)
   var sortSaveTimer = null;
@@ -12340,6 +12345,11 @@
     renderSortOutputs();
   }
 
+  // The cards on screen (all of them, or just the ones to review).
+  function sortVisibleList() {
+    return (sortList || []).filter(function (x) { return !sortReviewOnly || x.review; });
+  }
+
   function sortCountText() {
     var n = sortList.filter(function (x) { return x.review; }).length;
     return sortList.length + ' set' + (sortList.length === 1 ? '' : 's') + (n ? ' · ' + n + ' to review' : '');
@@ -12362,19 +12372,25 @@
       wrap.innerHTML = '<div class="set-fig-lookup-intro">Nothing here yet. Type a set number above, or tap “+ Add to sort list” on a set in Lookup.</div>';
       return;
     }
-    var allOpen = sortList.every(function (x) { return sortOpen[x.id] || sortExpanded[x.id]; });
+    var allOpen = sortVisibleList().every(function (x) { return sortOpen[x.id] || sortExpanded[x.id]; });
+    var reviewN = sortList.filter(function (x) { return x.review; }).length;
+    var shownList = sortedSortList().filter(function (x) { return !sortReviewOnly || x.review; });
     wrap.innerHTML = '<div class="sort-list-header">'
       + '<button type="button" class="reset-btn sort-refresh-all" id="sortExpandAllBtn">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button>'
       + '<button type="button" class="reset-btn sort-refresh-all" id="sortRefreshAllBtn">Refresh prices</button>'
       + (sortList.some(function (x) { return x.needsBL; })
         ? '<button type="button" class="reset-btn sort-refresh-all sort-fetch-missing" id="sortFetchMissingBtn">Fetch missing data (' + sortList.filter(function (x) { return x.needsBL; }).length + ')</button>'
         : '')
+      + (reviewN || sortReviewOnly
+        ? '<button type="button" class="reset-btn sort-review-filter' + (sortReviewOnly ? ' on' : '') + '" id="sortReviewFilterBtn" aria-pressed="' + (sortReviewOnly ? 'true' : 'false') + '">'
+          + (sortReviewOnly ? 'Showing only cards to review (' + reviewN + ') — show all' : 'Show only cards to review (' + reviewN + ')') + '</button>'
+        : '')
       + '<span class="sort-list-count">' + sortCountText() + '</span>'
       + '<select class="manage-inventory-sort-select" id="sortRankSelect">'
       + SORT_RANKS.map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortRankKey ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
       + '</select>'
       + '</div>'
-      + sortedSortList().map(sortCardHtml).join("");
+      + (shownList.length ? shownList.map(sortCardHtml).join("") : '<div class="set-fig-lookup-intro">No cards are marked Need to review.</div>');
     wireThumbLinks(wrap);
     fitSortIcons(wrap);
     updateSortRefreshAllBtn();
@@ -12691,6 +12707,12 @@
       var t = ev.target.closest("button");
       if (!t) return;
       if (t.id === "sortAddBtn") { handleSortAdd(); return; }
+      if (t.id === "sortReviewFilterBtn") {
+        sortReviewOnly = !sortReviewOnly;
+        try { window.localStorage.setItem("sortReviewOnly", sortReviewOnly ? "1" : "0"); } catch (err) { /* not remembered */ }
+        renderSortList();
+        return;
+      }
       if (t.id === "sortFigCheckBtn") { sortFigListNote = ""; renderSortFigMatchResult(); return; }
       if (t.id === "sortFigClearBtn") {
         sortFigListText = ""; sortFigListNote = "";
@@ -12703,9 +12725,10 @@
       if (t.id === "sortRefreshAllBtn") { refreshAllSortPrices(); return; }
       if (t.id === "sortFetchMissingBtn") { refreshAllSortPrices(true); return; }
       if (t.id === "sortExpandAllBtn") {
-        var allOpen = sortList.every(function (x) { return sortOpen[x.id] || sortExpanded[x.id]; });
+        var visible = sortVisibleList();
+        var allOpen = visible.every(function (x) { return sortOpen[x.id] || sortExpanded[x.id]; });
         sortKeepAnchored(null, function () {
-          sortList.forEach(function (x) { if (allOpen) delete sortOpen[x.id]; else sortOpen[x.id] = true; });
+          visible.forEach(function (x) { if (allOpen) delete sortOpen[x.id]; else sortOpen[x.id] = true; });
           renderSortList();
         });
         return;

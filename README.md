@@ -882,7 +882,12 @@ Token Secret as sensitive as an API key that can move money.
   review** checkbox at the top of its fields. Ticking it puts a yellow border around the
   card (collapsed or open) so cards you want to circle back to stand out in a long list,
   and the header count reads "53 sets · 4 to review". It's a bookmark only (`review` on
-  the entry, saved with the list) — it changes no numbers and no lists.
+  the entry, saved with the list) — it changes no numbers and no lists. Once any card is
+  flagged, a **Show only cards to review (N)** button appears above the list count; tapping
+  it hides every other card (the lists below the cards still count all sets) and
+  "Expand all" then only touches the visible ones. It's remembered on the device and
+  stays on screen while active ("Showing only cards to review — show all") even if
+  nothing is flagged any more, so you can always switch it off.
 - **Selling a set beats parting out (Dec 10, 2026)** — the Sort page's pick now follows
   how Ryan actually works: a set (complete, or as-is when it can't be completed) comes back
   in a week or two, while loose parts sit in the store for years. Three settings under
