@@ -899,6 +899,11 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
+- **One spacing rhythm on the Sort page (Dec 19, 2026)** — the blocks of the page (intro, Rates,
+  Add box, fig-list check, Saved, tally, card list, lists) are all 12px apart, and blocks inside a
+  panel or an open card (feature tile, stat tiles, recommendation, fig boxes, fields, figs, math,
+  buttons) are all 10px apart; the doubled-up margins that made some gaps 14–22px are gone, and
+  the fig-list check's buttons are the same height as the card buttons.
 - **Sort by decision (Dec 18, 2026)** — a "Sort by decision" choice in the Sort list's
   dropdown groups the cards in the Decision dropdown's own order: undecided first, then Sell
   complete, Sell as-is, Part out, Combine, Save for later, Add to collection — each group in
