@@ -744,23 +744,21 @@
      between the two; on a phone they take their own line under the number. */
   .sort-card .item-line1 { display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; }
   .sort-card .item-line1 .item-no { grid-column: 1; white-space: nowrap; }
-  .sort-card .item-line1 .sort-icons { grid-column: 2; justify-self: center; }
+  .sort-card .item-line1 .sort-icons { grid-column: 2; justify-self: start; margin-left: 10px; }
   .sort-card .item-line1 .item-line1-right { grid-column: 3; justify-self: end; }
-  .sort-card .item-line1 .sort-icons.sort-icons-row { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-top: 3px; }
+  .sort-card .item-line1 .sort-icons.sort-icons-row { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin: 3px 0 0; }
   @media (max-width: 560px) {
     .sort-card .item-line1 { grid-template-columns: 1fr auto; row-gap: 3px; }
-    .sort-card .item-line1 .sort-icons { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+    .sort-card .item-line1 .sort-icons { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-left: 0; }
     .sort-card .item-line1 .item-line1-right { grid-column: 2; grid-row: 1; }
   }
   .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .sort-ic { display: inline-flex; flex: none; color: var(--text-secondary); opacity: .45; }
-  .sort-ic svg { width: 18px; height: 18px; }
-  .sort-ic-figs .sort-ic svg { width: 15px; height: 18px; }
+  .sort-ic svg { width: 16.5px; height: 16.5px; }
+  .sort-ic-figs .sort-ic svg { width: 14.5px; height: 16.5px; }
   @media (min-width: 561px) {
-    .sort-icons { gap: 7px; }
-    .sort-ic svg { width: 22px; height: 22px; }
-    .sort-ic-figs .sort-ic svg { width: 18px; height: 22px; }
-    .sort-ic-more { font-size: 13px; }
+    .sort-icons { gap: 6px; }
+    .sort-ic-more { font-size: 12px; }
   }
   .sort-ic.on { color: var(--text); opacity: 1; }
   .sort-ic-figs { display: inline-flex; align-items: center; gap: 1px; margin-left: 2px; }
@@ -10864,7 +10862,7 @@
       if (c.need > shown) out += '<span class="sort-ic-more">+' + (c.need - shown) + '</span>';
       out += '</span>';
     }
-    return out + '</span>';
+    return out + sortComboIconHtml(e) + '</span>';
   }
 
   function sortHeadBodyHtml(e) {
@@ -10883,7 +10881,7 @@
     return '<div class="item-line1">'
       + '<span class="item-no mono">' + escapeHtml(sortIdComplete(e) ? sortEntryId(e) : e.setNo) + '</span>'
       + sortIconsHtml(e)
-      + '<span class="item-line1-right sort-right-stack">' + sortVerdictHtml(e, a) + sortFigCountHtml(e) + sortComboIconHtml(e) + '</span>'
+      + '<span class="item-line1-right sort-right-stack">' + sortVerdictHtml(e, a) + '</span>'
       + '</div>'
       + sortComboNoteHtml(e)
       + (e.needsBL ? '<div class="sort-desc sort-needs-bl">Needs BrickLink data — ' + (e.bs || (e.figs || []).some(function (f) { return f.rb; }) ? 'from Brickset / Rebrickable, prices by hand' : 'filled in by hand') + '</div>' : '')
