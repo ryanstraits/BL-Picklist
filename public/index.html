@@ -794,6 +794,11 @@
   .sort-route { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); min-width: 0; }
   .sort-route.best { border-color: var(--success); background: var(--success-bg); }
   .sort-route-l { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); }
+  .sort-route.mine { border-color: var(--info); box-shadow: 0 0 0 1px var(--info); }
+  .sort-route-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 1px; }
+  .sort-tag { font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; }
+  .sort-tag.app { color: var(--success); border: 1px solid var(--success); }
+  .sort-tag.mine { color: var(--bg); background: var(--info); border: 1px solid var(--info); }
   .sort-route.best .sort-route-l { color: var(--success); }
   .sort-route b { font-size: 15px; line-height: 1.3; }
   .sort-route-s { font-size: 11.5px; color: var(--text-secondary); }
@@ -11066,12 +11071,19 @@
 
     // Supporting numbers: the two routes side by side, then a few status pills.
     var markedDown = sortSettings.partFigDiscountPct > 0 || sortSettings.partBulkDiscountPct > 0;
+    var mineWord = { set: "Sell complete", asis: "Sell as-is", part: "Part out" }[e.decision] || "";
     var routeTile = function (r) {
       var sub = r.key === "part"
         ? money(r.figsValue) + " figs · " + money(r.bulkValue) + " bulk"
         : (r.variant === "complete" && p.missingCount > 0 ? figsWord(p.missingCount) + " to buy" + (p.manualCost > 0 ? " + manual" : "") : (r.variant === "complete" && p.manualCost > 0 ? "manual to buy" : ""));
-      return '<div class="sort-route' + (r === best ? ' best' : '') + '">'
-        + '<span class="sort-route-l">' + escapeHtml(r.key === "part" ? "Part out" : r.label) + (r === best ? ' · picked' : '') + '</span>'
+      // two different picks: the app's (green) and yours, from the Decision
+      // dropdown (blue) — a tile can carry both when they agree
+      var isApp = r === best;
+      var isMine = !!mineWord && (r.key === "part" ? e.decision === "part" : e.decision === "set" || e.decision === "asis");
+      var mineText = isMine && mineWord !== (r.key === "part" ? "Part out" : r.label) ? "Your pick: " + mineWord : "Your pick";
+      return '<div class="sort-route' + (isApp ? ' best' : '') + (isMine ? ' mine' : '') + '">'
+        + '<span class="sort-route-l">' + escapeHtml(r.key === "part" ? "Part out" : r.label) + '</span>'
+        + (isApp || isMine ? '<span class="sort-route-tags">' + (isApp ? '<span class="sort-tag app">App pick</span>' : '') + (isMine ? '<span class="sort-tag mine">' + escapeHtml(mineText) + '</span>' : '') + '</span>' : '')
         + '<b>' + escapeHtml(amt(r)) + '</b>'
         + (sub ? '<span class="sort-route-s">' + escapeHtml(sub) + '</span>' : '')
         + '</div>';
@@ -11088,7 +11100,7 @@
       ? '<div class="sort-why-note">You chose ' + escapeHtml(SORT_DECISIONS.filter(function (x) { return x.key === e.decision; })[0].label) + "; the app suggests " + escapeHtml(bestWord) + ".</div>"
       : "";
     return '<div class="sort-why">'
-      + '<div class="sort-why-label">Recommendation</div>'
+      + '<div class="sort-why-label">App’s recommendation</div>'
       + '<div class="sort-why-pick">' + escapeHtml(bestWord) + '</div>'
       + '<div class="sort-why-nums">' + escapeHtml(amt(best)) + (a.roi !== null ? ' · ' + Math.round(a.roi * 100) + '% ROI' : '') + '</div>'
       + decidedLine
