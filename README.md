@@ -878,8 +878,8 @@ Token Secret as sensitive as an API key that can move money.
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
-- **Need to review (Dec 11, 2026)** — an expanded Sort card (Edit view) has a **Need to
-  review** checkbox at the top of its fields. Ticking it puts a yellow border around the
+- **Need to review (Dec 11, 2026)** — an opened Sort card (and its Edit view) has a
+  **Need to review** checkbox under its numbers. Ticking it puts a yellow border around the
   card (collapsed or open) so cards you want to circle back to stand out in a long list,
   and the header count reads "53 sets · 4 to review". It's a bookmark only (`review` on
   the entry, saved with the list) — it changes no numbers and no lists. Once any card is
@@ -898,6 +898,11 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
+- **Save keeps the card in view (Dec 12, 2026)** — closing a tall card (Save in the Edit view,
+  or the ▴ "show less" caret) used to leave it above the screen: the page was anchored to
+  where the card's top had been, which was far off-screen when you'd scrolled down to the
+  Save button. `sortKeepAnchored` now brings a card that shrank, and whose top was above
+  the page header, back to just under the header.
 - **Status icons on every card (Dec 9, 2026)** — the top of each Sort card shows small
   icons: a box, a manual, and one minifig per fig in the set (`sortIconsHtml`). Present =
   lit (white / off-white), missing = dimmed; a fig is lit once you've checked it off. Up to

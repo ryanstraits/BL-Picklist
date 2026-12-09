@@ -754,7 +754,7 @@
   .sort-card.needs-review { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .sort-list-header .sort-review-filter { grid-column: 1 / -1; font-size: 12.5px; padding: 6px 10px; border-color: var(--accent); color: var(--accent); }
   .sort-list-header .sort-review-filter.on { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
-  .sort-review { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .sort-review { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-size: 14px; font-weight: 600; cursor: pointer; }
   .sort-review input { width: 18px; height: 18px; accent-color: var(--accent); }
   .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
   .sort-ic { display: inline-flex; flex: none; color: var(--text-secondary); opacity: .45; }
@@ -10337,11 +10337,22 @@
       for (var i = 0; i < cards.length; i++) { if (cards[i].getBoundingClientRect().bottom > 170) { card = cards[i]; break; } }
     }
     var anchorId = card ? card.getAttribute("data-id") : null;
-    var before = card ? card.getBoundingClientRect().top : 0;
+    var rect0 = card ? card.getBoundingClientRect() : null;
+    var before = rect0 ? rect0.top : 0;
     redraw();
     if (!anchorId) return;
     var after = sortListView.querySelector('.sort-card[data-id="' + anchorId + '"]');
-    if (after) window.scrollBy(0, after.getBoundingClientRect().top - before);
+    if (!after) return;
+    var rect1 = after.getBoundingClientRect();
+    // A tall card that shrinks (Save, or "show less") while its top is scrolled
+    // up out of sight would be left off-screen above: bring its top back to just
+    // under the page header instead of holding it where it was.
+    var HEADER_BOTTOM = 150;
+    if (id && rect0 && before < HEADER_BOTTOM && rect1.height < rect0.height - 20) {
+      window.scrollBy(0, rect1.top - HEADER_BOTTOM);
+      return;
+    }
+    window.scrollBy(0, rect1.top - before);
   }
 
   function sortFindEntry(id) {
@@ -10950,7 +10961,9 @@
       + (sortExpanded[e.id] ? '<button type="button" class="sort-lookup-link" data-act="lookup" data-id="' + escapeHtml(e.id) + '">Look up set ›</button>' : '')
       + (sortIdClash(e) ? '<div class="sort-flag sort-neg">Duplicate ID ' + escapeHtml(sortEntryId(e)) + '</div>' : '')
       + (!sortIdComplete(e) && sortExpanded[e.id] ? '<div class="sort-flag">Add copy # & theme for its ID.</div>' : '')
-      + (view && view.donor ? '<div class="sort-dim">' + summary + '</div>' : summary);
+      + (view && view.donor ? '<div class="sort-dim">' + summary + '</div>' : summary)
+      // the bookmark is on the open card as well as the edit view
+      + (!sortIsCompact(e) && e.status !== "loading" ? '<label class="sort-review"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Need to review</label>' : '');
   }
 
   function sortBreakdownLine(label, value) {
@@ -11336,7 +11349,6 @@
     var body = "";
     if (expanded) {
       body = '<div class="sort-card-extra">'
-        + '<label class="sort-review"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Need to review</label>'
         + (e.needsBL
           ? '<div class="sort-flag">BrickLink hasn’t answered for this set. Fill in what you know; “Fetch missing data” at the top of the list replaces it with the real data once BrickLink is back.</div>'
             + '<div class="inventory-fields">'
