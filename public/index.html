@@ -746,13 +746,22 @@
   .sort-card .item-line1 .item-no { grid-column: 1; white-space: nowrap; }
   .sort-card .item-line1 .sort-icons { grid-column: 2; justify-self: center; }
   .sort-card .item-line1 .item-line1-right { grid-column: 3; justify-self: end; }
+  .sort-card .item-line1 .sort-icons.sort-icons-row { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-top: 3px; }
   @media (max-width: 560px) {
     .sort-card .item-line1 { grid-template-columns: 1fr auto; row-gap: 3px; }
     .sort-card .item-line1 .sort-icons { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
     .sort-card .item-line1 .item-line1-right { grid-column: 2; grid-row: 1; }
   }
   .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .sort-ic { display: inline-flex; flex: none; color: var(--text-secondary); opacity: .3; }
+  .sort-ic { display: inline-flex; flex: none; color: var(--text-secondary); opacity: .45; }
+  .sort-ic svg { width: 18px; height: 18px; }
+  .sort-ic-figs .sort-ic svg { width: 15px; height: 18px; }
+  @media (min-width: 561px) {
+    .sort-icons { gap: 7px; }
+    .sort-ic svg { width: 22px; height: 22px; }
+    .sort-ic-figs .sort-ic svg { width: 18px; height: 22px; }
+    .sort-ic-more { font-size: 13px; }
+  }
   .sort-ic.on { color: var(--text); opacity: 1; }
   .sort-ic-figs { display: inline-flex; align-items: center; gap: 1px; margin-left: 2px; }
   .sort-ic-more { font-size: 11px; color: var(--text-secondary); margin-left: 2px; }
@@ -10843,7 +10852,8 @@
     if (e.status === "loading" || (e.status === "error" && !(e.figs && e.figs.length))) return "";
     var c = sortFigCounts(e);
     var hasBox = sortNum(e.box) > 0, hasManual = sortNum(e.manual) > 0;
-    var out = '<span class="sort-icons">'
+    // Up to five figs fit between the number and the verdict; more take their own row.
+    var out = '<span class="sort-icons' + (c.need > 5 ? ' sort-icons-row' : '') + '">'
       + '<span class="sort-ic' + (hasBox ? ' on' : '') + '" title="' + (hasBox ? 'Box included (' + sortNum(e.box) + '/10)' : 'No box') + '" aria-label="' + (hasBox ? 'Box included' : 'No box') + '">' + SORT_ICON_SVG.box + '</span>'
       + '<span class="sort-ic' + (hasManual ? ' on' : '') + '" title="' + (hasManual ? 'Manual included (' + sortNum(e.manual) + '/10)' : 'No manual') + '" aria-label="' + (hasManual ? 'Manual included' : 'No manual') + '">' + SORT_ICON_SVG.manual + '</span>';
     if (c.need > 0) {

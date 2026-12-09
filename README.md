@@ -878,7 +878,7 @@ Token Secret as sensitive as an API key that can move money.
 - **Status icons on every card (Dec 9, 2026)** — the top of each Sort card shows small
   icons: a box, a manual, and one minifig per fig in the set (`sortIconsHtml`). Present =
   lit (white / off-white), missing = dimmed; a fig is lit once you've checked it off. Up to
-  8 figs are drawn, then "+N". Hover / long-press gives the detail (box and manual
+  8 figs are drawn, then "+N"; sets with more than 5 figs put the strip on its own row. Hover / long-press gives the detail (box and manual
   ratings, "3 of 5 figs"). Wide screens put them between the set number and the verdict;
   narrower than 560px they take a row under the number. They show collapsed and open.
   Combine suggestions also got stricter: a suggestion now needs figs or the manual to
