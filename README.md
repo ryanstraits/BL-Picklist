@@ -869,12 +869,22 @@ Token Secret as sensitive as an API key that can move money.
   copy**, 1 = yes by default, 0 = only the strict rule above) also offers a pair when
   one copy would end up with every fig it was missing even though the buying only moves
   between the two ("completes it; buying only moves between the copies") — or leaves it
-  only a quarter of its figs (at least one) short ("leaves it 1 fig short of 4"), provided it
+  only a fifth of its figs (at least one) short ("leaves it 1 fig short of 4"), provided it
   costs no more than half the "Suggest combining" amount and the other copy wasn't
   already complete. The icon shows on undecided and decided sets alike (setting
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
+- **Status icons on every card (Dec 9, 2026)** — the top of each Sort card shows small
+  icons: a box, a manual, and one minifig per fig in the set (`sortIconsHtml`). Present =
+  lit (white / off-white), missing = dimmed; a fig is lit once you've checked it off. Up to
+  8 figs are drawn, then "+N". Hover / long-press gives the detail (box and manual
+  ratings, "3 of 5 figs"). Wide screens put them between the set number and the verdict;
+  narrower than 560px they take a row under the number. They show collapsed and open.
+  Combine suggestions also got stricter: a suggestion now needs figs or the manual to
+  move (a box alone never counts), "nearly complete" means at most a fifth of the figs
+  (at least one) still missing, and a pair is evaluated the same way whichever copy asks,
+  so both cards of a pair carry the same tooltip.
 - **Use mine — pull a fig from your inventory into a set (Dec 8, 2026)** — in a set's
   edit view, a missing fig that's in your BrickLink inventory has a **Use mine — take one
   off my inventory** button under its "In your inventory" line (`handleSortUseMine`). It

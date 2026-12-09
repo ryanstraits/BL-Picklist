@@ -740,6 +740,22 @@
   .sort-combo-row.on { border-color: var(--success); }
   .sort-combo-check { flex: none; width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--success); font-weight: 800; }
   .sort-combo-note { color: var(--info); font-weight: 600; }
+  /* Top line of a card: set number, status icons, verdict. Wide enough, the icons sit
+     between the two; on a phone they take their own line under the number. */
+  .sort-card .item-line1 { display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; }
+  .sort-card .item-line1 .item-no { grid-column: 1; white-space: nowrap; }
+  .sort-card .item-line1 .sort-icons { grid-column: 2; justify-self: center; }
+  .sort-card .item-line1 .item-line1-right { grid-column: 3; justify-self: end; }
+  @media (max-width: 560px) {
+    .sort-card .item-line1 { grid-template-columns: 1fr auto; row-gap: 3px; }
+    .sort-card .item-line1 .sort-icons { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+    .sort-card .item-line1 .item-line1-right { grid-column: 2; grid-row: 1; }
+  }
+  .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .sort-ic { display: inline-flex; flex: none; color: var(--text-secondary); opacity: .3; }
+  .sort-ic.on { color: var(--text); opacity: 1; }
+  .sort-ic-figs { display: inline-flex; align-items: center; gap: 1px; margin-left: 2px; }
+  .sort-ic-more { font-size: 11px; color: var(--text-secondary); margin-left: 2px; }
   .sort-combo-icon { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--info); color: var(--info); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; cursor: help; }
   .sort-why { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; }
   .sort-why-label { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); margin-top: 8px; }
@@ -10813,6 +10829,34 @@
     return '<div class="sort-desc sort-combo-note">Combined: ' + (e === cr.target ? role + others : (cr.moves.some(function (mv) { return mv.from === e; }) ? role + escapeHtml(sortSetLabel(cr.target)) : "trading with " + others)) + ' → ' + SORT_ROUTE_NAME[mine.clone.decision] + '</div>';
   }
 
+  // Small status icons in the middle of the card's top line: the box, the
+  // manual, and one minifig for every fig in the set. Present = lit, missing =
+  // dimmed (a fig is lit once you've checked it off).
+  var SORT_ICON_SVG = {
+    box: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    manual: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2H3z M21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2H21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+    fig: '<svg viewBox="0 0 24 24" width="13" height="15" aria-hidden="true"><circle cx="12" cy="5.5" r="3.5" fill="currentColor"/><rect x="6.5" y="10.5" width="11" height="6.5" rx="1.5" fill="currentColor"/><rect x="7.5" y="17.5" width="4" height="5" rx="1" fill="currentColor"/><rect x="12.5" y="17.5" width="4" height="5" rx="1" fill="currentColor"/></svg>',
+  };
+  var SORT_ICON_MAX_FIGS = 8;
+
+  function sortIconsHtml(e) {
+    if (e.status === "loading" || (e.status === "error" && !(e.figs && e.figs.length))) return "";
+    var c = sortFigCounts(e);
+    var hasBox = sortNum(e.box) > 0, hasManual = sortNum(e.manual) > 0;
+    var out = '<span class="sort-icons">'
+      + '<span class="sort-ic' + (hasBox ? ' on' : '') + '" title="' + (hasBox ? 'Box included (' + sortNum(e.box) + '/10)' : 'No box') + '" aria-label="' + (hasBox ? 'Box included' : 'No box') + '">' + SORT_ICON_SVG.box + '</span>'
+      + '<span class="sort-ic' + (hasManual ? ' on' : '') + '" title="' + (hasManual ? 'Manual included (' + sortNum(e.manual) + '/10)' : 'No manual') + '" aria-label="' + (hasManual ? 'Manual included' : 'No manual') + '">' + SORT_ICON_SVG.manual + '</span>';
+    if (c.need > 0) {
+      var shown = Math.min(c.need, SORT_ICON_MAX_FIGS), lit = Math.min(c.have, shown);
+      var tip = c.have + ' of ' + c.need + ' figs';
+      out += '<span class="sort-ic-figs" title="' + tip + '" aria-label="' + tip + '">';
+      for (var i = 0; i < shown; i++) out += '<span class="sort-ic' + (i < lit ? ' on' : '') + '">' + SORT_ICON_SVG.fig + '</span>';
+      if (c.need > shown) out += '<span class="sort-ic-more">+' + (c.need - shown) + '</span>';
+      out += '</span>';
+    }
+    return out + '</span>';
+  }
+
   function sortHeadBodyHtml(e) {
     var a = analyzeSortEntry(e, sortSettings);
     var summary;
@@ -10828,6 +10872,7 @@
     }
     return '<div class="item-line1">'
       + '<span class="item-no mono">' + escapeHtml(sortIdComplete(e) ? sortEntryId(e) : e.setNo) + '</span>'
+      + sortIconsHtml(e)
       + '<span class="item-line1-right sort-right-stack">' + sortVerdictHtml(e, a) + sortFigCountHtml(e) + sortComboIconHtml(e) + '</span>'
       + '</div>'
       + sortComboNoteHtml(e)
@@ -11493,12 +11538,12 @@
       // the target had figs missing and now has them all, without raiding a
       // copy that was already complete
       completedNew: !figsDone(target) && figsDone(tc) && !given.some(function (mv) { return figsDone(mv.from); }),
-      // ...or got most of the way: only a quarter of its figs (at least one)
+      // ...or got most of the way: only a fifth of its figs (at least one)
       // still missing, and fewer than before
       nearNew: (function () {
         var b = sortFigCounts(target), a = sortFigCounts(tc);
         var missBefore = b.need - b.have, missAfter = a.need - a.have;
-        return a.need > 0 && missAfter > 0 && missAfter < missBefore && missAfter <= Math.max(1, Math.ceil(a.need * 0.25))
+        return a.need > 0 && missAfter > 0 && missAfter < missBefore && missAfter <= Math.max(1, Math.floor(a.need * 0.2))
           && !given.some(function (mv) { return figsDone(mv.from); });
       })(),
       missingAfter: sortFigCounts(tc).need - sortFigCounts(tc).have, figsNeeded: sortFigCounts(tc).need,
@@ -11561,7 +11606,9 @@
       return x !== e && x.setNo === e.setNo && x.status === "ready" && x.decision !== "keep"
         && !(x.decision === "combine" && x.combo && x.combo !== e.combo && groups.some(function (g) { return g.members.indexOf(x) !== -1; }));
     }).map(function (x) {
-      var r = sortComboResult({ id: "pair", members: [e, x] });
+      // the same order whichever copy is asking, so both copies of a pair
+      // are told the same thing
+      var r = sortComboResult({ id: "pair", members: [e, x].sort(function (p, q) { return sortList.indexOf(p) - sortList.indexOf(q); }) });
       return { entry: x, gain: r.gain, r: r };
     }).sort(function (u, v) { return (v.r.buySaved - u.r.buySaved) || (v.gain - u.gain); });
   }
@@ -11573,7 +11620,7 @@
   // earns at least the "Suggest combining" amount, and never costs more than
   // $1. With "Also suggest swaps that just complete a copy" on (the default) a
   // pair is also offered when one copy ends up with every fig it was missing,
-  // or all but a quarter of them (at least one), even though the buying only
+  // or all but a fifth of them (at least one), even though the buying only
   // moves between them, so long as it costs no more
   // than half that amount. A copy that was already complete is never raided
   // for that. Sets kept in the collection never are.
@@ -11581,7 +11628,8 @@
     if (e.status !== "ready" || e.decision === "combine" || e.decision === "keep") return null;
     var min = sortSettings.comboMinGain, loose = sortSettings.comboLoose > 0;
     return sortComboCandidates(e).filter(function (c) {
-      if (!c.r.moves.length) return false;
+      // The box alone never justifies it: figs or the manual have to move.
+      if (!c.r.moves.some(function (mv) { return mv.figs.length || mv.manual; })) return false;
       if (c.gain >= -1 && (c.r.buySaved > 0 || c.gain >= min)) return true;
       return loose && (c.r.completedNew || c.r.nearNew) && c.gain >= -min / 2;
     })[0] || null;
