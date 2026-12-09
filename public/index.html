@@ -751,6 +751,9 @@
   .sort-card .item-line1.icons-below .sort-icons { grid-column: 1 / -1; grid-row: 2; margin-left: 0; }
   .sort-card .item-line1.icons-below .item-line1-right { grid-column: 2; grid-row: 1; }
   .sort-dim { opacity: .55; }
+  .sort-card.needs-review { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .sort-review { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .sort-review input { width: 18px; height: 18px; accent-color: var(--accent); }
   .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
   .sort-ic { display: inline-flex; flex: none; color: var(--text-secondary); opacity: .45; }
   .sort-ic svg { width: 16.5px; height: 16.5px; }
@@ -11328,6 +11331,7 @@
     var body = "";
     if (expanded) {
       body = '<div class="sort-card-extra">'
+        + '<label class="sort-review"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Need to review</label>'
         + (e.needsBL
           ? '<div class="sort-flag">BrickLink hasn’t answered for this set. Fill in what you know; “Fetch missing data” at the top of the list replaces it with the real data once BrickLink is back.</div>'
             + '<div class="inventory-fields">'
@@ -11350,7 +11354,7 @@
         + '<div class="sort-math">' + sortMathHtml(e) + '</div>'
         + '</div>';
     }
-    return '<div class="item-row sort-card' + (sortIsCompact(e) ? ' compact' : '') + '" data-id="' + escapeHtml(e.id) + '">'
+    return '<div class="item-row sort-card' + (sortIsCompact(e) ? ' compact' : '') + (e.review ? ' needs-review' : '') + '" data-id="' + escapeHtml(e.id) + '">'
       + '<div class="item-thumb">' + thumbHtml({ type: "SET", itemNo: e.setNo, colorId: 0, newOrUsed: "U" }) + '</div>'
       + '<div class="item-body sort-head-body">' + sortHeadBodyHtml(e) + '</div>'
       + body
@@ -12336,6 +12340,15 @@
     renderSortOutputs();
   }
 
+  function sortCountText() {
+    var n = sortList.filter(function (x) { return x.review; }).length;
+    return sortList.length + ' set' + (sortList.length === 1 ? '' : 's') + (n ? ' · ' + n + ' to review' : '');
+  }
+  function updateSortReviewCount() {
+    var el = document.querySelector(".sort-list-count");
+    if (el && sortList) el.textContent = sortCountText();
+  }
+
   function renderSortList() {
     var wrap = document.getElementById("sortListWrap");
     if (!wrap) return;
@@ -12356,7 +12369,7 @@
       + (sortList.some(function (x) { return x.needsBL; })
         ? '<button type="button" class="reset-btn sort-refresh-all sort-fetch-missing" id="sortFetchMissingBtn">Fetch missing data (' + sortList.filter(function (x) { return x.needsBL; }).length + ')</button>'
         : '')
-      + '<span class="sort-list-count">' + sortList.length + ' set' + (sortList.length === 1 ? '' : 's') + '</span>'
+      + '<span class="sort-list-count">' + sortCountText() + '</span>'
       + '<select class="manage-inventory-sort-select" id="sortRankSelect">'
       + SORT_RANKS.map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortRankKey ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
       + '</select>'
@@ -12814,6 +12827,14 @@
       var e = card && sortFindEntry(card.getAttribute("data-id"));
       if (!e) return;
       var field = el.getAttribute("data-sortf");
+      if (field === "review") {
+        // A bookmark for coming back to this card: a yellow border, nothing more.
+        e.review = !!el.checked;
+        card.classList.toggle("needs-review", e.review);
+        saveSortList();
+        updateSortReviewCount();
+        return;
+      }
       if (field) {
         if (field === "paid") {
           e.paid = el.value === "" ? null : Math.max(0, sortNum(el.value));

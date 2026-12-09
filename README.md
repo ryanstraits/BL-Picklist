@@ -878,6 +878,11 @@ Token Secret as sensitive as an API key that can move money.
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
+- **Need to review (Dec 11, 2026)** — an expanded Sort card (Edit view) has a **Need to
+  review** checkbox at the top of its fields. Ticking it puts a yellow border around the
+  card (collapsed or open) so cards you want to circle back to stand out in a long list,
+  and the header count reads "53 sets · 4 to review". It's a bookmark only (`review` on
+  the entry, saved with the list) — it changes no numbers and no lists.
 - **Selling a set beats parting out (Dec 10, 2026)** — the Sort page's pick now follows
   how Ryan actually works: a set (complete, or as-is when it can't be completed) comes back
   in a week or two, while loose parts sit in the store for years. Three settings under
