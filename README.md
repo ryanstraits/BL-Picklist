@@ -899,11 +899,15 @@ Token Secret as sensitive as an API key that can move money.
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
 - **App pick vs your pick (Dec 16, 2026)** — the two route tiles in the Recommendation box
-  (now headed "App's recommendation") carry separate tags: a green **App pick** on the route
-  the app recommends, and a solid blue **Your pick** on the route you chose in the Decision
+  (now headed "App's recommendation") carry separate tags: a blue **App pick** on the route
+  the app recommends, and a solid green **Your pick** on the route you chose in the Decision
   dropdown (Sell complete / Sell as-is share the set tile; if the tile's wording differs from
-  your choice the tag says e.g. "Your pick: Sell as-is"). The app's tile has a green outline,
-  yours a blue one, and a tile carries both tags when they agree.
+  your choice the tag says e.g. "Your pick: Sell as-is"); a tile carries both tags, in green,
+  when they agree. The card's own numbers follow your pick too (`sortPickedView`): once you've
+  chosen Sell complete / Sell as-is / Part out, the big Value tile, Profit, ROI (collapsed and
+  open) and the Value / Profit / ROI ranking use that route's figures and the tile says
+  "Your pick: Part out"; undecided, Hold, Keep and Combine cards still show the app's pick.
+  The Recommendation box itself always describes the app's pick.
 - **Fig rows tightened (Dec 15, 2026)** — the four stat tiles share one row when there's
   room (two by two below 560px), the Look up fig link sits on the same line as the
   inventory / wanted pills, and the tick circles, a short "Buy $" cost box and the

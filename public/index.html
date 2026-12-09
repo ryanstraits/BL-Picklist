@@ -792,14 +792,15 @@
   .sort-why-note { margin-top: 4px; color: var(--warning); font-weight: 600; }
   .sort-routes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .sort-route { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); min-width: 0; }
-  .sort-route.best { border-color: var(--success); background: var(--success-bg); }
+  .sort-route.best { border-color: var(--info); background: var(--info-bg); }
   .sort-route-l { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); }
-  .sort-route.mine { border-color: var(--info); box-shadow: 0 0 0 1px var(--info); }
+  .sort-route.mine { border-color: var(--success); background: var(--success-bg); box-shadow: 0 0 0 1px var(--success); }
   .sort-route-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 1px; }
   .sort-tag { font-size: 10px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; }
-  .sort-tag.app { color: var(--success); border: 1px solid var(--success); }
-  .sort-tag.mine { color: var(--bg); background: var(--info); border: 1px solid var(--info); }
-  .sort-route.best .sort-route-l { color: var(--success); }
+  .sort-tag.app { color: var(--info); border: 1px solid var(--info); }
+  .sort-tag.mine { color: var(--bg); background: var(--success); border: 1px solid var(--success); }
+  .sort-route.best .sort-route-l { color: var(--info); }
+  .sort-route.mine .sort-route-l { color: var(--success); }
   .sort-route b { font-size: 15px; line-height: 1.3; }
   .sort-route-s { font-size: 11.5px; color: var(--text-secondary); }
   .sort-pill.warn { color: var(--warning); border-color: var(--warning); }
@@ -10272,6 +10273,21 @@
     };
   }
 
+  // The analysis re-pointed at the route chosen in the Decision dropdown, so the
+  // card's Value / Profit / ROI describe what you picked; undecided (or Hold,
+  // Keep, Combine) it is the app's own pick, unchanged. `picked` marks it.
+  function sortPickedView(e, a) {
+    var d = e.decision;
+    if (d !== "set" && d !== "asis" && d !== "part") return a;
+    if (d === "part") {
+      var pr = a.routes[1];
+      return Object.assign({}, a, { best: pr, value: pr.net, profit: pr.profit, roi: a.paidKnown && a.paid > 0 ? pr.profit / a.paid : null, picked: true });
+    }
+    var sc = d === "set" ? a.complete : a.now;
+    var b = { key: "set", variant: d === "set" ? "complete" : "asis", label: d === "set" ? "Sell complete" : "Sell as-is", net: sc.net, value: sc.net, profit: sc.profit };
+    return Object.assign({}, a, { best: b, value: sc.net, profit: sc.profit, roi: sc.roi, picked: true });
+  }
+
   function sortRankValue(a, key) {
     if (key === "roi") return a.roi === null ? -Infinity : a.roi;
     if (key === "profit") return a.profit;
@@ -10332,7 +10348,7 @@
       var v;
       if (sortRankKey === "quick") v = sortQuickTurn(e).rank;
       else if (sortRankKey === "demand") { var d = sortDemand(e); v = d ? d.score : -1; }
-      else v = sortRankValue(analyzeSortEntry(e, sortSettings), sortRankKey);
+      else v = sortRankValue(sortPickedView(e, analyzeSortEntry(e, sortSettings)), sortRankKey);
       return { e: e, v: v };
     });
     scored.sort(function (x, y) { return y.v - x.v; });
@@ -10788,14 +10804,14 @@
       }
     } else if (key === "profit") {
       lines.push(a.paidKnown ? "ROI " + (a.roi === null ? "—" : Math.round(a.roi * 100) + "%") + " · paid " + sortMoney(a.paid) : "Add Paid");
-      lines.push(a.best.label);
+      lines.push((a.picked ? "Your pick: " : "") + a.best.label);
     } else if (key === "qt") {
       var q = sortQuickTurn(e);
       lines.push(Math.round(sortClamp(sortNum(e.completeness), 0, 100)) + "% complete · figs " + q.figs.replace(" of ", "/"));
       lines.push("Manual " + sortClamp(sortNum(e.manual), 0, 10) + "/10" + (q.pieces > 0 ? " · " + Math.round(q.pieces) + " pcs" : ""));
     } else {
-      lines.push(a.best.label);
-      if (a.parts.missingCount > 0) lines.push(a.parts.missingCount + " fig" + (a.parts.missingCount === 1 ? "" : "s") + " to buy · " + sortMoney(a.parts.missingBuy));
+      lines.push((a.picked ? "Your pick: " : "") + a.best.label);
+      if (a.parts.missingCount > 0 && a.best.key === "set" && a.best.variant === "complete") lines.push(a.parts.missingCount + " fig" + (a.parts.missingCount === 1 ? "" : "s") + " to buy · " + sortMoney(a.parts.missingBuy));
     }
     return lines;
   }
@@ -10972,7 +10988,7 @@
   function sortHeadBodyHtml(e) {
     var a = analyzeSortEntry(e, sortSettings);
     var view = sortComboViewOf(e);
-    var shown = view ? view.clone : e, shownA = view ? view.a : a;
+    var shown = view ? view.clone : e, shownA = view ? view.a : sortPickedView(e, a);
     var summary;
     if (e.status === "loading") {
       summary = '<div class="sort-summary">Fetching prices… ' + (e.progress ? e.progress.done + '/' + e.progress.total : '') + '</div>';
