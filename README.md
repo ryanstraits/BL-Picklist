@@ -879,7 +879,8 @@ Token Secret as sensitive as an API key that can move money.
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
 - **Need to review (Dec 11, 2026)** — an opened Sort card (and its Edit view) has a
-  **Need to review** checkbox under its numbers. Ticking it puts a yellow border around the
+  **Need to review** toggle in its button row (Edit / Save · Need to review · Decision · Remove,
+  all one height and style; they wrap into two rows on a phone). Ticking it puts a yellow border around the
   card (collapsed or open) so cards you want to circle back to stand out in a long list,
   and the header count reads "53 sets · 4 to review". It's a bookmark only (`review` on
   the entry, saved with the list) — it changes no numbers and no lists. Once any card is

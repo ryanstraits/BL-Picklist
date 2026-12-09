@@ -677,7 +677,17 @@
   .sort-card .sort-fig-row > .item-thumb { width: 52px; height: 52px; }
   .sort-card .item-body { min-width: 0; flex: 1 1 0; }
   .sort-card-extra, .sort-card-actions { flex: 1 0 100%; }
-  .sort-card-actions { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  .sort-card-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  /* Edit / Save, Need to review, Decision and Remove: one height, one look */
+  .sort-card-actions > .reset-btn, .sort-card-actions > .sort-decision, .sort-card-actions > .delete-row-btn {
+    box-sizing: border-box; height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0;
+  }
+  .sort-card-actions > .sort-decision { flex: 1 1 130px; padding: 0 10px; justify-content: flex-start; }
+  .sort-card-actions > .reset-btn { color: var(--text); }
+  .sort-card-actions > .sort-review-btn { cursor: pointer; }
+  .sort-card-actions > .sort-review-btn.on { border-color: var(--accent); color: var(--accent); }
+  .sort-review-btn input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
   .sort-fig-row { cursor: default; }
   .sort-lookup-link {
     display: inline-block; margin-top: 2px; padding: 2px 0; border: 0; background: none;
@@ -11038,8 +11048,7 @@
       + (sortIdClash(e) ? '<div class="sort-flag sort-neg">Duplicate ID ' + escapeHtml(sortEntryId(e)) + '</div>' : '')
       + (!sortIdComplete(e) && sortExpanded[e.id] ? '<div class="sort-flag">Add copy # & theme for its ID.</div>' : '')
       + (view && view.donor ? '<div class="sort-dim">' + summary + '</div>' : summary)
-      // the bookmark is on the open card as well as the edit view
-      + (!sortIsCompact(e) && e.status !== "loading" ? '<label class="sort-review"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Need to review</label>' : '');
+;
   }
 
   function sortBreakdownLine(label, value) {
@@ -11509,6 +11518,7 @@
       + body
       + (sortIsCompact(e) ? '' : '<div class="sort-card-actions">'
       + (failed ? '' : '<button type="button" class="reset-btn" data-act="toggle" data-id="' + escapeHtml(e.id) + '">' + (expanded ? "Save" : "Edit") + '</button>')
+      + (failed ? '' : '<label class="reset-btn sort-review-btn' + (e.review ? ' on' : '') + '"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Need to review</label>')
       + (failed ? '' : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
         + SORT_DECISIONS.map(function (d) { return '<option value="' + d.key + '"' + ((e.decision || "") === d.key ? ' selected' : '') + '>' + escapeHtml(d.label) + '</option>'; }).join("")
         + '</select>')
@@ -13015,6 +13025,8 @@
         // A bookmark for coming back to this card: a yellow border, nothing more.
         e.review = !!el.checked;
         card.classList.toggle("needs-review", e.review);
+        var rb = el.closest(".sort-review-btn");
+        if (rb) rb.classList.toggle("on", e.review);
         saveSortList();
         updateSortReviewCount();
         return;
