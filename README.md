@@ -898,6 +898,15 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
+- **Recommendation box and math tidied (Dec 14, 2026)** — the grey bullet list under the
+  Recommendation is now two side-by-side route tiles (the picked one outlined green, each with
+  its profit/value and a one-line sub such as "2 figs to buy" or "$27 figs · $35 bulk") plus a
+  few pills ("1 fig on hand · $30", "manual ≈ $X to buy", "as-is: no manual", "part out
+  marked down", and any warnings in amber). The duplicate "BrickLink category" line in Edit
+  view is gone (the card head already shows it). At the bottom of Edit view the route table
+  sits in a box and the long working is behind a **How it's figured ▾** toggle (remembered
+  per card while the page is open), grouped into boxes: Set value, Demand, and Quick-turn
+  score — whose points now have little bars.
 - **Fig rows tidied, fig look-ups, Wanted List counts (Dec 13, 2026)** — in a set's Edit view
   each fig's block is now: number / name, a 2×2 box of stat tiles (Sold avg, Low-25 avg or
   Cheapest "to buy", Sold in 6 months with how many are listed, Rarity with years and sets),
