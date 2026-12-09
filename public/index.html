@@ -27,6 +27,7 @@
     --info: #2E5FA3;
     --info-bg: #E3EAF5;
     --purple: #7A5691;
+    --sky: #2B8CC4;
     /* Distinct from --accent (itself an amber/orange already used all over
        for brand/buttons/active-state chrome) — a true yellow so "you
        already have some of this" actually stands out as its own signal
@@ -52,6 +53,7 @@
       --info: #7BB0FA;
       --info-bg: #1C2A40;
       --purple: #C79FE0;
+    --sky: #8CCBF2;
       --warning: #E8C547;
       --warning-bg: #3A3012;
     }
@@ -73,6 +75,7 @@
     --info: #7BB0FA;
     --info-bg: #1C2A40;
     --purple: #C79FE0;
+    --sky: #8CCBF2;
     --warning: #E8C547;
     --warning-bg: #3A3012;
   }
@@ -853,7 +856,8 @@
   .sort-verdict-decided.sort-verdict-keep { background: var(--purple); color: var(--bg); }
   .sort-verdict-combine { color: var(--accent); border-color: var(--accent); }
   .sort-verdict-decided.sort-verdict-combine { background: var(--accent); color: var(--accent-contrast); }
-  .sort-verdict-decided.sort-verdict-hold { background: var(--text-secondary); border-color: var(--text-secondary); }
+  .sort-verdict-hold { color: var(--sky); border-color: var(--sky); }
+  .sort-verdict-decided.sort-verdict-hold { background: var(--sky); border-color: var(--sky); color: var(--bg); }
   .sort-verdict-asis { color: var(--warning); border-color: var(--warning); }
   .sort-verdict-decided.sort-verdict-asis { background: var(--warning); border-color: var(--warning); color: var(--bg); }
   .sort-verdict-warn { color: var(--warning); border-color: var(--warning); }

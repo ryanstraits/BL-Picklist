@@ -904,7 +904,7 @@ Token Secret as sensitive as an API key that can move money.
   list order (newest first).
 - **Status chip colours match the spreadsheet (Dec 17, 2026)** — the chip at the top right
   of a Sort card: **Part out** is red, **Add to collection** purple, **Combine** orange, **Sell
-  as-is** yellow (unchanged), **Sell complete** green, **Save for later** grey. A solid chip is
+  as-is** yellow (unchanged), **Sell complete** green, **Save for later** light blue. A solid chip is
   your decision; an outlined one is the app's suggestion (red for part out, yellow as-is,
   green complete).
 - **App pick vs your pick (Dec 16, 2026)** — the two route tiles in the Recommendation box
