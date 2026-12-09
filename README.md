@@ -882,8 +882,7 @@ Token Secret as sensitive as an API key that can move money.
   The "x/y figs" text is gone from the card (the icons say it), the combine ⇄ icon sits
   right after the fig icons, and the verdict badge (Sell complete, Part out…) stays at the
   card's right edge. Hover / long-press gives the detail (box and manual
-  ratings, "3 of 5 figs"). Wide screens put them between the set number and the verdict;
-  narrower than 560px they take a row under the number. They show collapsed and open.
+  ratings, "3 of 5 figs"). They sit beside the set number when there's room and drop to an evenly spaced row under it when there isn't (`fitSortIcons` measures each card, so it holds at any width / fig count and re-checks on resize). They show collapsed and open.
   Combine suggestions also got stricter: a suggestion now needs figs or the manual to
   move (a box alone never counts), "nearly complete" means at most a fifth of the figs
   (at least one) still missing, and a pair is evaluated the same way whichever copy asks,

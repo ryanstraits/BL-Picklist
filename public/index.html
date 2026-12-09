@@ -740,19 +740,17 @@
   .sort-combo-row.on { border-color: var(--success); }
   .sort-combo-check { flex: none; width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--success); font-weight: 800; }
   .sort-combo-note { color: var(--info); font-weight: 600; }
-  /* Top line of a card: set number, status icons, verdict. Wide enough, the icons sit
-     between the two; on a phone they take their own line under the number. */
-  .sort-card .item-line1 { display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; }
+  /* Top line of a card: set number, status icons, verdict. The icons sit beside the
+     number when they fit; fitSortIcons() moves them to their own line under it when
+     they don't (it measures, so it works at any width and any number of figs). */
+  .sort-card .item-line1 { display: grid; grid-template-columns: auto auto 1fr; column-gap: 8px; }
   .sort-card .item-line1 .item-no { grid-column: 1; white-space: nowrap; }
   .sort-card .item-line1 .sort-icons { grid-column: 2; justify-self: start; margin-left: 10px; }
   .sort-card .item-line1 .item-line1-right { grid-column: 3; justify-self: end; }
-  .sort-card .item-line1 .sort-icons.sort-icons-row { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin: 3px 0 0; }
-  @media (max-width: 560px) {
-    .sort-card .item-line1 { grid-template-columns: 1fr auto; row-gap: 3px; }
-    .sort-card .item-line1 .sort-icons { grid-column: 1 / -1; grid-row: 2; justify-self: start; margin-left: 0; }
-    .sort-card .item-line1 .item-line1-right { grid-column: 2; grid-row: 1; }
-  }
-  .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .sort-card .item-line1.icons-below { grid-template-columns: 1fr auto; row-gap: 5px; margin-bottom: 4px; }
+  .sort-card .item-line1.icons-below .sort-icons { grid-column: 1 / -1; grid-row: 2; margin-left: 0; }
+  .sort-card .item-line1.icons-below .item-line1-right { grid-column: 2; grid-row: 1; }
+  .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
   .sort-ic { display: inline-flex; flex: none; color: var(--text-secondary); opacity: .45; }
   .sort-ic svg { width: 16.5px; height: 16.5px; }
   .sort-ic-figs .sort-ic svg { width: 14.5px; height: 16.5px; }
@@ -10850,8 +10848,7 @@
     if (e.status === "loading" || (e.status === "error" && !(e.figs && e.figs.length))) return "";
     var c = sortFigCounts(e);
     var hasBox = sortNum(e.box) > 0, hasManual = sortNum(e.manual) > 0;
-    // Up to five figs fit between the number and the verdict; more take their own row.
-    var out = '<span class="sort-icons' + (c.need > 5 ? ' sort-icons-row' : '') + '">'
+    var out = '<span class="sort-icons">'
       + '<span class="sort-ic' + (hasBox ? ' on' : '') + '" title="' + (hasBox ? 'Box included (' + sortNum(e.box) + '/10)' : 'No box') + '" aria-label="' + (hasBox ? 'Box included' : 'No box') + '">' + SORT_ICON_SVG.box + '</span>'
       + '<span class="sort-ic' + (hasManual ? ' on' : '') + '" title="' + (hasManual ? 'Manual included (' + sortNum(e.manual) + '/10)' : 'No manual') + '" aria-label="' + (hasManual ? 'Manual included' : 'No manual') + '">' + SORT_ICON_SVG.manual + '</span>';
     if (c.need > 0) {
@@ -10864,6 +10861,22 @@
     }
     return out + sortComboIconHtml(e) + '</span>';
   }
+
+  // Moves a card's icon strip under its set number when the top line is too
+  // narrow for number + icons + verdict.
+  function fitSortIcons(scope) {
+    (scope || sortListView).querySelectorAll(".sort-card .item-line1").forEach(function (line) {
+      if (!line.querySelector(".sort-icons")) return;
+      line.classList.remove("icons-below");
+      if (line.clientWidth > 0 && line.scrollWidth > line.clientWidth + 1) line.classList.add("icons-below");
+    });
+  }
+  var sortFitTimer = null;
+  window.addEventListener("resize", function () {
+    if (sortFitTimer) clearTimeout(sortFitTimer);
+    sortFitTimer = setTimeout(function () { if (currentView === "sort-list") fitSortIcons(); }, 120);
+  });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (currentView === "sort-list") fitSortIcons(); });
 
   function sortHeadBodyHtml(e) {
     var a = analyzeSortEntry(e, sortSettings);
@@ -11322,12 +11335,12 @@
     var card = sortListView.querySelector('.sort-card[data-id="' + id + '"]');
     if (!e || !card) return;
     var head = card.querySelector(".sort-head-body");
-    if (head) { head.innerHTML = sortHeadBodyHtml(e); wireThumbLinks(head); }
+    if (head) { head.innerHTML = sortHeadBodyHtml(e); wireThumbLinks(head); fitSortIcons(card); }
     // Other copies of the same set may now (no longer) pair with this one.
     (sortList || []).forEach(function (x) {
       if (x === e || x.setNo !== e.setNo) return;
       var xc = sortListView.querySelector('.sort-card[data-id="' + x.id + '"] .sort-head-body');
-      if (xc) { xc.innerHTML = sortHeadBodyHtml(x); wireThumbLinks(xc); }
+      if (xc) { xc.innerHTML = sortHeadBodyHtml(x); wireThumbLinks(xc); fitSortIcons(xc.closest(".sort-card")); }
     });
     var math = card.querySelector(".sort-math");
     if (math) math.innerHTML = sortMathHtml(e);
@@ -12304,6 +12317,7 @@
       + '</div>'
       + sortedSortList().map(sortCardHtml).join("");
     wireThumbLinks(wrap);
+    fitSortIcons(wrap);
     updateSortRefreshAllBtn();
   }
 
