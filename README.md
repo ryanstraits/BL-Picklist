@@ -869,7 +869,10 @@ Token Secret as sensitive as an API key that can move money.
   copy**, 1 = yes by default, 0 = only the strict rule above) also offers a pair when
   one copy would end up with every fig it was missing even though the buying only moves
   between the two ("completes it; buying only moves between the copies") — or leaves it
-  only a fifth of its figs (at least one) short ("leaves it 1 fig short of 4"), provided it
+  only a fifth of its figs (at least one) short ("leaves it 1 fig short of 4"), or it
+  already has every fig and the trade hands it the manual it lacked ("makes it complete —
+  all figs and the manual"; e.g. one copy with the manual and no figs next to one with all
+  the figs and no manual), provided it
   costs no more than half the "Suggest combining" amount and the other copy wasn't
   already complete. The icon shows on undecided and decided sets alike (setting
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
@@ -890,7 +893,7 @@ Token Secret as sensitive as an API key that can move money.
   slightly dimmed (the set number, icons and the "Combined: …" line stay at full strength).
   Combine suggestions also got stricter: a suggestion now needs figs or the manual to
   move (a box alone never counts), "nearly complete" means at most a fifth of the figs
-  (at least one) still missing, and a pair is evaluated the same way whichever copy asks,
+  (at least one) still missing, and a pair is evaluated the same way whichever copy asks (when two ways to trade are worth the same, the one that moves the fewest things wins — a manual rather than three figs),
   so both cards of a pair carry the same tooltip.
 - **Use mine — pull a fig from your inventory into a set (Dec 8, 2026)** — in a set's
   edit view, a missing fig that's in your BrickLink inventory has a **Use mine — take one

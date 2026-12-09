@@ -11586,6 +11586,10 @@
           && !given.some(function (mv) { return figsDone(mv.from); });
       })(),
       missingAfter: sortFigCounts(tc).need - sortFigCounts(tc).have, figsNeeded: sortFigCounts(tc).need,
+      // ...or it had every fig but no manual and now has both (the manual came
+      // from a copy that wasn't complete itself)
+      fullNew: !(figsDone(target) && sortNum(target.manual) > 0) && figsDone(tc) && sortNum(tc.manual) > 0
+        && !given.some(function (mv) { return figsDone(mv.from) && sortNum(mv.from.manual) > 0; }),
       paid: paid, paidKnown: paidKnown, profit: after - paid, roi: paid > 0 ? (after - paid) / paid : null,
       label: sortSetLabel(target),
     };
@@ -11596,7 +11600,9 @@
     var forced = ms.filter(function (m) { return m.comboLead; })[0];
     (forced ? [forced] : ms).forEach(function (m) {
       var x = sortComboApply(ms, m);
-      if (!r || x.after > r.after + 0.005 || (Math.abs(x.after - r.after) <= 0.005 && sortFigCounts(x.targetClone).have > sortFigCounts(r.targetClone).have)) r = x;
+      // equal money: the target that needs the fewest things moved to it
+      var moved = function (res) { return res.moves.reduce(function (n, mv) { return n + mv.figs.reduce(function (q, f) { return q + f.qty; }, 0) + (mv.manual ? 1 : 0) + (mv.box ? 1 : 0); }, 0); };
+      if (!r || x.after > r.after + 0.005 || (Math.abs(x.after - r.after) <= 0.005 && moved(x) < moved(r))) r = x;
     });
     r.group = group;
     return r;
@@ -11625,6 +11631,7 @@
     if (r.buySaved > 0) bits.push("saves buying " + r.buySaved + " item" + (r.buySaved === 1 ? "" : "s"));
     if (r.completes && r.buySaved > 0) bits.push("complete");
     else if (r.completedNew) bits.push("completes it; buying only moves between the copies");
+    else if (r.fullNew) bits.push("makes it complete — all figs and the manual");
     else if (r.nearNew) bits.push("leaves it " + r.missingAfter + " fig" + (r.missingAfter === 1 ? "" : "s") + " short of " + r.figsNeeded + "; buying only moves between the copies");
     return bits.length ? " — " + bits.join(", ") : "";
   }
@@ -11659,7 +11666,8 @@
   // earns at least the "Suggest combining" amount, and never costs more than
   // $1. With "Also suggest swaps that just complete a copy" on (the default) a
   // pair is also offered when one copy ends up with every fig it was missing,
-  // or all but a fifth of them (at least one), even though the buying only
+  // or all but a fifth of them (at least one) — or it has every fig and gets the
+  // manual it lacked — even though the buying only
   // moves between them, so long as it costs no more
   // than half that amount. A copy that was already complete is never raided
   // for that. Sets kept in the collection never are.
@@ -11670,7 +11678,7 @@
       // The box alone never justifies it: figs or the manual have to move.
       if (!c.r.moves.some(function (mv) { return mv.figs.length || mv.manual; })) return false;
       if (c.gain >= -1 && (c.r.buySaved > 0 || c.gain >= min)) return true;
-      return loose && (c.r.completedNew || c.r.nearNew) && c.gain >= -min / 2;
+      return loose && (c.r.completedNew || c.r.nearNew || c.r.fullNew) && c.gain >= -min / 2;
     })[0] || null;
   }
 
