@@ -9681,6 +9681,9 @@
     comboMinGain: 10,       // suggest combining copies of a set when it earns at least this much more
     comboLoose: 1,          // 1 = also suggest swaps that just complete a copy (buying stays the same), 0 = only when it cuts buying or earns
     comboIconDecided: 1,    // 1 = the combine icon also shows on sets already given a decision, 0 = only on undecided ones
+    partFigDiscountPct: 10, // part-out figs sell, but not at once: their value is marked down by this %
+    partBulkDiscountPct: 40, // loose parts sit in the store for a long time: marked down by this %
+    setPreferPct: 15,       // selling a set (complete or as-is) is picked over parting out unless part out earns this % more
     demandWeightPct: 20,    // how far demand can tip a route's value: ±this % at the extremes (0 = ignore demand)
     // Where a card's numbers turn green (at or above "Good") and yellow (at or
     // above "OK"); below OK is red.
@@ -9703,6 +9706,9 @@
     { key: "comboMinGain", label: "Suggest combining when it earns at least", suffix: "$ more", step: "1" },
     { key: "comboLoose", label: "Also suggest swaps that just complete a copy", suffix: "1 = yes, 0 = only when it saves", step: "1" },
     { key: "comboIconDecided", label: "Combine icon on decided sets", suffix: "1 = yes, 0 = only undecided", step: "1" },
+    { key: "partFigDiscountPct", label: "Part-out figs marked down by", suffix: "% (they sell, but not at once)", step: "1" },
+    { key: "partBulkDiscountPct", label: "Part-out bulk parts marked down by", suffix: "% (they sit in the store)", step: "1" },
+    { key: "setPreferPct", label: "Prefer selling a set over parting out unless part out earns", suffix: "% more", step: "1" },
     { key: "demandWeightPct", label: "Demand tips the pick by up to", suffix: "% of a route’s value", step: "1" },
     { key: "bandValueGood", label: "Value: green at", suffix: "$", step: "1" },
     { key: "bandValueOk", label: "Value: yellow at", suffix: "$", step: "1" },
@@ -10151,9 +10157,13 @@
     var figPartsG = Math.min(remainderG, figCount * st.accessoryG);
     var generalG = remainderG - figPartsG;
     var bulkParts = lb(generalG) * st.genRate + lb(figPartsG) * st.figRate;
+    // Parting out is not a sure thing: the figs usually turn quickly but the
+    // loose parts can sit for years, so both are marked down (settings).
+    var figsCounted = partOutFigs * (1 - sortClamp(st.partFigDiscountPct || 0, 0, 95) / 100);
+    var bulkCounted = bulkParts * (1 - sortClamp(st.partBulkDiscountPct || 0, 0, 95) / 100);
     var partRoute = {
-      key: "part", label: "Part out", value: partOutFigs + bulkParts, cost: 0,
-      net: partOutFigs + bulkParts, figsValue: partOutFigs, bulkValue: bulkParts,
+      key: "part", label: "Part out", value: figsCounted + bulkCounted, cost: 0,
+      net: figsCounted + bulkCounted, figsValue: figsCounted, bulkValue: bulkCounted,
     };
 
     var paidKnown = e.paid !== null && e.paid !== undefined && e.paid !== "";
@@ -10183,10 +10193,17 @@
       ownRar += r * w; ownW += w;
     });
     var setDem = sortSetDemand(e), figDem = ownW > 0 ? ownRar / ownW : null;
-    setRoute.score = setRoute.net * lean(setDem) - paid;
+    // Selling a set — complete, or as-is when it can't be completed — is the
+    // preferred route: it is only passed over for parting out when part out
+    // earns setPreferPct% more.
+    var prefer = 1 + (st.setPreferPct || 0) / 100;
+    var leanSetScore = setRoute.net * lean(setDem) - paid;
+    setRoute.score = setRoute.net * lean(setDem) * prefer - paid;
     partRoute.score = partRoute.figsValue * lean(figDem) + partRoute.bulkValue - paid;
     // Ties go to the earlier route (sell as set, then part out).
     var best = routes.reduce(function (top, r) { return r.score > top.score ? r : top; }, routes[0]);
+    // would the pick differ without the preference for selling sets?
+    var noPrefBest = partRoute.score > leanSetScore ? partRoute : setRoute;
     var plainBest = routes.reduce(function (top, r) { return r.profit > top.profit ? r : top; }, routes[0]);
 
     var hasData = setValue > 0 || figs.some(function (f) { return sortFigUnitValue(f) > 0; });
@@ -10196,13 +10213,14 @@
     if (!paidKnown) flags.push("Add Paid for profit and ROI");
     if (missingNoPrice > 0) flags.push(missingNoPrice + " missing fig" + (missingNoPrice === 1 ? "" : "s") + " with no price");
     if (!(e.setWeightG > 0) && e.status === "ready") flags.push("No set weight, so bulk counts as $0");
-    var demandTip = best !== plainBest ? { setDem: setDem, figDem: figDem, plain: plainBest } : null;
+    var preferTip = best !== noPrefBest ? { other: noPrefBest, pct: st.setPreferPct || 0 } : null;
+    var demandTip = !preferTip && best !== plainBest ? { setDem: setDem, figDem: figDem, plain: plainBest } : null;
 
     return {
       routes: routes, best: best, paid: paid, paidKnown: paidKnown, now: nowCase, complete: completeCase,
       profit: best.profit, roi: paidKnown && paid > 0 ? best.profit / paid : null,
       value: best.net,
-      flags: flags, hasData: hasData, demandTip: demandTip, buyMissing: buyMissing,
+      flags: flags, hasData: hasData, demandTip: demandTip, preferTip: preferTip, buyMissing: buyMissing,
       parts: { setValue: setValue, figsAll: figsAll, brickFull: brickFull, brickAdj: brickAdj, qualityF: qualityF, premium: premium,
         ownedValue: ownedValue, ownedCount: ownedCount, ownUsed: ownLiveUsed + ownFreeUsed, manualCost: manualCost, missingCount: missingCount, missingBuy: missingBuy, missingValue: missingValue, remainderG: remainderG, generalG: generalG, figPartsG: figPartsG, bulkParts: bulkParts },
     };
@@ -10976,7 +10994,9 @@
 
     // One decisive reason.
     var reason;
-    if (a.demandTip) {
+    if (a.preferTip) {
+      reason = bestWord + " (" + amt(best) + ") over parting out (" + amt(a.preferTip.other) + "): you prefer selling a set unless parting out earns " + a.preferTip.pct + "% more.";
+    } else if (a.demandTip) {
       var d = a.demandTip;
       reason = "Demand favors it (set " + (d.setDem === null ? "unknown" : Math.round(d.setDem)) + " vs. fig rarity " + (d.figDem === null ? "unknown" : Math.round(d.figDem)) + "); on profit alone it would be " + d.plain.label + ".";
     } else if (best.key === "set" && p.missingCount > 0 && best.variant === "complete") {
@@ -10990,7 +11010,7 @@
     // Supporting numbers.
     var also = [];
     if (best.key === "set") {
-      also.push("Parting out would earn " + amt(partR) + " (" + money(partR.figsValue) + " in figs, " + money(partR.bulkValue) + " in bulk).");
+      also.push("Parting out would earn " + amt(partR) + " (" + money(partR.figsValue) + " in figs, " + money(partR.bulkValue) + " in bulk)" + (sortSettings.partFigDiscountPct > 0 || sortSettings.partBulkDiscountPct > 0 ? ", marked down for slow sales" : "") + ".");
     } else {
       also.push("Figs sell for " + money(partR.figsValue) + " on their own and the rest goes to bulk for " + money(partR.bulkValue) + ".");
       also.push("Selling the set (" + setR.label.toLowerCase() + ") would earn " + amt(setR) + ".");

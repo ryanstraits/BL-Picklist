@@ -878,6 +878,16 @@ Token Secret as sensitive as an API key that can move money.
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
+- **Selling a set beats parting out (Dec 10, 2026)** — the Sort page's pick now follows
+  how Ryan actually works: a set (complete, or as-is when it can't be completed) comes back
+  in a week or two, while loose parts sit in the store for years. Three settings under
+  Rates & assumptions: **Part-out figs marked down by** 10% (they sell, but not at once),
+  **Part-out bulk parts marked down by** 40%, and **Prefer selling a set over parting out
+  unless part out earns** 15% more. The mark-downs are applied to the part-out numbers
+  themselves (the "Figs to sell" / "Bulk" totals, Value / Profit / ROI when part out is the
+  pick, and every combine comparison); the preference only affects which route is picked,
+  and the Recommendation box says when it was what decided it. Set all three to 0 for the
+  old behaviour. Decisions you've already made are untouched.
 - **Status icons on every card (Dec 9, 2026)** — the top of each Sort card shows small
   icons: a box, a manual, and one minifig per fig in the set (`sortIconsHtml`). Present =
   lit (white / off-white), missing = dimmed; a fig is lit once you've checked it off. Up to
