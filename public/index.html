@@ -9777,6 +9777,7 @@
     { key: "value", label: "Total value" },
     { key: "quick", label: "Quick turn" },
     { key: "setno", label: "Set number" },
+    { key: "decision", label: "Sort by decision" },
     { key: "demand", label: "Demand" },
   ];
   // What Ryan has settled on for a set — the lists at the bottom of the page
@@ -10341,6 +10342,18 @@
   function sortedSortList() {
     var arr = sortList.slice();
     if (sortRankKey === "newest") return arr;
+    if (sortRankKey === "decision") {
+      // Grouped in the Decision dropdown's own order — undecided first, then Sell
+      // complete, Sell as-is, Part out, Combine, Save for later, Add to collection —
+      // each group in list order (newest first).
+      var order = function (e) {
+        var k = SORT_DECISIONS.map(function (d) { return d.key; }).indexOf(e.decision || "");
+        return k === -1 ? 0 : k;
+      };
+      return arr.map(function (e, i) { return { e: e, k: order(e), i: i }; })
+        .sort(function (x, y) { return (x.k - y.k) || (x.i - y.i); })
+        .map(function (x) { return x.e; });
+    }
     if (sortRankKey === "setno") {
       // Lowest set number first (numerically, so 9999 comes before 10000),
       // and copies of the same set in copy order.
@@ -12514,7 +12527,7 @@
         : '')
       + '<span class="sort-list-count">' + sortCountText() + '</span>'
       + '<select class="manage-inventory-sort-select" id="sortRankSelect">'
-      + SORT_RANKS.map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortRankKey ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
+      + SORT_RANKS.map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortRankKey ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" || r.key === "decision" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
       + '</select>'
       + '</div>'
       + (shownList.length ? shownList.map(sortCardHtml).join("") : '<div class="set-fig-lookup-intro">No cards are marked Need to review.</div>');
