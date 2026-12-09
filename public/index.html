@@ -700,6 +700,20 @@
   .sort-compact-main { font-weight: 700; }
   .sort-caret { flex: none; width: 34px; height: 30px; padding: 0; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 16px; line-height: 1; cursor: pointer; }
   .sort-refresh-all { font-size: 12.5px; padding: 6px 10px; }
+  .sort-figstats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .sort-stat { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); min-width: 0; }
+  .sort-stat-l { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
+  .sort-stat b { font-size: 15px; line-height: 1.25; }
+  .sort-stat-s { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sort-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .sort-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-family: inherit; font-size: 12px; font-weight: 600; color: var(--text-secondary); background: none; }
+  .sort-pill.have { color: var(--success); border-color: var(--success); cursor: pointer; }
+  .sort-pill.wanted { color: var(--accent); border-color: var(--accent); }
+  .sort-pill.dim { font-weight: 500; opacity: .75; }
+  .sort-fig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+  .sort-fig-actions .sort-use-mine { margin-top: 0; }
+  .sort-fig-link { border: 0; background: none; padding: 2px 0; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--info); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .sort-fig-taken { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--success); }
   .sort-fig-stock { margin-top: 2px; }
   .sort-fig-stock.have { color: var(--success); font-weight: 600; }
   .sort-right-stack { flex-direction: row; align-items: center; gap: 8px; }
@@ -8402,6 +8416,7 @@
       backToSortBtn.addEventListener("click", function () {
         setFigLookupCameFromSort = false;
         goToSortList();
+        restoreScrollPosition(sortReturnScrollY); // back to where the list was
       });
     }
 
@@ -11090,17 +11105,43 @@
     return f.rb && f.img ? thumbHtmlUrl(f.img, "MINIFIG") : thumbHtml({ type: "MINIFIG", itemNo: f.itemNo, colorId: 0, newOrUsed: "U" }, f.img);
   }
 
-  function sortFigStockHtml(f, f0) { // f: the version being shown, f0: the fig as listed in the set
-    // From Rebrickable: no BrickLink number yet, so nothing to match against
-    // the inventory until BrickLink data loads.
-    if (f.rb) return '<div class="item-color sort-fig-stock">From Rebrickable — BrickLink number pending</div>';
-    if (!manageInventoryRows) return "";
-    var m = setFigLookupMatch({ itemNo: f.itemNo, colorId: 0, type: "MINIFIG" });
-    if (!m.haveQty) return '<div class="item-color sort-fig-stock">Not in your inventory</div>';
-    var missing = !!f0 && sortClamp(f0.have || 0, 0, f0.qty || 1) < (f0.qty || 1);
-    return '<button type="button" class="item-color sort-fig-stock have sort-fig-stock-link" data-act="figinv" data-fig="' + escapeHtml(f.itemNo) + '">In your inventory: ×' + m.haveQty + ' · '
-      + escapeHtml(inventoryStockPriceSummary(f.itemNo, 0)) + setFigLookupStockRoomHtml(m.roomQtys) + ' ›</button>'
-      + (missing ? '<button type="button" class="reset-btn sort-use-mine" data-fig="' + escapeHtml(f0.itemNo) + '">Use mine — take one off my inventory</button>' : '');
+  // How many of this fig (any of its versions) are on the in-app Wanted List.
+  function sortFigWantedQty(f0) {
+    var n = 0;
+    sortFigVariants(f0).forEach(function (v) {
+      var w = wantedListBank[wantedListBankKey("MINIFIG", v.itemNo, 0)];
+      if (w) n += w.quantity || 0;
+    });
+    return n;
+  }
+
+  // The status pills under a fig's name: in your inventory, on the Wanted List.
+  // (Where it came from, when Use mine took it, is sortFigTakenHtml.) f: the
+  // version being shown, f0: the fig as listed in the set.
+  function sortFigStockHtml(f, f0) {
+    // From Rebrickable: no BrickLink number yet, so nothing to match against the
+    // inventory or the Wanted List until BrickLink data loads.
+    if (f.rb) return '<div class="sort-pills"><span class="sort-pill">From Rebrickable — BrickLink number pending</span></div>';
+    var pills = [];
+    var wanted = sortFigWantedQty(f0);
+    if (manageInventoryRows) {
+      var m = setFigLookupMatch({ itemNo: f.itemNo, colorId: 0, type: "MINIFIG" });
+      if (m.haveQty) {
+        var detail = "In your inventory: ×" + m.haveQty + " · " + inventoryStockPriceSummary(f.itemNo, 0)
+          + setFigLookupStockRoomHtml(m.roomQtys).replace(/<[^>]*>/g, "");
+        pills.push('<button type="button" class="sort-pill have" data-act="figinv" data-fig="' + escapeHtml(f.itemNo) + '" title="' + escapeHtml(detail) + '">In inventory ×' + m.haveQty + ' ›</button>');
+      } else {
+        pills.push('<span class="sort-pill dim">Not in inventory</span>');
+      }
+    }
+    if (wanted > 0) pills.push('<span class="sort-pill wanted" title="Added to the Wanted List">★ Wanted ×' + wanted + '</span>');
+    var missing = sortClamp(f0.have || 0, 0, f0.qty || 1) < (f0.qty || 1);
+    var haveInv = manageInventoryRows && setFigLookupMatch({ itemNo: f.itemNo, colorId: 0, type: "MINIFIG" }).haveQty > 0;
+    return '<div class="sort-pills">' + pills.join("") + '</div>'
+      + '<div class="sort-fig-actions">'
+      + '<button type="button" class="sort-fig-link" data-act="lookupfig" data-fig="' + escapeHtml(f.itemNo) + '">Look up fig ›</button>'
+      + (missing && haveInv ? '<button type="button" class="reset-btn sort-use-mine" data-fig="' + escapeHtml(f0.itemNo) + '">Use mine — take one off my inventory</button>' : '')
+      + '</div>';
   }
 
   // "Use mine": one copy of a missing fig comes out of your own BrickLink
@@ -11167,6 +11208,10 @@
   // Loads the inventory (once per session — Manage Inventory and Lookup share
   // it) and redraws the fig lists of any open cards with the stock lines.
   function refreshSortFigStock() {
+    // the Wanted List counts on the fig rows need that list loaded too
+    if (wantedBankSyncPromise) wantedBankSyncPromise.then(function () {
+      if (currentView === "sort-list") (sortList || []).forEach(function (e) { patchSortCard(e.id, true); });
+    }).catch(function () { /* just no counts */ });
     ensureManageInventoryLoaded().then(function () {
       if (currentView !== "sort-list") return;
       (sortList || []).forEach(function (e) { patchSortCard(e.id, true); });
@@ -11287,31 +11332,39 @@
       return (t.room ? "Stock Room " + t.room + " copy" : "live listing" + (t.price > 0 ? " at " + sortMoney(t.price) : ""))
         + (t.itemNo !== f0.itemNo ? " (" + t.itemNo + ")" : "") + (isNaN(d) ? "" : ", " + d.toLocaleDateString(undefined, { month: "short", day: "numeric" }));
     });
-    return '<div class="item-color sort-fig-taken">✓ Taken from your inventory: ' + escapeHtml(bits.join(" · ")) + '</div>';
+    return '<div class="sort-fig-taken">✓ Taken from your inventory: ' + escapeHtml(bits.join(" · ")) + '</div>';
+  }
+
+  // One small stat in a fig's stats box.
+  function sortStatTile(label, value, sub) {
+    return '<div class="sort-stat"><span class="sort-stat-l">' + escapeHtml(label) + '</span><b>' + escapeHtml(value) + '</b>'
+      + (sub ? '<span class="sort-stat-s">' + escapeHtml(sub) + '</span>' : '') + '</div>';
   }
 
   function sortFigRowHtml(f0) {
     var f = sortFigActive(f0); // what's shown: the version he has, else the main one
     var qty = f0.qty || 1;
     var unit = sortFigUnitValue(f);
-    var priceTxt = unit > 0
-      ? (f.soldAvg > 0 ? 'sold avg ' + sortMoney(f.soldAvg) : 'no sales')
-        + (f.stockAvg25 > 0 ? ' · low-' + f.stockN + ' avg ' + sortMoney(f.stockAvg25) : (f.stockMin > 0 ? ' · cheapest ' + sortMoney(f.stockMin) : ''))
-      : 'no price data';
+    var stats = '';
+    if (unit > 0 || sortFigSold(f) > 0 || f.stockQty > 0) {
+      stats = '<div class="sort-figstats">'
+        + sortStatTile('Sold avg', f.soldAvg > 0 ? sortMoney(f.soldAvg) : '—', f.soldAvg > 0 ? '' : 'no sales')
+        + sortStatTile(f.stockAvg25 > 0 ? 'Low-' + f.stockN + ' avg' : 'Cheapest', f.stockAvg25 > 0 ? sortMoney(f.stockAvg25) : (f.stockMin > 0 ? sortMoney(f.stockMin) : '—'), 'to buy')
+        + sortStatTile('Sold, 6 mo', String(sortFigSold(f)), f.stockQty > 0 ? f.stockQty + ' listed' : '')
+        + (sortFigRarity(f) !== null
+          ? sortStatTile('Rarity', String(Math.round(sortFigRarity(f))), Math.max(1, new Date().getFullYear() - f.yearReleased) + ' yrs · ' + f.setCount + ' set' + (f.setCount === 1 ? '' : 's'))
+          : '')
+        + '</div>';
+    } else {
+      stats = '<div class="sort-pills"><span class="sort-pill dim">No price data</span></div>';
+    }
     return '<div class="item-row sort-fig-row' + ((f0.have || 0) >= qty ? ' sort-fig-all' : '') + '" data-fig="' + escapeHtml(f0.itemNo) + '">'
       + '<div class="item-thumb">' + sortFigThumb(f) + '</div>'
       + '<div class="item-body">'
       + '<div class="item-line1"><span class="item-no mono">' + escapeHtml(f.itemNo) + '</span><span class="item-line1-right">×' + qty + '</span></div>'
       + '<div class="item-name">' + escapeHtml(f.name || "") + '</div>'
       + sortFigVariantsHtml(f0)
-      + '<div class="item-color">' + escapeHtml(priceTxt) + '</div>'
-      + (sortFigSold(f) > 0 || f.stockQty > 0
-        ? '<div class="item-color">' + escapeHtml('Demand: ' + sortFigSold(f) + ' sold (6 mo)' + (f.soldCount && f.soldQty && f.soldCount !== f.soldQty ? ' in ' + f.soldCount + ' sales' : '')
-          + (f.stockQty > 0 ? ' · ' + f.stockQty + ' listed (US)' : '')) + '</div>'
-        : '')
-      + (sortFigRarity(f) !== null
-        ? '<div class="item-color">' + escapeHtml('Rarity ' + Math.round(sortFigRarity(f)) + ' (' + Math.max(1, new Date().getFullYear() - f.yearReleased) + ' yrs, in ' + f.setCount + ' set' + (f.setCount === 1 ? '' : 's') + ')') + '</div>'
-        : '')
+      + stats
       + sortFigStockHtml(f, f0)
       + sortFigTakenHtml(f0)
       + '<div class="sort-fig-buy"><label>Your cost to buy, each ($)</label>'
@@ -12763,6 +12816,17 @@
       if (t.classList.contains("sort-variant")) { handleSortVariant(t); return; }
       var act = t.getAttribute("data-act");
       if (!act) return;
+      if (act === "lookupfig") {
+        // Open this fig in Lookup, with a button there to come back here.
+        sortReturnScrollY = window.scrollY;
+        setFigLookupType = "MINIFIG";
+        setFigLookupQuery = t.getAttribute("data-fig") || "";
+        setFigLookupNavStack = [];
+        setFigLookupCameFromSort = true;
+        runSetFigLookup();
+        goToSetFigLookup();
+        return;
+      }
       if (act === "figinv") {
         // Open this fig in Manage Inventory, with a button there to come back.
         sortReturnScrollY = window.scrollY;
@@ -12776,6 +12840,7 @@
       if (!e) return;
       if (act === "lookup") {
         // Open this set in Lookup, with a button there to come back here.
+        sortReturnScrollY = window.scrollY;
         setFigLookupType = "SET";
         setFigLookupQuery = e.setNo;
         setFigLookupNavStack = [];

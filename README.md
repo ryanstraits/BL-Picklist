@@ -898,6 +898,16 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
+- **Fig rows tidied, fig look-ups, Wanted List counts (Dec 13, 2026)** — in a set's Edit view
+  each fig's block is now: number / name, a 2×2 box of stat tiles (Sold avg, Low-25 avg or
+  Cheapest "to buy", Sold in 6 months with how many are listed, Rarity with years and sets),
+  then status pills — green **In inventory ×N ›** (tap to open it in Manage Inventory; the
+  prices / stock rooms are in its tooltip), amber **★ Wanted ×N** (how many are on the in-app
+  Wanted List, any version of the fig), grey "Not in inventory" — then **Look up fig ›**
+  (opens the minifig in Lookup with a **← Back to Sort List** button) and the Use mine
+  button, the cost box, tick circles and condition. Both the set's **Look up set ›** and
+  **Look up fig ›** remember the Sort page's scroll position, and **Back to Sort List** puts it
+  back (the card stays open / in Edit view).
 - **Save keeps the card in view (Dec 12, 2026)** — closing a tall card (Save in the Edit view,
   or the ▴ "show less" caret) used to leave it above the screen: the page was anchored to
   where the card's top had been, which was far off-screen when you'd scrolled down to the
