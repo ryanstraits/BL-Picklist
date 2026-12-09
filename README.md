@@ -898,6 +898,10 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
+- **Fig rows tightened (Dec 15, 2026)** — the four stat tiles share one row when there's
+  room (two by two below 560px), the Look up fig link sits on the same line as the
+  inventory / wanted pills, and the tick circles, a short "Buy $" cost box and the
+  condition select share one row, so a fig's block is roughly a third shorter on desktop.
 - **Recommendation box and math tidied (Dec 14, 2026)** — the grey bullet list under the
   Recommendation is now two side-by-side route tiles (the picked one outlined green, each with
   its profit/value and a one-line sub such as "2 figs to buy" or "$27 figs · $35 bulk") plus a

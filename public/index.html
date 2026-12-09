@@ -700,19 +700,20 @@
   .sort-compact-main { font-weight: 700; }
   .sort-caret { flex: none; width: 34px; height: 30px; padding: 0; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 16px; line-height: 1; cursor: pointer; }
   .sort-refresh-all { font-size: 12.5px; padding: 6px 10px; }
-  .sort-figstats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
-  .sort-stat { display: flex; flex-direction: column; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); min-width: 0; }
+  .sort-figstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; margin-top: 6px; }
+  @media (max-width: 560px) { .sort-figstats { grid-template-columns: 1fr 1fr; } }
+  .sort-stat { display: flex; flex-direction: column; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); min-width: 0; }
   .sort-stat-l { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
   .sort-stat b { font-size: 15px; line-height: 1.25; }
   .sort-stat-s { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sort-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .sort-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 6px; }
   .sort-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-family: inherit; font-size: 12px; font-weight: 600; color: var(--text-secondary); background: none; }
   .sort-pill.have { color: var(--success); border-color: var(--success); cursor: pointer; }
   .sort-pill.wanted { color: var(--accent); border-color: var(--accent); }
   .sort-pill.dim { font-weight: 500; opacity: .75; }
-  .sort-fig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+  .sort-fig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
   .sort-fig-actions .sort-use-mine { margin-top: 0; }
-  .sort-fig-link { border: 0; background: none; padding: 2px 0; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--info); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .sort-fig-link { margin-left: auto; border: 0; background: none; padding: 2px 0; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--info); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .sort-fig-taken { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--success); }
   .sort-fig-stock { margin-top: 2px; }
   .sort-fig-stock.have { color: var(--success); font-weight: 600; }
@@ -814,11 +815,11 @@
   .sort-breakdown-line b { color: var(--text); }
   .sort-explain { margin-top: 10px; font-size: 12px; color: var(--text-secondary); }
   .sort-explain p { margin: 4px 0 0; }
-  .sort-fig-buy { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
-  .sort-fig-buy input { width: 90px; font-family: inherit; font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+  .sort-fig-buy { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); }
+  .sort-fig-buy input { width: 84px; font-family: inherit; font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
   .sort-fig-all .sort-fig-buy { display: none; }
   .sort-fig-stock-link { text-decoration: underline; text-underline-offset: 2px; display: block; padding: 2px 0; border: 0; background: none; font-family: inherit; font-size: inherit; text-align: left; cursor: pointer; }
-  .sort-fig-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+  .sort-fig-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 8px; }
   .sort-checks { display: flex; flex-wrap: wrap; gap: 8px; }
   /* The picklist's round green checkmark, one per copy of a fig. */
   .sort-check {
@@ -11167,11 +11168,9 @@
     if (wanted > 0) pills.push('<span class="sort-pill wanted" title="Added to the Wanted List">★ Wanted ×' + wanted + '</span>');
     var missing = sortClamp(f0.have || 0, 0, f0.qty || 1) < (f0.qty || 1);
     var haveInv = manageInventoryRows && setFigLookupMatch({ itemNo: f.itemNo, colorId: 0, type: "MINIFIG" }).haveQty > 0;
-    return '<div class="sort-pills">' + pills.join("") + '</div>'
-      + '<div class="sort-fig-actions">'
-      + '<button type="button" class="sort-fig-link" data-act="lookupfig" data-fig="' + escapeHtml(f.itemNo) + '">Look up fig ›</button>'
-      + (missing && haveInv ? '<button type="button" class="reset-btn sort-use-mine" data-fig="' + escapeHtml(f0.itemNo) + '">Use mine — take one off my inventory</button>' : '')
-      + '</div>';
+    return '<div class="sort-pills">' + pills.join("")
+      + '<button type="button" class="sort-fig-link" data-act="lookupfig" data-fig="' + escapeHtml(f.itemNo) + '">Look up fig ›</button></div>'
+      + (missing && haveInv ? '<div class="sort-fig-actions"><button type="button" class="reset-btn sort-use-mine" data-fig="' + escapeHtml(f0.itemNo) + '">Use mine — take one off my inventory</button></div>' : '');
   }
 
   // "Use mine": one copy of a missing fig comes out of your own BrickLink
@@ -11382,7 +11381,7 @@
         + sortStatTile(f.stockAvg25 > 0 ? (f.stockN > 0 ? 'Low-' + f.stockN + ' avg' : 'Low avg') : 'Cheapest', f.stockAvg25 > 0 ? sortMoney(f.stockAvg25) : (f.stockMin > 0 ? sortMoney(f.stockMin) : '—'), 'to buy')
         + sortStatTile('Sold, 6 mo', String(sortFigSold(f)), f.stockQty > 0 ? f.stockQty + ' listed' : '')
         + (sortFigRarity(f) !== null
-          ? sortStatTile('Rarity', String(Math.round(sortFigRarity(f))), Math.max(1, new Date().getFullYear() - f.yearReleased) + ' yrs · ' + f.setCount + ' set' + (f.setCount === 1 ? '' : 's'))
+          ? sortStatTile('Rarity', String(Math.round(sortFigRarity(f))), Math.max(1, new Date().getFullYear() - f.yearReleased) + 'y · ' + f.setCount + ' set' + (f.setCount === 1 ? '' : 's'))
           : '')
         + '</div>';
     } else {
@@ -11397,10 +11396,10 @@
       + stats
       + sortFigStockHtml(f, f0)
       + sortFigTakenHtml(f0)
-      + '<div class="sort-fig-buy"><label>Your cost to buy, each ($)</label>'
-      + '<input type="number" inputmode="decimal" min="0" step="0.01" data-fig="' + escapeHtml(f0.itemNo) + '" data-figf="buyCost" placeholder="est. ' + sortMoney(sortFigBuyEstimate(f0)).replace("$", "") + '" value="' + (f0.buyCost > 0 ? escapeHtml(f0.buyCost) : '') + '"></div>'
       + '<div class="sort-fig-controls">'
       + '<div class="sort-checks">' + sortFigChecksHtml(f0) + '</div>'
+      + '<label class="sort-fig-buy" title="Your own cost to buy one of these, if you found a listing; it replaces the estimate">Buy $ '
+      + '<input type="number" inputmode="decimal" min="0" step="0.01" data-fig="' + escapeHtml(f0.itemNo) + '" data-figf="buyCost" placeholder="est. ' + sortMoney(sortFigBuyEstimate(f0)).replace("$", "") + '" value="' + (f0.buyCost > 0 ? escapeHtml(f0.buyCost) : '') + '"></label>'
       + '<select class="sort-fig-cond" data-fig="' + escapeHtml(f0.itemNo) + '" data-figf="cond" aria-label="Condition">'
       + '<option value="good"' + (f0.cond === "good" ? ' selected' : '') + '>Good</option>'
       + '<option value="fair"' + (f0.cond === "fair" ? ' selected' : '') + '>Fair</option>'
