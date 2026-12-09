@@ -898,6 +898,11 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
+- **Status chip colours match the spreadsheet (Dec 17, 2026)** — the chip at the top right
+  of a Sort card: **Part out** is red, **Add to collection** purple, **Combine** orange, **Sell
+  as-is** yellow (unchanged), **Sell complete** green, **Save for later** grey. A solid chip is
+  your decision; an outlined one is the app's suggestion (red for part out, yellow as-is,
+  green complete).
 - **App pick vs your pick (Dec 16, 2026)** — the two route tiles in the Recommendation box
   (now headed "App's recommendation") carry separate tags: a blue **App pick** on the route
   the app recommends, and a solid green **Your pick** on the route you chose in the Decision
