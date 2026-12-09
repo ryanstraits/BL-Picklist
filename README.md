@@ -883,6 +883,11 @@ Token Secret as sensitive as an API key that can move money.
   right after the fig icons, and the verdict badge (Sell complete, Part out…) stays at the
   card's right edge. Hover / long-press gives the detail (box and manual
   ratings, "3 of 5 figs"). They sit beside the set number when there's room and drop to an evenly spaced row under it when there isn't (`fitSortIcons` measures each card, so it holds at any width / fig count and re-checks on resize). They show collapsed and open.
+  Cards in a combined group are drawn as they'll be after the trade (`sortComboViewOf`):
+  the icons, the Value / Profit / ROI numbers and the fig boxes come from the adjusted
+  copy — the one that received figs / the manual / the box lights them up, the one they
+  came from goes dim — and the copy something was taken from has its name and numbers
+  slightly dimmed (the set number, icons and the "Combined: …" line stay at full strength).
   Combine suggestions also got stricter: a suggestion now needs figs or the manual to
   move (a box alone never counts), "nearly complete" means at most a fifth of the figs
   (at least one) still missing, and a pair is evaluated the same way whichever copy asks,

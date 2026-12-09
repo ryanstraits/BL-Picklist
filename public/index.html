@@ -750,6 +750,7 @@
   .sort-card .item-line1.icons-below { grid-template-columns: 1fr auto; row-gap: 5px; margin-bottom: 4px; }
   .sort-card .item-line1.icons-below .sort-icons { grid-column: 1 / -1; grid-row: 2; margin-left: 0; }
   .sort-card .item-line1.icons-below .item-line1-right { grid-column: 2; grid-row: 1; }
+  .sort-dim { opacity: .55; }
   .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
   .sort-ic { display: inline-flex; flex: none; color: var(--text-secondary); opacity: .45; }
   .sort-ic svg { width: 16.5px; height: 16.5px; }
@@ -10808,20 +10809,21 @@
       + box("Figs needed", neededN, needed, "None — every fig is accounted for.");
   }
 
-  function sortFrontHtml(e, a) {
-    var metrics = sortMetrics(e, a);
+  function sortFrontHtml(e, a, shown, shownA) {
+    shown = shown || e; shownA = shownA || a;
+    var metrics = sortMetrics(shown, shownA);
     var key = SORT_FEATURE_FOR_RANK[sortRankKey] || "value";
     var m = metrics[key];
     return '<div class="sort-feature"><div class="sort-feature-label">' + m.label + '</div>'
       + '<div class="sort-feature-num ' + m.cls + '">' + m.text + '</div>'
-      + sortFeatureSub(e, a, key).map(function (l) { return '<div class="sort-feature-sub">' + escapeHtml(l) + '</div>'; }).join("")
+      + sortFeatureSub(shown, shownA, key).map(function (l) { return '<div class="sort-feature-sub">' + escapeHtml(l) + '</div>'; }).join("")
       + '</div>'
       + '<div class="sort-tiles">' + SORT_TILE_ORDER.filter(function (k) { return k !== key; }).map(function (k) {
         return '<div class="sort-tile"><div class="sort-tile-label">' + metrics[k].label + '</div><div class="sort-tile-val ' + metrics[k].cls + '">' + metrics[k].text + '</div></div>';
       }).join("") + '</div>'
       + sortWhyHtml(e, a)
       + sortComboHtml(e)
-      + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(e));
+      + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown));
   }
 
   function sortComboNoteHtml(e) {
@@ -10832,6 +10834,19 @@
     var others = group.members.filter(function (m) { return m !== e; }).map(function (m) { return escapeHtml(sortSetLabel(m)); }).join(", ");
     var role = e === cr.target ? (cr.moves.length ? "gets figs / manual from " : "trading with ") : "gives to the complete copy ";
     return '<div class="sort-desc sort-combo-note">Combined: ' + (e === cr.target ? role + others : (cr.moves.some(function (mv) { return mv.from === e; }) ? role + escapeHtml(sortSetLabel(cr.target)) : "trading with " + others)) + ' → ' + SORT_ROUTE_NAME[mine.clone.decision] + '</div>';
+  }
+
+  // A card that belongs to a combined group is shown as it will be once the
+  // figs / manual have moved: `clone` is the adjusted copy and `a` its analysis.
+  // `donor` is true when something was taken from this copy.
+  function sortComboViewOf(e) {
+    if (e.decision !== "combine" || !e.combo) return null;
+    var group = sortComboGroups().filter(function (g) { return g.members.indexOf(e) !== -1; })[0];
+    if (!group) return null;
+    var r = sortComboResult(group);
+    var it = r.items.filter(function (x) { return x.entry === e; })[0];
+    if (!it) return null;
+    return { clone: it.clone, a: it.a, donor: r.moves.some(function (mv) { return mv.from === e; }) };
   }
 
   // Small status icons in the middle of the card's top line: the box, the
@@ -10846,8 +10861,9 @@
 
   function sortIconsHtml(e) {
     if (e.status === "loading" || (e.status === "error" && !(e.figs && e.figs.length))) return "";
-    var c = sortFigCounts(e);
-    var hasBox = sortNum(e.box) > 0, hasManual = sortNum(e.manual) > 0;
+    var view = sortComboViewOf(e), src = view ? view.clone : e;
+    var c = sortFigCounts(src);
+    var hasBox = sortNum(src.box) > 0, hasManual = sortNum(src.manual) > 0;
     var out = '<span class="sort-icons">'
       + '<span class="sort-ic' + (hasBox ? ' on' : '') + '" title="' + (hasBox ? 'Box included (' + sortNum(e.box) + '/10)' : 'No box') + '" aria-label="' + (hasBox ? 'Box included' : 'No box') + '">' + SORT_ICON_SVG.box + '</span>'
       + '<span class="sort-ic' + (hasManual ? ' on' : '') + '" title="' + (hasManual ? 'Manual included (' + sortNum(e.manual) + '/10)' : 'No manual') + '" aria-label="' + (hasManual ? 'Manual included' : 'No manual') + '">' + SORT_ICON_SVG.manual + '</span>';
@@ -10880,6 +10896,8 @@
 
   function sortHeadBodyHtml(e) {
     var a = analyzeSortEntry(e, sortSettings);
+    var view = sortComboViewOf(e);
+    var shown = view ? view.clone : e, shownA = view ? view.a : a;
     var summary;
     if (e.status === "loading") {
       summary = '<div class="sort-summary">Fetching prices… ' + (e.progress ? e.progress.done + '/' + e.progress.total : '') + '</div>';
@@ -10888,7 +10906,7 @@
     } else {
       // The front of the card is just the numbers; the reasoning behind the
       // pick (sortWhyHtml) sits at the very bottom of the edit view.
-      summary = (sortIsCompact(e) ? sortCompactHtml(e, a) : sortFrontHtml(e, a))
+      summary = (sortIsCompact(e) ? sortCompactHtml(shown, shownA) : sortFrontHtml(e, a, shown, shownA))
         + (e.error ? '<div class="sort-flag sort-neg">' + escapeHtml(e.error) + '</div>' : '');
     }
     return '<div class="item-line1">'
@@ -10899,14 +10917,14 @@
       + sortComboNoteHtml(e)
       + (e.needsBL ? '<div class="sort-desc sort-needs-bl">Needs BrickLink data — ' + (e.bs || (e.figs || []).some(function (f) { return f.rb; }) ? 'from Brickset / Rebrickable, prices by hand' : 'filled in by hand') + '</div>' : '')
       + (e.categoryPath ? '<div class="sort-desc">' + escapeHtml(e.categoryPath) + '</div>' : '')
-      + '<div class="sort-name-row"><div class="item-name">' + escapeHtml(e.name || (e.needsBL ? "(no name yet)" : "(name loading…)")) + '</div>'
+      + '<div class="sort-name-row' + (view && view.donor ? ' sort-dim' : '') + '"><div class="item-name">' + escapeHtml(e.name || (e.needsBL ? "(no name yet)" : "(name loading…)")) + '</div>'
       + (sortExpanded[e.id] || (e.status === "error" && !(e.figs && e.figs.length)) ? ''
         : '<button type="button" class="sort-caret" data-act="open" data-id="' + escapeHtml(e.id) + '" aria-label="' + (sortOpen[e.id] ? 'Show less' : 'Show full card') + '">' + (sortOpen[e.id] ? '▴' : '▾') + '</button>')
       + '</div>'
       + (sortExpanded[e.id] ? '<button type="button" class="sort-lookup-link" data-act="lookup" data-id="' + escapeHtml(e.id) + '">Look up set ›</button>' : '')
       + (sortIdClash(e) ? '<div class="sort-flag sort-neg">Duplicate ID ' + escapeHtml(sortEntryId(e)) + '</div>' : '')
       + (!sortIdComplete(e) && sortExpanded[e.id] ? '<div class="sort-flag">Add copy # & theme for its ID.</div>' : '')
-      + summary;
+      + (view && view.donor ? '<div class="sort-dim">' + summary + '</div>' : summary);
   }
 
   function sortBreakdownLine(label, value) {
