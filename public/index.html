@@ -10547,22 +10547,26 @@
     if (!movers.length) return;
     if (!window.confirm("Move " + movers.length + " set" + (movers.length === 1 ? "" : "s") + " to the Collection page?\nThey leave the Sort list (you can move one back from its card)."
       + "\n\n" + movers.map(function (e) { return "• " + sortSetLabel(e) + (e.name ? " " + e.name : ""); }).join("\n"))) return;
-    movers.forEach(function (e) {
-      e.collected = true; e.decision = ""; e.combo = ""; e.comboLead = false;
-      delete sortExpanded[e.id]; delete sortOpen[e.id];
+    sortRemoveAnchored(movers.map(function (e) { return e.id; }), function () {
+      movers.forEach(function (e) {
+        e.collected = true; e.decision = ""; e.combo = ""; e.comboLead = false;
+        delete sortExpanded[e.id]; delete sortOpen[e.id];
+      });
+      saveSortList();
+      renderSortList();
+      updateSortListBadge();
     });
-    saveSortList();
-    renderSortList();
-    updateSortListBadge();
   }
 
   function handleMoveToSort(e) {
     if (!window.confirm("Move " + sortSetLabel(e) + (e.name ? " " + e.name : "") + " back to the Sort list?")) return;
-    e.collected = false; e.decision = "";
-    delete sortExpanded[e.id]; delete sortOpen[e.id];
-    saveSortList();
-    renderSortList();
-    updateSortListBadge();
+    sortRemoveAnchored([e.id], function () {
+      e.collected = false; e.decision = "";
+      delete sortExpanded[e.id]; delete sortOpen[e.id];
+      saveSortList();
+      renderSortList();
+      updateSortListBadge();
+    });
   }
 
   // The totals over every set in the collection, for the Collect page's summary and the
@@ -10661,6 +10665,26 @@
       return;
     }
     window.scrollBy(0, rect1.top - before);
+  }
+
+  // Taking cards out of the list (Remove, Move to Sort / Collection) used to leave the page
+  // where it was, so what came after them jumped up out of view. This keeps the card that
+  // followed the removed one (or, at the end of the list, the one before) where the removed
+  // card was — or just under the page header when the removed card's top was already
+  // scrolled out of sight (the Remove button is at the bottom of a tall card).
+  function sortRemoveAnchored(removedIds, change) {
+    var cards = Array.prototype.slice.call(sortListView.querySelectorAll(".sort-card"));
+    var ids = cards.map(function (c) { return c.getAttribute("data-id"); });
+    var first = -1;
+    ids.forEach(function (id, i) { if (first === -1 && removedIds.indexOf(id) !== -1) first = i; });
+    var top = first === -1 ? 150 : Math.max(cards[first].getBoundingClientRect().top, 150);
+    var order = first === -1 ? [] : ids.slice(first + 1).concat(ids.slice(0, first).reverse());
+    change();
+    for (var i = 0; i < order.length; i++) {
+      if (removedIds.indexOf(order[i]) !== -1) continue;
+      var el = sortListView.querySelector('.sort-card[data-id="' + order[i] + '"]');
+      if (el) { window.scrollBy(0, el.getBoundingClientRect().top - top); return; }
+    }
   }
 
   function sortFindEntry(id) {
@@ -13225,11 +13249,13 @@
         if (sortExpanded[e.id] && !manageInventoryRows) refreshSortFigStock();
       } else if (act === "remove") {
         if (!window.confirm("Remove " + (sortIdComplete(e) ? sortEntryId(e) : e.setNo) + (e.name ? " " + e.name : "") + " from your sort list?")) return;
-        sortList = sortList.filter(function (x) { return x.id !== e.id; });
-        delete sortExpanded[e.id];
-        delete sortOpen[e.id];
-        saveSortList();
-        renderSortList();
+        sortRemoveAnchored([e.id], function () {
+          sortList = sortList.filter(function (x) { return x.id !== e.id; });
+          delete sortExpanded[e.id];
+          delete sortOpen[e.id];
+          saveSortList();
+          renderSortList();
+        });
       }
     });
     sortListView.addEventListener("input", function (ev) {

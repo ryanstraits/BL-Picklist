@@ -979,6 +979,12 @@ Token Secret as sensitive as an API key that can move money.
   button, the cost box, tick circles and condition. Both the set's **Look up set ›** and
   **Look up fig ›** remember the Sort page's scroll position, and **Back to Sort List** puts it
   back (the card stays open / in Edit view).
+- **Removing / moving a card keeps your place (Dec 22, 2026)** — Remove, **Move to Sort** and
+  **Move these N to the Collection page…** take cards out of the list, which used to leave the
+  page where it was so the cards after them jumped up out of view. `sortRemoveAnchored` now
+  holds the card that followed the removed one (or the one before, at the end of the list) where
+  the removed card was — or just under the page header when the removed card's top was already
+  scrolled away (its Remove button is at the bottom of a tall card).
 - **Save keeps the card in view (Dec 12, 2026)** — closing a tall card (Save in the Edit view,
   or the ▴ "show less" caret) used to leave it above the screen: the page was anchored to
   where the card's top had been, which was far off-screen when you'd scrolled down to the
