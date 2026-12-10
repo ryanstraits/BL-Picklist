@@ -12786,9 +12786,39 @@
     var n = list.filter(function (x) { return x.review; }).length, w = list.filter(function (x) { return x.wip; }).length;
     return list.length + ' set' + (list.length === 1 ? '' : 's') + (n ? ' · ' + n + ' Review' : '') + (w ? ' · ' + w + ' WIP' : '');
   }
+  // The "Only Review (N)" / "Only WIP (N)" buttons — one for each flag that has cards (or is
+  // the active filter).
+  function sortFilterRowHtml() {
+    var list = sortScope();
+    var reviewN = list.filter(function (x) { return x.review; }).length;
+    var wipN = list.filter(function (x) { return x.wip; }).length;
+    if (!(reviewN || wipN || sortCardFilter)) return "";
+    return '<div class="sort-filter-row">'
+      + (reviewN || sortCardFilter === "review"
+        ? '<button type="button" class="reset-btn sort-card-filter review' + (sortCardFilter === "review" ? ' on' : '') + '" data-filter="review" aria-pressed="' + (sortCardFilter === "review") + '">'
+          + (sortCardFilter === "review" ? 'Showing Review (' + reviewN + ') ✕' : 'Only Review (' + reviewN + ')') + '</button>'
+        : '')
+      + (wipN || sortCardFilter === "wip"
+        ? '<button type="button" class="reset-btn sort-card-filter wip' + (sortCardFilter === "wip" ? ' on' : '') + '" data-filter="wip" aria-pressed="' + (sortCardFilter === "wip") + '">'
+          + (sortCardFilter === "wip" ? 'Showing WIP (' + wipN + ') ✕' : 'Only WIP (' + wipN + ')') + '</button>'
+        : '')
+      + '</div>';
+  }
+
+  // Ticking Review / WIP on a card doesn't redraw the list, so refresh the count line and the
+  // filter buttons by hand — otherwise a flag's button only appears at the next full redraw.
   function updateSortReviewCount() {
     var el = document.querySelector(".sort-list-count");
     if (el && sortList) el.textContent = sortCountText();
+    var header = document.querySelector(".sort-list-header");
+    if (!header || !sortList) return;
+    var row = header.querySelector(".sort-filter-row"), html = sortFilterRowHtml();
+    if (!html) { if (row) row.remove(); return; }
+    var tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    var fresh = tmp.firstChild;
+    if (row) row.replaceWith(fresh);
+    else header.insertBefore(fresh, header.querySelector(".sort-list-count"));
   }
 
   function renderSortList() {
@@ -12816,18 +12846,7 @@
       + (sortScope().some(function (x) { return x.needsBL; })
         ? '<button type="button" class="reset-btn sort-refresh-all sort-fetch-missing" id="sortFetchMissingBtn">Fetch missing data (' + sortScope().filter(function (x) { return x.needsBL; }).length + ')</button>'
         : '')
-      + (reviewN || wipN || sortCardFilter
-        ? '<div class="sort-filter-row">'
-          + (reviewN || sortCardFilter === "review"
-            ? '<button type="button" class="reset-btn sort-card-filter review' + (sortCardFilter === "review" ? ' on' : '') + '" data-filter="review" aria-pressed="' + (sortCardFilter === "review") + '">'
-              + (sortCardFilter === "review" ? 'Showing Review (' + reviewN + ') ✕' : 'Only Review (' + reviewN + ')') + '</button>'
-            : '')
-          + (wipN || sortCardFilter === "wip"
-            ? '<button type="button" class="reset-btn sort-card-filter wip' + (sortCardFilter === "wip" ? ' on' : '') + '" data-filter="wip" aria-pressed="' + (sortCardFilter === "wip") + '">'
-              + (sortCardFilter === "wip" ? 'Showing WIP (' + wipN + ') ✕' : 'Only WIP (' + wipN + ')') + '</button>'
-            : '')
-          + '</div>'
-        : '')
+      + sortFilterRowHtml()
       + '<span class="sort-list-count">' + sortCountText() + '</span>'
       + '<select class="manage-inventory-sort-select" id="sortRankSelect">'
       + SORT_RANKS.filter(function (r) { return sortMode !== "collect" || (r.key !== "quick" && r.key !== "decision"); }).map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortEffectiveRank() ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" || r.key === "decision" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")

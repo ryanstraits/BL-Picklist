@@ -885,7 +885,8 @@ Token Secret as sensitive as an API key that can move money.
   entry, saved with the list): no numbers or lists change. Once any card is flagged the header
   shows **Only Review (N)** and/or **Only WIP (N)** buttons; tapping one hides every other card
   ("Showing WIP (N) ✕", tap again to clear), the other swaps the filter, and Expand all only touches
-  the visible cards. The filter is remembered on the device, and the header count reads "53 sets ·
+  the visible cards. The buttons and the count update the moment a flag is ticked (a flag's
+  button appears with its first card and goes with its last). The filter is remembered on the device, and the header count reads "53 sets ·
   4 Review · 2 WIP".
 - **Save keeps the card in view (Dec 12, 2026)** — closing a tall card (Save in the Edit view,
   or the ▴ "show less" caret) used to leave it above the screen: the page was anchored to
