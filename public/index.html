@@ -1473,7 +1473,10 @@
   .set-fig-back-btn { margin-top: 10px; }
   /* The sort-list add button sits in the header card's title block, so it's
      a compact one rather than a full-size action button. */
+  .sort-list-add-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .sort-list-add-btn { font-size: 12px; padding: 5px 10px; margin-top: 8px; text-align: left; }
+  .sort-list-add-row .sort-list-add-btn { margin-top: 0; }
+  .sort-list-add-btn.collect { color: var(--purple); border-color: var(--purple); }
   /* Same reason Manage Inventory's .item-row.inventory-row needs this —
      the price-guide block is a third flex child (sibling of .item-thumb/
      .item-body) meant to drop to its own full-width line below them. */
@@ -8807,8 +8810,12 @@
       + setFigLookupAvgCostHtml(item)
       // Up beside the picture, under the title, rather than on a row of its own.
       + (item.type === "SET"
-        ? '<button type="button" class="reset-btn sort-list-add-btn" data-setno="' + escapeHtml(item.itemNo) + '" data-name="' + escapeHtml(item.name || "") + '"'
-          + '>' + (sortListCopyCount(item.itemNo) ? '+ Add another copy (' + sortListCopyCount(item.itemNo) + ' on sort list)' : '+ Add to sort list') + '</button>'
+        ? '<div class="sort-list-add-row">'
+          + '<button type="button" class="reset-btn sort-list-add-btn" data-setno="' + escapeHtml(item.itemNo) + '" data-name="' + escapeHtml(item.name || "") + '"'
+          + '>' + (sortListCopyCount(item.itemNo, false) ? '+ Add another copy (' + sortListCopyCount(item.itemNo, false) + ' on sort list)' : '+ Add to sort list') + '</button>'
+          + '<button type="button" class="reset-btn sort-list-add-btn collect" data-collect="1" data-setno="' + escapeHtml(item.itemNo) + '" data-name="' + escapeHtml(item.name || "") + '"'
+          + '>' + (sortListCopyCount(item.itemNo, true) ? '+ Add another copy (' + sortListCopyCount(item.itemNo, true) + ' in collection)' : '+ Add to collection') + '</button>'
+          + '</div>'
         : '')
       + '</div>'
       + '<div class="inventory-price-guide-block">'
@@ -8984,13 +8991,14 @@
   function wireSetFigLookupPriceGuideHandlers(container) {
     container.querySelectorAll(".sort-list-add-btn").forEach(function (el) {
       el.addEventListener("click", function () {
+        var toCollection = el.getAttribute("data-collect") === "1";
         el.disabled = true;
         el.textContent = "Adding…";
-        addToSortList(el.getAttribute("data-setno"), el.getAttribute("data-name")).then(function (res) {
-          el.textContent = "✓ Added to sort list";
+        addToSortList(el.getAttribute("data-setno"), el.getAttribute("data-name"), toCollection).then(function (res) {
+          el.textContent = toCollection ? "✓ Added to collection" : "✓ Added to sort list";
         }).catch(function (err) {
           el.disabled = false;
-          el.textContent = "+ Add to sort list";
+          el.textContent = toCollection ? "+ Add to collection" : "+ Add to sort list";
           window.alert("Couldn’t add it: " + err.message);
         });
       });
@@ -10960,10 +10968,14 @@
     });
   }
 
-  function sortListCopyCount(rawSetNo) {
+  // How many copies of a set are on the Sort list (collected = false), in the
+  // Collection (true), or both (omitted).
+  function sortListCopyCount(rawSetNo, collected) {
     if (!sortList) return 0;
     var lower = normalizeSetFigNo("SET", rawSetNo).toLowerCase();
-    return sortList.filter(function (x) { return x.setNo.toLowerCase() === lower; }).length;
+    return sortList.filter(function (x) {
+      return x.setNo.toLowerCase() === lower && (collected === undefined || !!x.collected === collected);
+    }).length;
   }
 
   // ---- Rendering ----

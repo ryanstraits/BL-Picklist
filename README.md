@@ -921,7 +921,7 @@ Token Secret as sensitive as an API key that can move money.
   "back" buttons return to the page you left from ("← Back to Collection"). *Stats*: Stats has
   its own sub-nav — **Sales** (the BrickLink order stats, as before) and **Collection** (sets,
   worth now, paid, profit / ROI, figs on hand, if-completed upside, how many sets have every
-  fig / a box / a manual, then By theme, Most valuable and Most figs missing blocks).
+  fig / a box / a manual, then By theme, Most valuable and Most figs missing blocks). The Lookup page's set card has a second button next to "+ Add to sort list": **+ Add to collection** (purple), which adds the set straight to the Collect page; each button counts only its own list ("+ Add another copy (2 in collection)").
 - **One spacing rhythm on the Sort page (Dec 19, 2026)** — the blocks of the page (intro, Rates,
   Add box, fig-list check, Saved, tally, card list, lists) are all 12px apart, and blocks inside a
   panel or an open card (feature tile, stat tiles, recommendation, fig boxes, fields, figs, math,
