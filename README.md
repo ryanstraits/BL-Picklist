@@ -899,6 +899,29 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
+- **Collection page and Collection stats (Dec 20, 2026)** — a new **Collect** tab in the
+  Inventory sub-nav (next to Sort), and **Sales / Collection** sub-tabs under Stats.
+  *Collect page*: it's the Sort page's own code in a second mode (`sortMode`), so a collection
+  set is the same entry as a Sort card — prices, figs, paid, quality, completeness, box, manual,
+  fig tick-circles and conditions, Use mine, Look up links, Need to review, the stat tiles and
+  pills, the fig-list check — with `collected: true`, saved in the same list (`sortScope()` picks
+  which of the two a page shows). What's different on a collection card: a purple **Collection**
+  chip instead of a decision; **Value** is what the set would sell for as it stands (the "as-is"
+  figure — figs on hand, condition, box / manual factor — no buying, no part-out), with Paid
+  and "Complete: $X · N figs to buy" under it, tiles Profit (value − paid), ROI, **Paid** and Demand
+  (no quick-turn score); no Recommendation box, route table, quick-turn breakdown, combine
+  suggestions or Decision dropdown — the button row is Edit / Need to review / **Move to Sort** /
+  Remove. The top of the page is a collection summary (sets, worth now, paid, profit / ROI,
+  figs on hand, "if completed" upside) instead of the sell tally, there are no output lists,
+  and the same add-a-set box adds straight to the collection. The ranking dropdown drops
+  Quick turn and Sort by decision there. *Moving sets over*: on the Sort page, sets marked
+  **Add to collection** are listed under "In your collection" with a **Move these N to the
+  Collection page…** button (confirmation first); they leave the Sort list, its badge count,
+  lists and tally. **Move to Sort** on a card sends one back (undecided). Lookup / Manage
+  "back" buttons return to the page you left from ("← Back to Collection"). *Stats*: Stats has
+  its own sub-nav — **Sales** (the BrickLink order stats, as before) and **Collection** (sets,
+  worth now, paid, profit / ROI, figs on hand, if-completed upside, how many sets have every
+  fig / a box / a manual, then By theme, Most valuable and Most figs missing blocks).
 - **One spacing rhythm on the Sort page (Dec 19, 2026)** — the blocks of the page (intro, Rates,
   Add box, fig-list check, Saved, tally, card list, lists) are all 12px apart, and blocks inside a
   panel or an open card (feature tile, stat tiles, recommendation, fig boxes, fields, figs, math,

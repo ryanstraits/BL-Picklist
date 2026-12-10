@@ -684,6 +684,7 @@
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0;
   }
   .sort-card-actions > .sort-decision { flex: 1 1 130px; padding: 0 10px; justify-content: flex-start; }
+  .sort-card-actions > .sort-tosort-btn { flex: 1 1 130px; }
   .sort-card-actions > .reset-btn { color: var(--text); }
   .sort-card-actions > .sort-review-btn { cursor: pointer; }
   .sort-card-actions > .sort-review-btn.on { border-color: var(--accent); color: var(--accent); }
@@ -1555,6 +1556,8 @@
     color: var(--text);
     font-weight: 700;
   }
+  .stats-summary-tile strong.sort-good { color: var(--success); }
+  .stats-summary-tile strong.sort-bad { color: var(--danger); }
   .stats-summary-tile span {
     font-size: 11.5px;
     color: var(--text-secondary);
@@ -2217,7 +2220,10 @@
       <button class="nav-tab-btn" id="setFigLookupBtn">Lookup</button>
       <button class="nav-tab-btn" id="wantedListBtn">Want<span class="wanted-list-badge hidden" id="wantedListBadge">0</span></button>
       <button class="nav-tab-btn" id="sortListBtn">Sort<span class="wanted-list-badge hidden" id="sortListBadge">0</span></button>
+      <button class="nav-tab-btn" id="collectBtn">Collect</button>
       <button class="nav-tab-btn" id="addInventoryBtn">+ Add</button>
+      <button class="nav-tab-btn" id="statsSalesBtn">Sales</button>
+      <button class="nav-tab-btn" id="statsCollectionBtn">Collection</button>
     </div>
     <div class="order-progress-row hidden" id="topbarProgressRow">
       <div class="progress-track"><div class="progress-fill" id="topbarProgressFill" style="width:0%"></div></div>
@@ -2999,6 +3005,9 @@
   var setFigLookupBtn = document.getElementById("setFigLookupBtn");
   var wantedListBtn = document.getElementById("wantedListBtn");
   var sortListBtn = document.getElementById("sortListBtn");
+  var collectBtn = document.getElementById("collectBtn");
+  var statsSalesBtn = document.getElementById("statsSalesBtn");
+  var statsCollectionBtn = document.getElementById("statsCollectionBtn");
   var addInventoryBtn = document.getElementById("addInventoryBtn");
   var wantedListBadge = document.getElementById("wantedListBadge");
   var topbarProgressRow = document.getElementById("topbarProgressRow");
@@ -3052,12 +3061,18 @@
     wantedListBtn.style.display = (category === "inventory") ? "" : "none";
     wantedListBtn.classList.toggle("active", currentView === "wanted-list");
     sortListBtn.style.display = (category === "inventory") ? "" : "none";
-    sortListBtn.classList.toggle("active", currentView === "sort-list");
+    sortListBtn.classList.toggle("active", currentView === "sort-list" && sortMode === "sort");
+    collectBtn.style.display = (category === "inventory") ? "" : "none";
+    collectBtn.classList.toggle("active", currentView === "sort-list" && sortMode === "collect");
+    statsSalesBtn.style.display = (category === "stats") ? "" : "none";
+    statsSalesBtn.classList.toggle("active", currentView === "stats" && statsMode === "sales");
+    statsCollectionBtn.style.display = (category === "stats") ? "" : "none";
+    statsCollectionBtn.classList.toggle("active", currentView === "stats" && statsMode === "collection");
     addInventoryBtn.style.display = (category === "inventory") ? "" : "none";
     addInventoryBtn.classList.toggle("active", currentView === "inventory");
     // Stats has no sibling pages to jump to, so the whole row stays
     // hidden for that category instead of showing nothing clickable.
-    topbarSubNavRow.style.display = (category === "orders" || category === "inventory") ? "" : "none";
+    topbarSubNavRow.style.display = (category === "orders" || category === "inventory" || category === "stats") ? "" : "none";
   }
 
   var appEl = document.getElementById("app");
@@ -8068,7 +8083,53 @@
     };
   }
 
+  // ---- Collection stats (the Stats page's Collection tab) ----
+  function renderCollectionStats() {
+    statsView.innerHTML = '<div class="state-block">Loading your collection…</div>';
+    ensureSortLoaded().then(function () {
+      if (currentView !== "stats" || statsMode !== "collection") return;
+      var t = sortCollectionStats();
+      if (!t.sets) {
+        statsView.innerHTML = '<div class="state-block">Nothing in your collection yet. Add sets on the Collect page, or move sets marked “Add to collection” over from Sort.</div>';
+        return;
+      }
+      var money = sortMoney;
+      var tile = function (value, label, cls) { return '<div class="stats-summary-tile"><strong class="mono ' + (cls || '') + '">' + value + '</strong><span>' + label + '</span></div>'; };
+      var themeName = function (code) {
+        var hit = SORT_THEMES.filter(function (x) { return x[0] === code; })[0];
+        return hit ? hit[1] : code;
+      };
+      var block = function (title, cols, rows) {
+        return '<div class="stats-year-block"><div class="stats-year-heading"><span class="stats-year-label">' + escapeHtml(title) + '</span>'
+          + cols.map(function (c) { return '<span class="stats-year-orders">' + escapeHtml(c) + '</span>'; }).join("") + '</div>'
+          + rows.map(function (r) {
+            return '<div class="stats-month-row"><span class="stats-month-label">' + r[0] + '</span>'
+              + r.slice(1).map(function (c) { return '<span class="stats-month-orders mono">' + c + '</span>'; }).join("") + '</div>';
+          }).join("") + '</div>';
+      };
+      var themes = Object.keys(t.themes).map(function (k) { return t.themes[k]; }).sort(function (a, b) { return b.value - a.value; });
+      var byValue = t.rows.slice().sort(function (a, b) { return b.value - a.value; }).slice(0, 5);
+      var byMissing = t.rows.filter(function (r) { return r.missing > 0; }).sort(function (a, b) { return b.missing - a.missing; }).slice(0, 5);
+      var label = function (e) { return '<span class="mono">' + escapeHtml(sortSetLabel(e)) + '</span> ' + escapeHtml(e.name || ''); };
+      statsView.innerHTML = ''
+        + '<div class="stats-summary">' + tile(String(t.sets), 'sets') + tile(money(t.value), 'worth now') + tile(t.paidSets ? money(t.paid) : '—', 'paid') + '</div>'
+        + '<div class="stats-summary">'
+        + tile(t.paidSets ? (t.profit >= 0 ? '+' : '') + money(t.profit) : '—', 'profit' + (t.roi === null ? '' : ' · ' + Math.round(t.roi * 100) + '% ROI'), t.profit >= 0 ? 'sort-good' : 'sort-bad')
+        + tile(t.figsHave + '/' + t.figsNeed, 'figs on hand')
+        + tile(t.upside > 0 ? '+' + money(t.upside) : '—', 'if completed')
+        + '</div>'
+        + '<div class="stats-footnote">' + t.completeSets + ' of ' + t.sets + ' set' + (t.sets === 1 ? '' : 's') + ' have every fig · ' + t.withBox + ' with a box · ' + t.withManual + ' with a manual'
+        + (t.paidSets < t.sets ? ' · profit counts only the ' + t.paidSets + ' with a price paid' : '') + '</div>'
+        + block('By theme', ['sets', 'paid', 'worth'], themes.map(function (x) { return [escapeHtml(themeName(x.code)), String(x.sets), x.paidValue || x.paid ? money(x.paid) : '—', money(x.value)]; }))
+        + block('Most valuable', ['figs', 'paid', 'worth'], byValue.map(function (r) { var c = sortFigCounts(r.e); return [label(r.e), c.have + '/' + c.need, r.paid === null ? '—' : money(r.paid), money(r.value)]; }))
+        + (byMissing.length ? block('Most figs missing', ['missing', 'figs', 'worth'], byMissing.map(function (r) { var c = sortFigCounts(r.e); return [label(r.e), String(r.missing), c.have + '/' + c.need, money(r.value)]; })) : '');
+    }).catch(function (err) {
+      statsView.innerHTML = '<div class="state-block error">Couldn’t load your collection: ' + escapeHtml(err.message || String(err)) + '</div>';
+    });
+  }
+
   function renderStatsView() {
+    if (statsMode === "collection") { renderCollectionStats(); return; }
     if (statsError) {
       statsView.innerHTML = '<div class="state-block error">' + escapeHtml(statsError) + '<br><button class="reset-btn" id="statsRetryBtn">Retry</button></div>';
       var retryBtn = document.getElementById("statsRetryBtn");
@@ -8462,7 +8523,7 @@
     var backHtml = setFigLookupNavStack.length
       ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackBtn">← Back to ' + escapeHtml(setFigLookupBackLabel()) + '</button>'
       : (setFigLookupCameFromSort
-        ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackToSortBtn">← Back to Sort List</button>'
+        ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackToSortBtn">← Back to ' + (sortReturnMode === "collect" ? 'Collection' : 'Sort List') + '</button>'
         : '');
     setFigLookupView.innerHTML = ""
       + '<div class="set-fig-lookup-intro">Enter a BrickLink set or minifig number to see which of its parts/figs you already have in inventory.</div>'
@@ -8481,7 +8542,7 @@
     if (backToSortBtn) {
       backToSortBtn.addEventListener("click", function () {
         setFigLookupCameFromSort = false;
-        goToSortList();
+        if (sortReturnMode === "collect") goToCollection(); else goToSortList();
         restoreScrollPosition(sortReturnScrollY); // back to where the list was
       });
     }
@@ -9677,7 +9738,7 @@
     manageInventoryView.classList.remove("hidden");
     if (manageInventoryCameFromSetFigLookup || manageInventoryCameFromSort) {
       backBtn.style.display = "inline-flex";
-      backBtnLabel.textContent = manageInventoryCameFromSort ? "Sort List" : "Lookup";
+      backBtnLabel.textContent = manageInventoryCameFromSort ? (sortReturnMode === "collect" ? "Collection" : "Sort List") : "Lookup";
     } else {
       backBtn.style.display = "none";
     }
@@ -9689,7 +9750,8 @@
     if (!manageInventoryRows) fetchManageInventory();
   }
 
-  function goToStats() {
+  function goToStats(mode) {
+    if (mode === "sales" || mode === "collection") statsMode = mode;
     currentView = "stats";
     ordersView.classList.add("hidden");
     orderView.classList.add("hidden");
@@ -9704,7 +9766,7 @@
     backBtn.style.display = "none";
     setTopbarNav("stats");
     refreshBtn.style.display = "none";
-    brandSub.textContent = "Sales Stats";
+    brandSub.textContent = statsMode === "collection" ? "Collection Stats" : "Sales Stats";
     renderStatsView();
   }
 
@@ -9881,6 +9943,19 @@
 
   var sortSettings = null;
   var sortList = null; // newest first
+  // The Sort list and the Collection page are one list of entries: a set marked
+  // `collected` has been moved over to the Collection page (and is no longer a
+  // candidate to sell). sortMode says which of the two the shared page is showing.
+  var sortMode = "sort"; // "sort" | "collect"
+  var sortReturnMode = "sort"; // which one a "back" button from Lookup / Manage returns to
+  var statsMode = "sales"; // "sales" | "collection"
+  function sortScope() {
+    return (sortList || []).filter(function (e) { return sortMode === "collect" ? !!e.collected : !e.collected; });
+  }
+  // Collection cards can't be ranked by quick turn or decision.
+  function sortEffectiveRank() {
+    return sortMode === "collect" && (sortRankKey === "quick" || sortRankKey === "decision") ? "newest" : sortRankKey;
+  }
   var sortLoadPromise = null;
   var sortLoadError = null;
   var sortRankKey = "newest";
@@ -10022,7 +10097,7 @@
   function updateSortListBadge() {
     var badge = document.getElementById("sortListBadge");
     if (!badge) return;
-    var n = sortList ? sortList.length : 0;
+    var n = sortList ? sortList.filter(function (x) { return !x.collected; }).length : 0;
     badge.textContent = String(n);
     badge.classList.toggle("hidden", n === 0);
   }
@@ -10320,6 +10395,15 @@
   // card's Value / Profit / ROI describe what you picked; undecided (or Hold,
   // Keep, Combine) it is the app's own pick, unchanged. `picked` marks it.
   function sortPickedView(e, a) {
+    // A set in the collection is valued as it stands: what it would sell for
+    // today with the figs, box and manual it has (no buying, no part-out).
+    if (e.collected) {
+      var cs = a.now;
+      return Object.assign({}, a, {
+        best: { key: "set", variant: "asis", label: "As it stands", net: cs.net, value: cs.net, profit: cs.profit },
+        value: cs.net, profit: cs.profit, roi: cs.roi, picked: false,
+      });
+    }
     var d = e.decision;
     if (d !== "set" && d !== "asis" && d !== "part") return a;
     if (d === "part") {
@@ -10377,9 +10461,10 @@
   }
 
   function sortedSortList() {
-    var arr = sortList.slice();
-    if (sortRankKey === "newest") return arr;
-    if (sortRankKey === "decision") {
+    var arr = sortScope();
+    var rankKey = sortEffectiveRank();
+    if (rankKey === "newest") return arr;
+    if (rankKey === "decision") {
       // Grouped in the Decision dropdown's own order — undecided first, then Sell
       // complete, Sell as-is, Part out, Combine, Save for later, Add to collection —
       // each group in list order (newest first).
@@ -10391,7 +10476,7 @@
         .sort(function (x, y) { return (x.k - y.k) || (x.i - y.i); })
         .map(function (x) { return x.e; });
     }
-    if (sortRankKey === "setno") {
+    if (rankKey === "setno") {
       // Lowest set number first (numerically, so 9999 comes before 10000),
       // and copies of the same set in copy order.
       return arr.sort(function (x, y) {
@@ -10401,13 +10486,83 @@
     }
     var scored = arr.map(function (e) {
       var v;
-      if (sortRankKey === "quick") v = sortQuickTurn(e).rank;
-      else if (sortRankKey === "demand") { var d = sortDemand(e); v = d ? d.score : -1; }
-      else v = sortRankValue(sortPickedView(e, analyzeSortEntry(e, sortSettings)), sortRankKey);
+      if (rankKey === "quick") v = sortQuickTurn(e).rank;
+      else if (rankKey === "demand") { var d = sortDemand(e); v = d ? d.score : -1; }
+      else v = sortRankValue(sortPickedView(e, analyzeSortEntry(e, sortSettings)), rankKey);
       return { e: e, v: v };
     });
     scored.sort(function (x, y) { return y.v - x.v; });
     return scored.map(function (s) { return s.e; });
+  }
+
+  // Sets marked "Add to collection" move over to the Collection page: the same entry
+  // (prices, figs, what was paid, condition…) with `collected` set, so it drops off
+  // the Sort page and its lists and becomes a card on Collect.
+  function handleMoveToCollection() {
+    var movers = sortScope().filter(function (e) { return e.decision === "keep"; });
+    if (!movers.length) return;
+    if (!window.confirm("Move " + movers.length + " set" + (movers.length === 1 ? "" : "s") + " to the Collection page?\nThey leave the Sort list (you can move one back from its card)."
+      + "\n\n" + movers.map(function (e) { return "• " + sortSetLabel(e) + (e.name ? " " + e.name : ""); }).join("\n"))) return;
+    movers.forEach(function (e) {
+      e.collected = true; e.decision = ""; e.combo = ""; e.comboLead = false;
+      delete sortExpanded[e.id]; delete sortOpen[e.id];
+    });
+    saveSortList();
+    renderSortList();
+    updateSortListBadge();
+  }
+
+  function handleMoveToSort(e) {
+    if (!window.confirm("Move " + sortSetLabel(e) + (e.name ? " " + e.name : "") + " back to the Sort list?")) return;
+    e.collected = false; e.decision = "";
+    delete sortExpanded[e.id]; delete sortOpen[e.id];
+    saveSortList();
+    renderSortList();
+    updateSortListBadge();
+  }
+
+  // The totals over every set in the collection, for the Collect page's summary and the
+  // Stats page's Collection tab. A set is worth what it would sell for as it stands
+  // (analysis `now`); profit only counts sets with a Paid amount.
+  function sortCollectionStats() {
+    var list = (sortList || []).filter(function (e) { return e.collected && e.status !== "loading"; });
+    var t = { sets: list.length, value: 0, paid: 0, paidValue: 0, paidSets: 0, figsHave: 0, figsNeed: 0, completeSets: 0, upside: 0, withBox: 0, withManual: 0, themes: {}, rows: [] };
+    list.forEach(function (e) {
+      var a = analyzeSortEntry(e, sortSettings);
+      var value = a.hasData ? a.now.net : 0;
+      var c = sortFigCounts(e);
+      t.value += value;
+      if (a.paidKnown) { t.paid += a.paid; t.paidValue += value; t.paidSets++; }
+      t.figsHave += c.have; t.figsNeed += c.need;
+      if (c.need > 0 && c.have >= c.need) t.completeSets++;
+      if (c.have < c.need && a.hasData) t.upside += Math.max(0, a.complete.net - a.now.net);
+      if (sortNum(e.box) > 0) t.withBox++;
+      if (sortNum(e.manual) > 0) t.withManual++;
+      var code = e.theme || "??";
+      var th = t.themes[code] || (t.themes[code] = { code: code, sets: 0, value: 0, paid: 0, paidValue: 0 });
+      th.sets++; th.value += value;
+      if (a.paidKnown) { th.paid += a.paid; th.paidValue += value; }
+      t.rows.push({ e: e, value: value, paid: a.paidKnown ? a.paid : null, missing: c.need - c.have, need: c.need });
+    });
+    t.profit = t.paidValue - t.paid;
+    t.roi = t.paid > 0 ? t.profit / t.paid : null;
+    return t;
+  }
+
+  function sortCollectionSummaryHtml() {
+    var t = sortCollectionStats();
+    var cell = function (label, main, sub, cls) {
+      return '<div class="sort-tally-cell"><div class="sort-tally-label">' + label + '</div><div class="sort-tally-main' + (cls ? ' ' + cls : '') + '">' + main + '</div>'
+        + (sub ? '<div class="sort-tally-sub">' + sub + '</div>' : '') + '</div>';
+    };
+    return '<div class="sort-tally"><div class="sort-tally-grid">'
+      + cell('Sets', String(t.sets), t.completeSets + ' with every fig')
+      + cell('Worth now', sortMoney(t.value), 'as they stand')
+      + cell('Paid', t.paidSets ? sortMoney(t.paid) : '—', t.paidSets + ' of ' + t.sets + ' have a price')
+      + cell('Profit', t.paidSets ? sortMoney(t.profit) : '—', t.roi === null ? '' : Math.round(t.roi * 100) + '% ROI', t.profit >= 0 ? 'sort-good' : 'sort-bad')
+      + cell('Figs', t.figsHave + '/' + t.figsNeed, t.figsNeed ? Math.round(100 * t.figsHave / t.figsNeed) + '% on hand' : '')
+      + cell('If completed', t.upside > 0 ? '+' + sortMoney(t.upside) : '—', 'value added by buying missing figs')
+      + '</div></div>';
   }
 
   // ---- Fetching ----
@@ -10781,7 +10936,7 @@
 
   // ---- Adding ----
 
-  function addToSortList(rawSetNo, knownName) {
+  function addToSortList(rawSetNo, knownName, toCollection) {
     var setNo = normalizeSetFigNo("SET", rawSetNo);
     if (!setNo) return Promise.resolve({ added: false });
     return ensureSortLoaded().then(function () {
@@ -10794,6 +10949,7 @@
         paid: null, completeness: 100, quality: 7, box: 0, manual: 0,
         figs: [], setSoldAvg: 0, setSoldCount: 0, setStockAvg: 0, setWeightG: 0,
         status: "loading", error: "", progress: { done: 0, total: 3 },
+        collected: !!toCollection,
       };
       sortList.unshift(e);
       sortExpanded[e.id] = true;
@@ -10815,6 +10971,7 @@
   function sortVerdictHtml(e, a) {
     if (e.status === "loading") return '<span class="item-type-tag sort-verdict sort-verdict-wait">Fetching…</span>';
     if (e.status === "error") return '<span class="item-type-tag sort-verdict sort-verdict-warn">Error</span>';
+    if (e.collected) return '<span class="item-type-tag sort-verdict sort-verdict-decided sort-verdict-keep">Collection</span>';
     // A decision Ryan has made shows as a solid chip in its own words; the
     // app's suggestion stays an outline.
     var decided = SORT_DECISIONS.filter(function (d) { return d.key && d.key === e.decision; })[0];
@@ -10841,6 +10998,8 @@
   // words on why), and the other numbers as a grid of small tiles beneath.
   var SORT_FEATURE_FOR_RANK = { roi: "roi", profit: "profit", quick: "qt", demand: "demand", value: "value", newest: "value", setno: "value" };
   var SORT_TILE_ORDER = ["value", "profit", "roi", "demand", "qt"];
+  // A collection card swaps the quick-turn score (about selling) for what was paid.
+  function sortTileOrder(e) { return e && e.collected ? ["value", "profit", "roi", "paid", "demand"] : SORT_TILE_ORDER; }
 
   function sortDemandWord(n, hi, lo) { return n >= 60 ? hi : n >= 35 ? "steady" : lo; }
 
@@ -10865,6 +11024,11 @@
       lines.push(Math.round(sortClamp(sortNum(e.completeness), 0, 100)) + "% complete · figs " + q.figs.replace(" of ", "/"));
       lines.push("Manual " + sortClamp(sortNum(e.manual), 0, 10) + "/10" + (q.pieces > 0 ? " · " + Math.round(q.pieces) + " pcs" : ""));
     } else {
+      if (e.collected) {
+        lines.push(a.paidKnown ? "Paid " + sortMoney(a.paid) : "Add Paid");
+        if (a.parts.missingCount > 0) lines.push("Complete: " + sortMoney(a.complete.net) + " · " + a.parts.missingCount + " fig" + (a.parts.missingCount === 1 ? "" : "s") + " to buy");
+        return lines;
+      }
       lines.push((a.picked ? "Your pick: " : "") + a.best.label);
       if (a.parts.missingCount > 0 && a.best.key === "set" && a.best.variant === "complete") lines.push(a.parts.missingCount + " fig" + (a.parts.missingCount === 1 ? "" : "s") + " to buy · " + sortMoney(a.parts.missingBuy));
     }
@@ -10896,6 +11060,7 @@
       roi: { label: "ROI", text: roiTxt, cls: sortBand("roi", a.roi) },
       demand: { label: "Demand", text: dn === null ? "—" : String(dn), cls: sortBand("demand", dn) },
       qt: { label: "QT Score", text: String(qt), cls: sortBand("qt", qt) },
+      paid: { label: "Paid", text: a.paidKnown ? sortMoney(a.paid) : "—", cls: "" },
     };
   }
 
@@ -10907,10 +11072,10 @@
   }
   function sortCompactHtml(e, a) {
     var metrics = sortMetrics(e, a);
-    var key = SORT_FEATURE_FOR_RANK[sortRankKey] || "value";
+    var key = SORT_FEATURE_FOR_RANK[sortEffectiveRank()] || "value";
     // All five numbers, always in the same order; the ranked one is bold.
     return '<div class="sort-compact-row"><span class="sort-compact-info">'
-      + SORT_TILE_ORDER.map(function (k) {
+      + sortTileOrder(e).map(function (k) {
         var m = metrics[k];
         return '<span class="' + (k === key ? 'sort-compact-main' : '') + '">' + (k === "qt" ? "QT" : m.label) + ' <b class="' + m.cls + '">' + m.text + '</b></span>';
       }).join("")
@@ -10958,17 +11123,16 @@
   function sortFrontHtml(e, a, shown, shownA) {
     shown = shown || e; shownA = shownA || a;
     var metrics = sortMetrics(shown, shownA);
-    var key = SORT_FEATURE_FOR_RANK[sortRankKey] || "value";
+    var key = SORT_FEATURE_FOR_RANK[sortEffectiveRank()] || "value";
     var m = metrics[key];
     return '<div class="sort-feature"><div class="sort-feature-label">' + m.label + '</div>'
       + '<div class="sort-feature-num ' + m.cls + '">' + m.text + '</div>'
       + sortFeatureSub(shown, shownA, key).map(function (l) { return '<div class="sort-feature-sub">' + escapeHtml(l) + '</div>'; }).join("")
       + '</div>'
-      + '<div class="sort-tiles">' + SORT_TILE_ORDER.filter(function (k) { return k !== key; }).map(function (k) {
+      + '<div class="sort-tiles">' + sortTileOrder(shown).filter(function (k) { return k !== key; }).map(function (k) {
         return '<div class="sort-tile"><div class="sort-tile-label">' + metrics[k].label + '</div><div class="sort-tile-val ' + metrics[k].cls + '">' + metrics[k].text + '</div></div>';
       }).join("") + '</div>'
-      + sortWhyHtml(e, a)
-      + sortComboHtml(e)
+      + (e.collected ? '' : sortWhyHtml(e, a) + sortComboHtml(e))
       + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown));
   }
 
@@ -11195,7 +11359,7 @@
         + '</tr>';
     }).join("");
     var open = !!sortMathOpen[e.id];
-    return '<div class="sort-group"><table class="sort-math-table"><thead><tr><th>Route</th><th>Sells for</th><th>Cost</th><th>Profit</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    return (e.collected ? '' : '<div class="sort-group"><table class="sort-math-table"><thead><tr><th>Route</th><th>Sells for</th><th>Cost</th><th>Profit</th></tr></thead><tbody>' + rows + '</tbody></table></div>')
       + '<button type="button" class="sort-calc-toggle" data-act="mathtoggle" data-id="' + escapeHtml(e.id) + '" aria-expanded="' + open + '">How it’s figured ' + (open ? '▴' : '▾') + '</button>'
       + (open
         ? sortGroupHtml('Set value', sortMoney(p.setValue) + (e.setSoldCount ? ' · ' + e.setSoldCount + ' sales' : ''),
@@ -11206,7 +11370,7 @@
             + sortBreakdownLine('Box/manual factor', '×' + p.premium.toFixed(2))
             + sortBreakdownLine('Rest, adjusted', sortMoney(p.brickAdj)))
           + sortDemandBreakdownHtml(e)
-          + sortQuickBreakdownHtml(e)
+          + (e.collected ? '' : sortQuickBreakdownHtml(e))
         : '');
   }
 
@@ -11542,9 +11706,11 @@
       + (sortIsCompact(e) ? '' : '<div class="sort-card-actions">'
       + (failed ? '' : '<button type="button" class="reset-btn" data-act="toggle" data-id="' + escapeHtml(e.id) + '">' + (expanded ? "Save" : "Edit") + '</button>')
       + (failed ? '' : '<label class="reset-btn sort-review-btn' + (e.review ? ' on' : '') + '"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Need to review</label>')
-      + (failed ? '' : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
-        + SORT_DECISIONS.map(function (d) { return '<option value="' + d.key + '"' + ((e.decision || "") === d.key ? ' selected' : '') + '>' + escapeHtml(d.label) + '</option>'; }).join("")
-        + '</select>')
+      + (failed ? '' : e.collected
+        ? '<button type="button" class="reset-btn sort-tosort-btn" data-act="tosort" data-id="' + escapeHtml(e.id) + '">Move to Sort</button>'
+        : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
+          + SORT_DECISIONS.map(function (d) { return '<option value="' + d.key + '"' + ((e.decision || "") === d.key ? ' selected' : '') + '>' + escapeHtml(d.label) + '</option>'; }).join("")
+          + '</select>')
       + (expanded || failed ? '<button type="button" class="delete-row-btn" data-act="remove" data-id="' + escapeHtml(e.id) + '">Remove</button>' : '')
       + '</div>')
       + '</div>';
@@ -11855,7 +12021,7 @@
   function sortComboCandidates(e) {
     var groups = sortComboGroups();
     return (sortList || []).filter(function (x) {
-      return x !== e && x.setNo === e.setNo && x.status === "ready" && x.decision !== "keep"
+      return x !== e && x.setNo === e.setNo && x.status === "ready" && x.decision !== "keep" && !x.collected
         && !(x.decision === "combine" && x.combo && x.combo !== e.combo && groups.some(function (g) { return g.members.indexOf(x) !== -1; }));
     }).map(function (x) {
       // the same order whichever copy is asking, so both copies of a pair
@@ -11878,7 +12044,7 @@
   // than half that amount. A copy that was already complete is never raided
   // for that. Sets kept in the collection never are.
   function sortComboSuggestion(e) {
-    if (e.status !== "ready" || e.decision === "combine" || e.decision === "keep") return null;
+    if (e.status !== "ready" || e.collected || e.decision === "combine" || e.decision === "keep") return null;
     var min = sortSettings.comboMinGain, loose = sortSettings.comboLoose > 0;
     return sortComboCandidates(e).filter(function (c) {
       // The box alone never justifies it: figs or the manual have to move.
@@ -11943,7 +12109,7 @@
     // to sell and the figs it still needs are the only ones to buy.
     var combo = sortComboEntries();
     plan.combos = combo.results;
-    var planEntries = combo.entries;
+    var planEntries = combo.entries.filter(function (e) { return !e.collected; });
     planEntries.forEach(function (e) {
       if (e.decision !== "set" && e.decision !== "asis" && e.decision !== "part" && e.decision !== "hold" && e.decision !== "keep") return;
       if (e.decision === "keep") {
@@ -12227,7 +12393,8 @@
       var paidTotal = plan.keep.reduce(function (n, k) { return n + (k.paid || 0); }, 0);
       html += '<h3 class="sort-out-title">In your collection (' + plan.keep.length + (paidTotal > 0 ? ' · ' + sortMoney(paidTotal) + ' paid' : '') + ')</h3>' + plan.keep.map(function (k) {
         return sortOutRow('<span class="mono">' + escapeHtml(k.label) + '</span> ' + escapeHtml(k.name), k.need ? k.got + '/' + k.need + ' figs' : '', k.paid !== null ? 'paid ' + sortMoney(k.paid) : '');
-      }).join("");
+      }).join("")
+        + '<button type="button" class="reset-btn sort-out-btn" id="sortMoveToCollectBtn">Move these ' + plan.keep.length + ' to the Collection page…</button>';
     }
     if (plan.hold.length) {
       html += '<h3 class="sort-out-title">Saving for later (' + plan.hold.length + ')</h3>' + plan.hold.map(function (h) {
@@ -12249,7 +12416,7 @@
   function sortTally() {
     var t = { complete: { n: 0, decided: 0, value: 0 }, asis: { n: 0, decided: 0, value: 0 }, part: { n: 0, decided: 0 }, figs: { n: 0, value: 0 }, bulk: { lbs: 0, value: 0 }, hold: 0, keep: 0, skipped: 0 };
     var combo = sortComboEntries();
-    combo.entries.forEach(function (e) {
+    combo.entries.filter(function (e) { return !e.collected; }).forEach(function (e) {
       if (e.decision === "keep") { t.keep++; return; }
       if (e.status === "loading" || (e.status === "error" && !(e.figs && e.figs.length))) { t.skipped++; return; }
       if (e.decision === "hold") { t.hold++; return; }
@@ -12302,7 +12469,8 @@
   function renderSortTally() {
     var el = document.getElementById("sortTally");
     if (!el || currentView !== "sort-list") return;
-    el.innerHTML = sortList && sortList.length ? sortTallyHtml() : "";
+    if (sortMode === "collect") { el.innerHTML = sortScope().length ? sortCollectionSummaryHtml() : ""; return; }
+    el.innerHTML = sortScope().length ? sortTallyHtml() : "";
   }
 
   var sortOutputsTimer = null;
@@ -12310,7 +12478,7 @@
     renderSortTally();
     var el = document.getElementById("sortOutputs");
     if (!el || currentView !== "sort-list") return;
-    el.innerHTML = sortList && sortList.length ? sortOutputsHtml() : "";
+    el.innerHTML = sortMode !== "collect" && sortScope().length ? sortOutputsHtml() : "";
   }
   // Cards patch themselves one at a time (sometimes all of them in a row),
   // so the lists below are rebuilt once, just after the dust settles.
@@ -12524,12 +12692,13 @@
 
   // The cards on screen (all of them, or just the ones to review).
   function sortVisibleList() {
-    return (sortList || []).filter(function (x) { return !sortReviewOnly || x.review; });
+    return sortScope().filter(function (x) { return !sortReviewOnly || x.review; });
   }
 
   function sortCountText() {
-    var n = sortList.filter(function (x) { return x.review; }).length;
-    return sortList.length + ' set' + (sortList.length === 1 ? '' : 's') + (n ? ' · ' + n + ' to review' : '');
+    var list = sortScope();
+    var n = list.filter(function (x) { return x.review; }).length;
+    return list.length + ' set' + (list.length === 1 ? '' : 's') + (n ? ' · ' + n + ' to review' : '');
   }
   function updateSortReviewCount() {
     var el = document.querySelector(".sort-list-count");
@@ -12545,18 +12714,20 @@
       return;
     }
     if (!sortList) { wrap.innerHTML = '<div class="state-block">Loading…</div>'; return; }
-    if (!sortList.length) {
-      wrap.innerHTML = '<div class="set-fig-lookup-intro">Nothing here yet. Type a set number above, or tap “+ Add to sort list” on a set in Lookup.</div>';
+    if (!sortScope().length) {
+      wrap.innerHTML = sortMode === "collect"
+        ? '<div class="set-fig-lookup-intro">Nothing in your collection yet. Add a set above, or mark sets “Add to collection” on the Sort page and move them over from the list at the bottom of that page.</div>'
+        : '<div class="set-fig-lookup-intro">Nothing here yet. Type a set number above, or tap “+ Add to sort list” on a set in Lookup.</div>';
       return;
     }
     var allOpen = sortVisibleList().every(function (x) { return sortOpen[x.id] || sortExpanded[x.id]; });
-    var reviewN = sortList.filter(function (x) { return x.review; }).length;
+    var reviewN = sortScope().filter(function (x) { return x.review; }).length;
     var shownList = sortedSortList().filter(function (x) { return !sortReviewOnly || x.review; });
     wrap.innerHTML = '<div class="sort-list-header">'
       + '<button type="button" class="reset-btn sort-refresh-all" id="sortExpandAllBtn">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button>'
       + '<button type="button" class="reset-btn sort-refresh-all" id="sortRefreshAllBtn">Refresh prices</button>'
-      + (sortList.some(function (x) { return x.needsBL; })
-        ? '<button type="button" class="reset-btn sort-refresh-all sort-fetch-missing" id="sortFetchMissingBtn">Fetch missing data (' + sortList.filter(function (x) { return x.needsBL; }).length + ')</button>'
+      + (sortScope().some(function (x) { return x.needsBL; })
+        ? '<button type="button" class="reset-btn sort-refresh-all sort-fetch-missing" id="sortFetchMissingBtn">Fetch missing data (' + sortScope().filter(function (x) { return x.needsBL; }).length + ')</button>'
         : '')
       + (reviewN || sortReviewOnly
         ? '<button type="button" class="reset-btn sort-review-filter' + (sortReviewOnly ? ' on' : '') + '" id="sortReviewFilterBtn" aria-pressed="' + (sortReviewOnly ? 'true' : 'false') + '">'
@@ -12564,7 +12735,7 @@
         : '')
       + '<span class="sort-list-count">' + sortCountText() + '</span>'
       + '<select class="manage-inventory-sort-select" id="sortRankSelect">'
-      + SORT_RANKS.map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortRankKey ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" || r.key === "decision" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
+      + SORT_RANKS.filter(function (r) { return sortMode !== "collect" || (r.key !== "quick" && r.key !== "decision"); }).map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortEffectiveRank() ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" || r.key === "decision" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
       + '</select>'
       + '</div>'
       + (shownList.length ? shownList.map(sortCardHtml).join("") : '<div class="set-fig-lookup-intro">No cards are marked Need to review.</div>');
@@ -12585,8 +12756,8 @@
     btn.textContent = sortRefreshAll ? "Refreshing " + sortRefreshAll.done + "/" + sortRefreshAll.total + "…" : "Refresh prices";
   }
   function refreshAllSortPrices(onlyNeedingBL) {
-    if (sortRefreshAll || !sortList || !sortList.length) return;
-    var entries = sortList.filter(function (e) { return e.status !== "loading" && (!onlyNeedingBL || e.needsBL); });
+    if (sortRefreshAll || !sortList || !sortScope().length) return;
+    var entries = sortScope().filter(function (e) { return e.status !== "loading" && (!onlyNeedingBL || e.needsBL); });
     if (!entries.length) return;
     sortFigCache = {};
     sortRefreshAll = { done: 0, total: entries.length };
@@ -12703,7 +12874,7 @@
     items.forEach(function (i) { supply[i.itemNo] = (supply[i.itemNo] || 0) + i.qty; });
     var asked = items.reduce(function (n, i) { return n + i.qty; }, 0);
     var entries = (sortList || []).filter(function (e) {
-      return e.figs && e.figs.length && e.status !== "loading";
+      return e.figs && e.figs.length && e.status !== "loading" && (sortMode === "collect" ? !!e.collected : !e.collected);
     }).sort(function (a, b) { return sortMissingOf(a) - sortMissingOf(b); });
     var missingAll = 0, sets = [];
     entries.forEach(function (e) {
@@ -12827,10 +12998,12 @@
     ensureSortLoaded().then(function () {
       if (currentView !== "sort-list") return;
       sortListView.innerHTML = ''
-        + '<div class="set-fig-lookup-intro">Enter what you paid and each set’s condition, check off the figs you have, and see the best route.</div>'
+        + '<div class="set-fig-lookup-intro">' + (sortMode === "collect"
+          ? 'The sets you’re keeping. Track what you paid, what each is worth now, and which figs you have.'
+          : 'Enter what you paid and each set’s condition, check off the figs you have, and see the best route.') + '</div>'
         + sortSettingsHtml()
         + '<div class="wanted-manual-add"><div class="wanted-manual-itemno-row">'
-        + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="Add a set by number, e.g. 75192" autocomplete="off">'
+        + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Add a set to your collection, e.g. 75192' : 'Add a set by number, e.g. 75192') + '" autocomplete="off">'
         + '<button type="button" class="reset-btn" id="sortAddBtn">Add</button>'
         + '</div></div>'
         + sortFigMatchPanelHtml()
@@ -12872,7 +13045,7 @@
     if (!input || !input.value.trim()) return;
     var raw = input.value;
     input.value = "";
-    addToSortList(raw).catch(function (err) {
+    addToSortList(raw, null, sortMode === "collect").catch(function (err) {
       window.alert("Couldn’t add it: " + err.message);
     });
   }
@@ -12884,6 +13057,7 @@
       var t = ev.target.closest("button");
       if (!t) return;
       if (t.id === "sortAddBtn") { handleSortAdd(); return; }
+      if (t.id === "sortMoveToCollectBtn") { handleMoveToCollection(); return; }
       if (t.id === "sortReviewFilterBtn") {
         sortReviewOnly = !sortReviewOnly;
         try { window.localStorage.setItem("sortReviewOnly", sortReviewOnly ? "1" : "0"); } catch (err) { /* not remembered */ }
@@ -12931,6 +13105,7 @@
       if (act === "lookupfig") {
         // Open this fig in Lookup, with a button there to come back here.
         sortReturnScrollY = window.scrollY;
+        sortReturnMode = sortMode;
         setFigLookupType = "MINIFIG";
         setFigLookupQuery = t.getAttribute("data-fig") || "";
         setFigLookupNavStack = [];
@@ -12942,6 +13117,7 @@
       if (act === "figinv") {
         // Open this fig in Manage Inventory, with a button there to come back.
         sortReturnScrollY = window.scrollY;
+        sortReturnMode = sortMode;
         manageInventorySearchQuery = t.getAttribute("data-fig") || "";
         manageInventoryCameFromSetFigLookup = false;
         manageInventoryCameFromSort = true;
@@ -12953,6 +13129,7 @@
       if (act === "lookup") {
         // Open this set in Lookup, with a button there to come back here.
         sortReturnScrollY = window.scrollY;
+        sortReturnMode = sortMode;
         setFigLookupType = "SET";
         setFigLookupQuery = e.setNo;
         setFigLookupNavStack = [];
@@ -12961,6 +13138,7 @@
         goToSetFigLookup();
         return;
       }
+      if (act === "tosort") { handleMoveToSort(e); return; }
       if (act === "mathtoggle") {
         sortMathOpen[e.id] = !sortMathOpen[e.id];
         patchSortCard(e.id);
@@ -13146,7 +13324,8 @@
     renderWantedListView();
   }
 
-  function goToSortList() {
+  function goToSortList(keepMode) {
+    if (keepMode !== true) sortMode = "sort";
     currentView = "sort-list";
     ordersView.classList.add("hidden");
     orderView.classList.add("hidden");
@@ -13161,15 +13340,20 @@
     backBtn.style.display = "none";
     setTopbarNav("inventory");
     refreshBtn.style.display = "none";
-    brandSub.textContent = "Sort List";
+    brandSub.textContent = sortMode === "collect" ? "Collection" : "Sort List";
     renderSortView();
+  }
+
+  function goToCollection() {
+    sortMode = "collect";
+    goToSortList(true);
   }
 
   backBtn.addEventListener("click", function () {
     if (currentView === "order" && orderDetailReadOnly) goToOrderLookup();
     else if (currentView === "manage-inventory" && manageInventoryCameFromSort) {
       manageInventoryCameFromSort = false;
-      goToSortList();
+      if (sortReturnMode === "collect") goToCollection(); else goToSortList();
       restoreScrollPosition(sortReturnScrollY);
     } else if (currentView === "manage-inventory" && manageInventoryCameFromSetFigLookup) {
       manageInventoryCameFromSetFigLookup = false;
@@ -13193,7 +13377,10 @@
     goToSetFigLookup();
   });
   wantedListBtn.addEventListener("click", goToWantedList);
-  sortListBtn.addEventListener("click", goToSortList);
+  sortListBtn.addEventListener("click", function () { goToSortList(); });
+  collectBtn.addEventListener("click", goToCollection);
+  statsSalesBtn.addEventListener("click", function () { goToStats("sales"); });
+  statsCollectionBtn.addEventListener("click", function () { goToStats("collection"); });
   wireSortListView();
   addInventoryBtn.addEventListener("click", goToInventory);
   // Wired once here rather than per-render like the in-page submit
@@ -13206,7 +13393,7 @@
   topbarManageCancelBtn.addEventListener("click", handleManageInventoryCancel);
   categoryOrdersBtn.addEventListener("click", goToOrders);
   categoryInventoryBtn.addEventListener("click", goToManageInventoryFresh);
-  categoryStatsBtn.addEventListener("click", goToStats);
+  categoryStatsBtn.addEventListener("click", function () { goToStats(); });
   // Same button, same spinning/disabled treatment either way — just a
   // different underlying refresh depending on which page it's showing on
   // (only ever one of the two, per goToOrders()/goToManageInventory()
@@ -13309,9 +13496,11 @@
       if (orderDetailReadOnly || !lastOpenedOrderId) view = orderDetailReadOnly ? "order-lookup" : "orders";
       else orderId = lastOpenedOrderId;
     }
+    if (view === "sort-list" && sortMode === "collect") view = "collection";
     return {
       savedAt: Date.now(),
       view: view,
+      statsMode: statsMode,
       orderId: orderId,
       scrollY: Math.round(window.scrollY || 0),
       manage: {
@@ -13391,7 +13580,8 @@
       case "inventory": goToInventory(); break;
       case "label-prep": goToLabelPrep(); break;
       case "manage-inventory": manageInventoryCameFromSetFigLookup = false; manageInventoryCameFromSort = false; goToManageInventory(); after(); break;
-      case "stats": goToStats(); after(); break;
+      case "stats": goToStats(snap.statsMode === "collection" ? "collection" : "sales"); after(); break;
+      case "collection": goToCollection(); after(); break;
       case "order-lookup": goToOrderLookup(); after(); break;
       case "wanted-list": goToWantedList(); after(); break;
       case "sort-list": goToSortList(); after(); break;
@@ -13423,7 +13613,7 @@
     else if (currentView === "order-lookup") goToOrderLookup();
     else if (currentView === "set-fig-lookup") goToSetFigLookup();
     else if (currentView === "wanted-list") goToWantedList();
-    else if (currentView === "sort-list") goToSortList();
+    else if (currentView === "sort-list") { if (sortMode === "collect") goToCollection(); else goToSortList(); }
     else goToOrders();
   }
 
