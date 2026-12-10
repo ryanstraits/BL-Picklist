@@ -688,7 +688,9 @@
   .sort-card-actions > .reset-btn { color: var(--text); }
   .sort-card-actions > .sort-review-btn { cursor: pointer; }
   .sort-card-actions > .sort-review-btn.on { border-color: var(--accent); color: var(--accent); }
+  .sort-card-actions > .sort-wip-btn.on { border-color: var(--info); color: var(--info); }
   .sort-review-btn input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  .sort-wip-btn input { accent-color: var(--info); }
   .sort-fig-row { cursor: default; }
   .sort-lookup-link {
     display: inline-block; margin-top: 2px; padding: 2px 0; border: 0; background: none;
@@ -781,8 +783,14 @@
   .sort-card .item-line1.icons-below .item-line1-right { grid-column: 2; grid-row: 1; }
   .sort-dim { opacity: .55; }
   .sort-card.needs-review { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .sort-list-header .sort-review-filter { grid-column: 1 / -1; font-size: 12.5px; padding: 6px 10px; border-color: var(--accent); color: var(--accent); }
-  .sort-list-header .sort-review-filter.on { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+  .sort-card.is-wip { border-color: var(--info); box-shadow: 0 0 0 1px var(--info); }
+  .sort-card.needs-review.is-wip { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--info); }
+  .sort-list-header .sort-filter-row { grid-column: 1 / -1; display: flex; gap: 8px; }
+  .sort-list-header .sort-card-filter { flex: 1; width: auto; font-size: 12.5px; padding: 6px 10px; }
+  .sort-list-header .sort-card-filter.review { border-color: var(--accent); color: var(--accent); }
+  .sort-list-header .sort-card-filter.review.on { background: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+  .sort-list-header .sort-card-filter.wip { border-color: var(--info); color: var(--info); }
+  .sort-list-header .sort-card-filter.wip.on { background: var(--info); color: var(--bg); font-weight: 600; }
   .sort-review { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-size: 14px; font-weight: 600; cursor: pointer; }
   .sort-review input { width: 18px; height: 18px; accent-color: var(--accent); }
   .sort-icons { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap; }
@@ -10004,8 +10012,13 @@
   var sortLoadError = null;
   var sortRankKey = "newest";
   // "Only to review": show just the cards ticked Need to review. Remembered on this device.
-  var sortReviewOnly = false;
-  try { sortReviewOnly = window.localStorage.getItem("sortReviewOnly") === "1"; } catch (err) { /* just off */ }
+  var sortCardFilter = ""; // "" = every card, "review" = only Review, "wip" = only WIP
+  try {
+    var savedFilter = window.localStorage.getItem("sortCardFilter");
+    if (savedFilter === "review" || savedFilter === "wip") sortCardFilter = savedFilter;
+    else if (savedFilter === null && window.localStorage.getItem("sortReviewOnly") === "1") sortCardFilter = "review";
+  } catch (err) { /* just off */ }
+  function sortPassesFilter(x) { return !sortCardFilter || !!x[sortCardFilter]; }
   var sortExpanded = {}; // id -> true (open for editing)
   var sortOpen = {};     // id -> true (full card view; the default is a short one)
   var sortSaveTimer = null;
@@ -11771,13 +11784,14 @@
         + '<div class="sort-math">' + sortMathHtml(e) + '</div>'
         + '</div>';
     }
-    return '<div class="item-row sort-card' + (sortIsCompact(e) ? ' compact' : '') + (e.review ? ' needs-review' : '') + '" data-id="' + escapeHtml(e.id) + '">'
+    return '<div class="item-row sort-card' + (sortIsCompact(e) ? ' compact' : '') + (e.review ? ' needs-review' : '') + (e.wip ? ' is-wip' : '') + '" data-id="' + escapeHtml(e.id) + '">'
       + '<div class="item-thumb">' + thumbHtml({ type: "SET", itemNo: e.setNo, colorId: 0, newOrUsed: "U" }) + '</div>'
       + '<div class="item-body sort-head-body">' + sortHeadBodyHtml(e) + '</div>'
       + body
       + (sortIsCompact(e) ? '' : '<div class="sort-card-actions">'
       + (failed ? '' : '<button type="button" class="reset-btn" data-act="toggle" data-id="' + escapeHtml(e.id) + '">' + (expanded ? "Save" : "Edit") + '</button>')
-      + (failed ? '' : '<label class="reset-btn sort-review-btn' + (e.review ? ' on' : '') + '"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Need to review</label>')
+      + (failed ? '' : '<label class="reset-btn sort-review-btn' + (e.review ? ' on' : '') + '"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Review</label>')
+      + (failed ? '' : '<label class="reset-btn sort-review-btn sort-wip-btn' + (e.wip ? ' on' : '') + '"><input type="checkbox" data-sortf="wip"' + (e.wip ? ' checked' : '') + '> WIP</label>')
       + (failed ? '' : e.collected
         ? '<button type="button" class="reset-btn sort-tosort-btn" data-act="tosort" data-id="' + escapeHtml(e.id) + '">Move to Sort</button>'
         : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
@@ -12764,13 +12778,13 @@
 
   // The cards on screen (all of them, or just the ones to review).
   function sortVisibleList() {
-    return sortScope().filter(function (x) { return !sortReviewOnly || x.review; });
+    return sortScope().filter(sortPassesFilter);
   }
 
   function sortCountText() {
     var list = sortScope();
-    var n = list.filter(function (x) { return x.review; }).length;
-    return list.length + ' set' + (list.length === 1 ? '' : 's') + (n ? ' · ' + n + ' to review' : '');
+    var n = list.filter(function (x) { return x.review; }).length, w = list.filter(function (x) { return x.wip; }).length;
+    return list.length + ' set' + (list.length === 1 ? '' : 's') + (n ? ' · ' + n + ' Review' : '') + (w ? ' · ' + w + ' WIP' : '');
   }
   function updateSortReviewCount() {
     var el = document.querySelector(".sort-list-count");
@@ -12794,23 +12808,32 @@
     }
     var allOpen = sortVisibleList().every(function (x) { return sortOpen[x.id] || sortExpanded[x.id]; });
     var reviewN = sortScope().filter(function (x) { return x.review; }).length;
-    var shownList = sortedSortList().filter(function (x) { return !sortReviewOnly || x.review; });
+    var shownList = sortedSortList().filter(sortPassesFilter);
+    var wipN = sortScope().filter(function (x) { return x.wip; }).length;
     wrap.innerHTML = '<div class="sort-list-header">'
       + '<button type="button" class="reset-btn sort-refresh-all" id="sortExpandAllBtn">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button>'
       + '<button type="button" class="reset-btn sort-refresh-all" id="sortRefreshAllBtn">Refresh prices</button>'
       + (sortScope().some(function (x) { return x.needsBL; })
         ? '<button type="button" class="reset-btn sort-refresh-all sort-fetch-missing" id="sortFetchMissingBtn">Fetch missing data (' + sortScope().filter(function (x) { return x.needsBL; }).length + ')</button>'
         : '')
-      + (reviewN || sortReviewOnly
-        ? '<button type="button" class="reset-btn sort-review-filter' + (sortReviewOnly ? ' on' : '') + '" id="sortReviewFilterBtn" aria-pressed="' + (sortReviewOnly ? 'true' : 'false') + '">'
-          + (sortReviewOnly ? 'Showing only cards to review (' + reviewN + ') — show all' : 'Show only cards to review (' + reviewN + ')') + '</button>'
+      + (reviewN || wipN || sortCardFilter
+        ? '<div class="sort-filter-row">'
+          + (reviewN || sortCardFilter === "review"
+            ? '<button type="button" class="reset-btn sort-card-filter review' + (sortCardFilter === "review" ? ' on' : '') + '" data-filter="review" aria-pressed="' + (sortCardFilter === "review") + '">'
+              + (sortCardFilter === "review" ? 'Showing Review (' + reviewN + ') ✕' : 'Only Review (' + reviewN + ')') + '</button>'
+            : '')
+          + (wipN || sortCardFilter === "wip"
+            ? '<button type="button" class="reset-btn sort-card-filter wip' + (sortCardFilter === "wip" ? ' on' : '') + '" data-filter="wip" aria-pressed="' + (sortCardFilter === "wip") + '">'
+              + (sortCardFilter === "wip" ? 'Showing WIP (' + wipN + ') ✕' : 'Only WIP (' + wipN + ')') + '</button>'
+            : '')
+          + '</div>'
         : '')
       + '<span class="sort-list-count">' + sortCountText() + '</span>'
       + '<select class="manage-inventory-sort-select" id="sortRankSelect">'
       + SORT_RANKS.filter(function (r) { return sortMode !== "collect" || (r.key !== "quick" && r.key !== "decision"); }).map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortEffectiveRank() ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" || r.key === "decision" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
       + '</select>'
       + '</div>'
-      + (shownList.length ? shownList.map(sortCardHtml).join("") : '<div class="set-fig-lookup-intro">No cards are marked Need to review.</div>');
+      + (shownList.length ? shownList.map(sortCardHtml).join("") : '<div class="set-fig-lookup-intro">No cards are marked ' + (sortCardFilter === "wip" ? 'WIP' : 'Review') + '.</div>');
     wireThumbLinks(wrap);
     fitSortIcons(wrap);
     updateSortRefreshAllBtn();
@@ -13130,9 +13153,10 @@
       if (!t) return;
       if (t.id === "sortAddBtn") { handleSortAdd(); return; }
       if (t.id === "sortMoveToCollectBtn") { handleMoveToCollection(); return; }
-      if (t.id === "sortReviewFilterBtn") {
-        sortReviewOnly = !sortReviewOnly;
-        try { window.localStorage.setItem("sortReviewOnly", sortReviewOnly ? "1" : "0"); } catch (err) { /* not remembered */ }
+      if (t.classList.contains("sort-card-filter")) {
+        var want = t.getAttribute("data-filter");
+        sortCardFilter = sortCardFilter === want ? "" : want;
+        try { window.localStorage.setItem("sortCardFilter", sortCardFilter); } catch (err) { /* not remembered */ }
         renderSortList();
         return;
       }
@@ -13296,12 +13320,13 @@
       var e = card && sortFindEntry(card.getAttribute("data-id"));
       if (!e) return;
       var field = el.getAttribute("data-sortf");
-      if (field === "review") {
-        // A bookmark for coming back to this card: a yellow border, nothing more.
-        e.review = !!el.checked;
-        card.classList.toggle("needs-review", e.review);
+      if (field === "review" || field === "wip") {
+        // Bookmarks, nothing more: Review (come back to it) has a yellow border, WIP (a set
+        // you're sorting through right now) a blue one.
+        e[field] = !!el.checked;
+        card.classList.toggle(field === "review" ? "needs-review" : "is-wip", e[field]);
         var rb = el.closest(".sort-review-btn");
-        if (rb) rb.classList.toggle("on", e.review);
+        if (rb) rb.classList.toggle("on", e[field]);
         saveSortList();
         updateSortReviewCount();
         return;

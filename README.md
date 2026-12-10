@@ -878,118 +878,15 @@ Token Secret as sensitive as an API key that can move money.
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
-- **Need to review (Dec 11, 2026)** — an opened Sort card (and its Edit view) has a
-  **Need to review** toggle in its button row (Edit / Save · Need to review · Decision · Remove,
-  all one height and style; they wrap into two rows on a phone). Ticking it puts a yellow border around the
-  card (collapsed or open) so cards you want to circle back to stand out in a long list,
-  and the header count reads "53 sets · 4 to review". It's a bookmark only (`review` on
-  the entry, saved with the list) — it changes no numbers and no lists. Once any card is
-  flagged, a **Show only cards to review (N)** button appears above the list count; tapping
-  it hides every other card (the lists below the cards still count all sets) and
-  "Expand all" then only touches the visible ones. It's remembered on the device and
-  stays on screen while active ("Showing only cards to review — show all") even if
-  nothing is flagged any more, so you can always switch it off.
-- **Selling a set beats parting out (Dec 10, 2026)** — the Sort page's pick now follows
-  how Ryan actually works: a set (complete, or as-is when it can't be completed) comes back
-  in a week or two, while loose parts sit in the store for years. Three settings under
-  Rates & assumptions: **Part-out figs marked down by** 10% (they sell, but not at once),
-  **Part-out bulk parts marked down by** 40%, and **Prefer selling a set over parting out
-  unless part out earns** 15% more. The mark-downs are applied to the part-out numbers
-  themselves (the "Figs to sell" / "Bulk" totals, Value / Profit / ROI when part out is the
-  pick, and every combine comparison); the preference only affects which route is picked,
-  and the Recommendation box says when it was what decided it. Set all three to 0 for the
-  old behaviour. Decisions you've already made are untouched.
-- **Add to inventory and Manage page tidy-up (Dec 21–22, 2026)** — the "+ Add" tab had fallen off
-  the right edge of a phone's tab row, so it's gone from the row: the Manage Inventory page
-  starts with a full-width accent **+ Add to inventory** button (the Manage tab stays lit on the
-  Add Inventory page, and both Add Inventory screens have a **← Back to Manage Inventory**
-  button). The search box has a **Clear** button beside it, shown only when there's text. The
-  page itself is slimmer: the lots / items / total value / avg price numbers are one row of
-  small cells instead of a 2×2 of big tiles, each browse tile (Recently Added, PART, MINIFIG,
-  SET, themes…) is one line — name on the left, count / value / avg chips in a row on the
-  right — and everything stacked on the page (sale tools, hint, breadcrumb, stats, tiles, cards)
-  is 10px apart.
-- **Collection page and Collection stats (Dec 20, 2026)** — a new **Collect** tab in the
-  Inventory sub-nav (next to Sort), and **Sales / Collection** sub-tabs under Stats.
-  *Collect page*: it's the Sort page's own code in a second mode (`sortMode`), so a collection
-  set is the same entry as a Sort card — prices, figs, paid, quality, completeness, box, manual,
-  fig tick-circles and conditions, Use mine, Look up links, Need to review, the stat tiles and
-  pills, the fig-list check — with `collected: true`, saved in the same list (`sortScope()` picks
-  which of the two a page shows). What's different on a collection card: a purple **Collection**
-  chip instead of a decision; **Value** is what the set would sell for as it stands (the "as-is"
-  figure — figs on hand, condition, box / manual factor — no buying, no part-out), with Paid
-  and "Complete: $X · N figs to buy" under it, tiles Profit (value − paid), ROI, **Paid** and Demand
-  (no quick-turn score); no Recommendation box, route table, quick-turn breakdown, combine
-  suggestions or Decision dropdown — the button row is Edit / Need to review / **Move to Sort** /
-  Remove. The top of the page is a collection summary (sets, worth now, paid, profit / ROI,
-  figs on hand, "if completed" upside) instead of the sell tally, there are no output lists,
-  and the same add-a-set box adds straight to the collection. The ranking dropdown drops
-  Quick turn and Sort by decision there. *Moving sets over*: on the Sort page, sets marked
-  **Add to collection** are listed under "In your collection" with a **Move these N to the
-  Collection page…** button (confirmation first); they leave the Sort list, its badge count,
-  lists and tally. **Move to Sort** on a card sends one back (undecided). Lookup / Manage
-  "back" buttons return to the page you left from ("← Back to Collection"). *Stats*: Stats has
-  its own sub-nav — **Sales** (the BrickLink order stats, as before) and **Collection** (sets,
-  worth now, paid, profit / ROI, figs on hand, if-completed upside, how many sets have every
-  fig / a box / a manual, then By theme, Most valuable and Most figs missing blocks). The Lookup page's set card has a second button next to "+ Add to sort list": **+ Add to collection** (purple), which adds the set straight to the Collect page; each button counts only its own list ("+ Add another copy (2 in collection)").
-- **One spacing rhythm on the Sort page (Dec 19, 2026)** — the blocks of the page (intro, Rates,
-  Add box, fig-list check, Saved, tally, card list, lists) are all 12px apart, and blocks inside a
-  panel or an open card (feature tile, stat tiles, recommendation, fig boxes, fields, figs, math,
-  buttons) are all 10px apart; the doubled-up margins that made some gaps 14–22px are gone, and
-  the fig-list check's buttons are the same height as the card buttons.
-- **Sort by decision (Dec 18, 2026)** — a "Sort by decision" choice in the Sort list's
-  dropdown groups the cards in the Decision dropdown's own order: undecided first, then Sell
-  complete, Sell as-is, Part out, Combine, Save for later, Add to collection — each group in
-  list order (newest first).
-- **Status chip colours match the spreadsheet (Dec 17, 2026)** — the chip at the top right
-  of a Sort card: **Part out** is red, **Add to collection** purple, **Combine** orange, **Sell
-  as-is** yellow (unchanged), **Sell complete** green, **Save for later** light blue. A solid chip is
-  your decision; an outlined one is the app's suggestion (red for part out, yellow as-is,
-  green complete).
-- **App pick vs your pick (Dec 16, 2026)** — the two route tiles in the Recommendation box
-  (now headed "App's recommendation") carry separate tags: a blue **App pick** on the route
-  the app recommends, and a solid green **Your pick** on the route you chose in the Decision
-  dropdown (Sell complete / Sell as-is share the set tile; if the tile's wording differs from
-  your choice the tag says e.g. "Your pick: Sell as-is"); a tile carries both tags, in green,
-  when they agree. The card's own numbers follow your pick too (`sortPickedView`): once you've
-  chosen Sell complete / Sell as-is / Part out, the big Value tile, Profit, ROI (collapsed and
-  open) and the Value / Profit / ROI ranking use that route's figures and the tile says
-  "Your pick: Part out"; undecided, Hold, Keep and Combine cards still show the app's pick.
-  The Recommendation box itself always describes the app's pick.
-- **Fig rows tightened (Dec 15, 2026)** — the four stat tiles share one row when there's
-  room (two by two below 560px), the Look up fig link sits on the same line as the
-  inventory / wanted pills, and the tick circles, a short "Buy $" cost box and the
-  condition select share one row, so a fig's block is roughly a third shorter on desktop.
-- **Recommendation box and math tidied (Dec 14, 2026)** — the grey bullet list under the
-  Recommendation is now two side-by-side route tiles (the picked one outlined green, each with
-  its profit/value and a one-line sub such as "2 figs to buy" or "$27 figs · $35 bulk") plus a
-  few pills ("1 fig on hand · $30", "manual ≈ $X to buy", "as-is: no manual", "part out
-  marked down", and any warnings in amber). The duplicate "BrickLink category" line in Edit
-  view is gone (the card head already shows it). At the bottom of Edit view the route table
-  sits in a box and the long working is behind a **How it's figured ▾** toggle (remembered
-  per card while the page is open), grouped into boxes: Set value, Demand, and Quick-turn
-  score — whose points now have little bars.
-- **Fig rows tidied, fig look-ups, Wanted List counts (Dec 13, 2026)** — in a set's Edit view
-  each fig's block is now: number / name, a 2×2 box of stat tiles (Sold avg, Low-25 avg or
-  Cheapest "to buy", Sold in 6 months with how many are listed, Rarity with years and sets),
-  then status pills — green **In inventory ×N ›** (tap to open it in Manage Inventory; the
-  prices / stock rooms are in its tooltip), amber **★ Wanted ×N** (how many are on the in-app
-  Wanted List, any version of the fig), grey "Not in inventory" — then **Look up fig ›**
-  (opens the minifig in Lookup with a **← Back to Sort List** button) and the Use mine
-  button, the cost box, tick circles and condition. Both the set's **Look up set ›** and
-  **Look up fig ›** remember the Sort page's scroll position, and **Back to Sort List** puts it
-  back (the card stays open / in Edit view).
-- **Remove on the opened card, with an "Are you sure" (Dec 23, 2026)** — an opened Sort / Collect
-  card now has **Remove** at the right end of its button row (Edit / Need to review / Decision
-  or Move to Sort / Remove), the same as in the Edit view, instead of only after pressing Edit.
-  Tapping it asks "Are you sure you want to remove 75192-1_SW … from your sort list / collection?
-  It's deleted for good … and it can't be undone." — Cancel keeps the card.
-- **Removing / moving a card keeps your place (Dec 22, 2026)** — Remove, **Move to Sort** and
-  **Move these N to the Collection page…** take cards out of the list, which used to leave the
-  page where it was so the cards after them jumped up out of view. `sortRemoveAnchored` now
-  holds the card that followed the removed one (or the one before, at the end of the list) where
-  the removed card was — or just under the page header when the removed card's top was already
-  scrolled away (its Remove button is at the bottom of a tall card).
+- **Review and WIP bookmarks (Dec 11 / Dec 24, 2026)** — an opened Sort or Collect card has two toggles
+  in its button row (Edit / **Review** / **WIP** / Decision / Remove): **Review** (a yellow border —
+  cards to circle back to) and **WIP** (a blue border — sets you're sorting through right now). A
+  card can carry both (yellow with a blue ring). They're bookmarks only (`review` and `wip` on the
+  entry, saved with the list): no numbers or lists change. Once any card is flagged the header
+  shows **Only Review (N)** and/or **Only WIP (N)** buttons; tapping one hides every other card
+  ("Showing WIP (N) ✕", tap again to clear), the other swaps the filter, and Expand all only touches
+  the visible cards. The filter is remembered on the device, and the header count reads "53 sets ·
+  4 Review · 2 WIP".
 - **Save keeps the card in view (Dec 12, 2026)** — closing a tall card (Save in the Edit view,
   or the ▴ "show less" caret) used to leave it above the screen: the page was anchored to
   where the card's top had been, which was far off-screen when you'd scrolled down to the
