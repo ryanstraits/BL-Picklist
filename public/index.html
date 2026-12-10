@@ -1212,16 +1212,16 @@
     margin-top: 4px;
   }
     .reset-btn.manage-add-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
-  .reset-btn.manage-add-inline { margin-left: auto; padding: 5px 10px; font-size: 12px; }
-  .inventory-bulk-actions .manage-add-inline { margin-left: 0; }
   .inventory-back-btn { margin-bottom: 10px; }
-  .manage-hint-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
-  .manage-hint-row .manage-inventory-hint { flex: 1; min-width: 0; }
-  .manage-hint-row .manage-add-inline { flex: none; margin: 0 0 -2px; }
-  .manage-search-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .reset-btn.manage-add-wide { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 10px 14px; font-size: 14px; }
+  .manage-search-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
   .manage-search-row .manage-inventory-search { flex: 1; width: auto; min-width: 0; margin-top: 0; }
   .manage-clear-btn { flex: none; }
   .manage-inventory-hint { color: var(--text-secondary); font-size: 13px; margin-top: 14px; }
+  /* Everything stacked in the Manage results (stats, sale tools, hint, breadcrumb, tiles,
+     cards) is 10px apart, whichever view it is. */
+  #manageInventoryResults > * { margin-top: 10px; margin-bottom: 0; }
+  #manageInventoryResults > .browse-tile-list { margin-top: 10px; }
   .sale-banner {
     display: flex;
     justify-content: space-between;
@@ -1359,7 +1359,7 @@
   .browse-tile-nav {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     flex: 1 1 auto;
     min-width: 0;
     background: none;
@@ -1544,9 +1544,11 @@
      .stats-summary consumer uses — wraps 2-and-2 rather than squeezing
      four into one row, with a smaller number size so currency fits
      comfortably at half width. */
-  .stats-summary.manage-inventory-stats { margin-top: 12px; flex-wrap: wrap; }
-  .stats-summary.manage-inventory-stats .stats-summary-tile { flex: 1 1 45%; min-width: 0; }
-  .stats-summary.manage-inventory-stats .stats-summary-tile strong { font-size: 14.5px; }
+  /* Slim: the four numbers share one row of small cells instead of a 2x2 of big tiles. */
+  .stats-summary.manage-inventory-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+  .stats-summary.manage-inventory-stats .stats-summary-tile { min-width: 0; padding: 6px 4px; border-radius: 8px; }
+  .stats-summary.manage-inventory-stats .stats-summary-tile strong { font-size: 13.5px; }
+  .stats-summary.manage-inventory-stats .stats-summary-tile span { font-size: 10.5px; }
 
   /* ---- Stat tiles (Orders list header, Manage Inventory banner, Sales
      Stats summary all share this block styling) ---- */
@@ -1656,12 +1658,13 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 13px 14px;
-    margin-top: 8px;
+    padding: 9px 12px;
+    margin-top: 6px;
     cursor: pointer;
     font-family: inherit;
     color: inherit;
     font-size: 14px;
+    align-items: center;
   }
   .browse-tile:active { background: var(--surface-alt); }
   /* Sized down and allowed to wrap, per Ryan's own ask — the part-category
@@ -1683,14 +1686,14 @@
      their own boxed chip (like the count pill above them) rather than
      running together as one line, so they're easier to pick out at a
      glance while scanning down a long tile list. */
-  .browse-tile-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: 0 0 auto; }
+  .browse-tile-stats { display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 5px; flex: 0 0 auto; }
   .browse-tile-value-box, .browse-tile-avg-box {
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
     background: var(--surface-alt);
     border-radius: 5px;
-    padding: 2px 7px;
+    padding: 2px 6px;
   }
   .browse-tile-value-box { color: var(--text); }
   .browse-tile-avg-box { color: var(--text-secondary); font-weight: 500; }
@@ -6653,12 +6656,6 @@
     return counts;
   }
 
-  // "+ Add" no longer fits in the phone's tab row; it sits at the right of the
-  // breadcrumb row (or beside Refresh while searching).
-  function manageAddBtnHtml() {
-    return '<button type="button" class="reset-btn manage-add-btn manage-add-inline">+ Add to inventory</button>';
-  }
-
   function manageInventoryBreadcrumb() {
     var parts = ['<button type="button" class="browse-crumb" data-browse-reset="type">All types</button>'];
     if (manageInventoryBrowseRecent) {
@@ -6671,7 +6668,7 @@
         parts.push('<span class="browse-crumb-current">' + escapeHtml(manageInventoryBrowseType) + '</span>');
       }
     }
-    return '<div class="browse-breadcrumb">' + parts.join('<span class="browse-crumb-sep">›</span>') + manageAddBtnHtml() + '</div>';
+    return '<div class="browse-breadcrumb">' + parts.join('<span class="browse-crumb-sep">›</span>') + '</div>';
   }
 
   // Pulled out of manageInventoryBrowseHtml's own theme/category list so
@@ -6870,7 +6867,7 @@
           + '<button type="button" class="inv-start-over-btn" id="manageInventorySelectModeBtn">Select categories/themes…</button>'
           + '<button type="button" class="inv-start-over-btn" id="manageInventoryStartSaleAgeBtn">Put aged inventory on sale…</button>'
           + '</div>')
-        + '<div class="manage-hint-row"><div class="manage-inventory-hint">Browse by item type, or search above by name or item number.</div>' + manageAddBtnHtml() + '</div>'
+        + '<div class="manage-inventory-hint">Browse by item type, or search above by name or item number.</div>'
         + '<div class="browse-tile-list">' + recentTile + typeTiles + '</div>';
     }
 
@@ -7070,7 +7067,6 @@
       body = '<div class="inventory-summary-row">'
         + '<span>' + matches.length + ' match' + (matches.length === 1 ? '' : 'es') + '</span>'
         + '<div class="inventory-bulk-actions">'
-        + manageAddBtnHtml()
         + '<button type="button" id="manageInventoryRefreshBtn">Refresh</button>'
         + '</div>'
         + '</div>'
@@ -7381,6 +7377,8 @@
     if (!activeSales) ensureActiveSalesLoaded();
 
     manageInventoryView.innerHTML = ""
+      // "+ Add" no longer fits in the phone's tab row, so it's the first thing on this page.
+      + '<button type="button" class="reset-btn manage-add-btn manage-add-wide">+ Add to inventory</button>'
       + '<div class="manage-search-row">'
       + '<input type="search" class="manage-inventory-search" id="manageInventorySearchInput" placeholder="Search by item name or number…" value="' + escapeHtml(manageInventorySearchQuery) + '" autocomplete="off">'
       + '<button type="button" class="reset-btn manage-clear-btn' + (manageInventorySearchQuery ? '' : ' hidden') + '" id="manageInventoryClearBtn">Clear</button>'

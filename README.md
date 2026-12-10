@@ -899,15 +899,16 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
-- **Add to inventory moved onto Manage; Clear button (Dec 21, 2026)** — the "+ Add" tab had
-  fallen off the right edge of a phone's tab row, so it's gone from the row and the Manage
-  Inventory page has an accent **+ Add to inventory** button instead — at the right of the
-  breadcrumb row ("All types › Recently Added…"), beside the "Browse by item type" hint on the
-  top browse screen, and beside Refresh while searching (the Manage tab stays lit while you're
-  on the Add Inventory page, and both Add Inventory screens — upload and review — have a
-  **← Back to Manage Inventory** button at the top). The search box there now has a **Clear**
-  button beside it, shown only when there's text; it empties the box and returns to the browse
-  view.
+- **Add to inventory and Manage page tidy-up (Dec 21–22, 2026)** — the "+ Add" tab had fallen off
+  the right edge of a phone's tab row, so it's gone from the row: the Manage Inventory page
+  starts with a full-width accent **+ Add to inventory** button (the Manage tab stays lit on the
+  Add Inventory page, and both Add Inventory screens have a **← Back to Manage Inventory**
+  button). The search box has a **Clear** button beside it, shown only when there's text. The
+  page itself is slimmer: the lots / items / total value / avg price numbers are one row of
+  small cells instead of a 2×2 of big tiles, each browse tile (Recently Added, PART, MINIFIG,
+  SET, themes…) is one line — name on the left, count / value / avg chips in a row on the
+  right — and everything stacked on the page (sale tools, hint, breadcrumb, stats, tiles, cards)
+  is 10px apart.
 - **Collection page and Collection stats (Dec 20, 2026)** — a new **Collect** tab in the
   Inventory sub-nav (next to Sort), and **Sales / Collection** sub-tabs under Stats.
   *Collect page*: it's the Sort page's own code in a second mode (`sortMode`), so a collection
