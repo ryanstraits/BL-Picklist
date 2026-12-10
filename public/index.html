@@ -1211,6 +1211,11 @@
     font-size: 14.5px;
     margin-top: 4px;
   }
+  .manage-add-row { margin-top: 4px; }
+  .reset-btn.manage-add-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+  .manage-search-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .manage-search-row .manage-inventory-search { flex: 1; width: auto; min-width: 0; margin-top: 0; }
+  .manage-clear-btn { flex: none; }
   .manage-inventory-hint { color: var(--text-secondary); font-size: 13px; margin-top: 14px; }
   .sale-banner {
     display: flex;
@@ -3058,7 +3063,7 @@
     labelPrepBtn.style.display = (category === "orders") ? "" : "none";
     labelPrepBtn.classList.toggle("active", currentView === "label-prep");
     manageInventoryBtn.style.display = (category === "inventory") ? "" : "none";
-    manageInventoryBtn.classList.toggle("active", currentView === "manage-inventory");
+    manageInventoryBtn.classList.toggle("active", currentView === "manage-inventory" || currentView === "inventory");
     setFigLookupBtn.style.display = (category === "inventory") ? "" : "none";
     setFigLookupBtn.classList.toggle("active", currentView === "set-fig-lookup");
     wantedListBtn.style.display = (category === "inventory") ? "" : "none";
@@ -3071,7 +3076,7 @@
     statsSalesBtn.classList.toggle("active", currentView === "stats" && statsMode === "sales");
     statsCollectionBtn.style.display = (category === "stats") ? "" : "none";
     statsCollectionBtn.classList.toggle("active", currentView === "stats" && statsMode === "collection");
-    addInventoryBtn.style.display = (category === "inventory") ? "" : "none";
+    addInventoryBtn.style.display = "none"; // reached from the Manage page's "+ Add to inventory" button
     addInventoryBtn.classList.toggle("active", currentView === "inventory");
     // Stats has no sibling pages to jump to, so the whole row stays
     // hidden for that category instead of showing nothing clickable.
@@ -7358,11 +7363,29 @@
     if (!activeSales) ensureActiveSalesLoaded();
 
     manageInventoryView.innerHTML = ""
+      // "+ Add" no longer fits in the phone's tab row, so it lives here.
+      + '<div class="manage-add-row"><button type="button" class="reset-btn manage-add-btn" id="manageInventoryAddBtn">+ Add to inventory</button></div>'
+      + '<div class="manage-search-row">'
       + '<input type="search" class="manage-inventory-search" id="manageInventorySearchInput" placeholder="Search by item name or number…" value="' + escapeHtml(manageInventorySearchQuery) + '" autocomplete="off">'
+      + '<button type="button" class="reset-btn manage-clear-btn' + (manageInventorySearchQuery ? '' : ' hidden') + '" id="manageInventoryClearBtn">Clear</button>'
+      + '</div>'
       + '<div id="manageInventoryResults"></div>';
 
+    document.getElementById("manageInventoryAddBtn").addEventListener("click", goToInventory);
+    var manageClearBtn = document.getElementById("manageInventoryClearBtn");
+    manageClearBtn.addEventListener("click", function () {
+      var box = document.getElementById("manageInventorySearchInput");
+      box.value = "";
+      manageInventorySearchQuery = "";
+      saleAreaExpanded = false;
+      manageClearBtn.classList.add("hidden");
+      clearTimeout(manageInventorySearchDebounceTimer);
+      renderManageInventoryResults();
+      box.focus();
+    });
     document.getElementById("manageInventorySearchInput").addEventListener("input", function (e) {
       manageInventorySearchQuery = e.target.value;
+      manageClearBtn.classList.toggle("hidden", !manageInventorySearchQuery);
       saleAreaExpanded = false;
       clearTimeout(manageInventorySearchDebounceTimer);
       manageInventorySearchDebounceTimer = setTimeout(renderManageInventoryResults, 150);

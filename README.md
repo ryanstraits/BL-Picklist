@@ -899,6 +899,12 @@ Token Secret as sensitive as an API key that can move money.
   pick, and every combine comparison); the preference only affects which route is picked,
   and the Recommendation box says when it was what decided it. Set all three to 0 for the
   old behaviour. Decisions you've already made are untouched.
+- **Add to inventory moved onto Manage; Clear button (Dec 21, 2026)** — the "+ Add" tab had
+  fallen off the right edge of a phone's tab row, so it's gone from the row and the Manage
+  Inventory page has an accent **+ Add to inventory** button at the top instead (the Manage tab
+  stays lit while you're on the Add Inventory page). The search box there now has a **Clear**
+  button beside it, shown only when there's text; it empties the box and returns to the browse
+  view.
 - **Collection page and Collection stats (Dec 20, 2026)** — a new **Collect** tab in the
   Inventory sub-nav (next to Sort), and **Sales / Collection** sub-tabs under Stats.
   *Collect page*: it's the Sort page's own code in a second mode (`sortMode`), so a collection
