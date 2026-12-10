@@ -11783,7 +11783,7 @@
         : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
           + SORT_DECISIONS.map(function (d) { return '<option value="' + d.key + '"' + ((e.decision || "") === d.key ? ' selected' : '') + '>' + escapeHtml(d.label) + '</option>'; }).join("")
           + '</select>')
-      + (expanded || failed ? '<button type="button" class="delete-row-btn" data-act="remove" data-id="' + escapeHtml(e.id) + '">Remove</button>' : '')
+      + '<button type="button" class="delete-row-btn" data-act="remove" data-id="' + escapeHtml(e.id) + '">Remove</button>'
       + '</div>')
       + '</div>';
   }
@@ -13248,7 +13248,7 @@
         sortKeepAnchored(e.id, function () { sortExpanded[e.id] = !sortExpanded[e.id]; renderSortList(); });
         if (sortExpanded[e.id] && !manageInventoryRows) refreshSortFigStock();
       } else if (act === "remove") {
-        if (!window.confirm("Remove " + (sortIdComplete(e) ? sortEntryId(e) : e.setNo) + (e.name ? " " + e.name : "") + " from your sort list?")) return;
+        if (!window.confirm("Are you sure you want to remove " + (sortIdComplete(e) ? sortEntryId(e) : e.setNo) + (e.name ? " " + e.name : "") + " from your " + (e.collected ? "collection" : "sort list") + "?\n\nIt's deleted for good — what you paid, the figs you've ticked off and everything else on the card go with it, and it can't be undone.")) return;
         sortRemoveAnchored([e.id], function () {
           sortList = sortList.filter(function (x) { return x.id !== e.id; });
           delete sortExpanded[e.id];

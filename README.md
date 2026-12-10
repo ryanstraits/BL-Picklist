@@ -979,6 +979,11 @@ Token Secret as sensitive as an API key that can move money.
   button, the cost box, tick circles and condition. Both the set's **Look up set ›** and
   **Look up fig ›** remember the Sort page's scroll position, and **Back to Sort List** puts it
   back (the card stays open / in Edit view).
+- **Remove on the opened card, with an "Are you sure" (Dec 23, 2026)** — an opened Sort / Collect
+  card now has **Remove** at the right end of its button row (Edit / Need to review / Decision
+  or Move to Sort / Remove), the same as in the Edit view, instead of only after pressing Edit.
+  Tapping it asks "Are you sure you want to remove 75192-1_SW … from your sort list / collection?
+  It's deleted for good … and it can't be undone." — Cancel keeps the card.
 - **Removing / moving a card keeps your place (Dec 22, 2026)** — Remove, **Move to Sort** and
   **Move these N to the Collection page…** take cards out of the list, which used to leave the
   page where it was so the cards after them jumped up out of view. `sortRemoveAnchored` now
