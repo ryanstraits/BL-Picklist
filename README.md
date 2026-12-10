@@ -901,8 +901,11 @@ Token Secret as sensitive as an API key that can move money.
   old behaviour. Decisions you've already made are untouched.
 - **Add to inventory moved onto Manage; Clear button (Dec 21, 2026)** — the "+ Add" tab had
   fallen off the right edge of a phone's tab row, so it's gone from the row and the Manage
-  Inventory page has an accent **+ Add to inventory** button at the top instead (the Manage tab
-  stays lit while you're on the Add Inventory page). The search box there now has a **Clear**
+  Inventory page has an accent **+ Add to inventory** button instead — at the right of the
+  breadcrumb row ("All types › Recently Added…"), beside the "Browse by item type" hint on the
+  top browse screen, and beside Refresh while searching (the Manage tab stays lit while you're
+  on the Add Inventory page, and both Add Inventory screens — upload and review — have a
+  **← Back to Manage Inventory** button at the top). The search box there now has a **Clear**
   button beside it, shown only when there's text; it empties the box and returns to the browse
   view.
 - **Collection page and Collection stats (Dec 20, 2026)** — a new **Collect** tab in the
