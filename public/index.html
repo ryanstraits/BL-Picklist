@@ -866,6 +866,7 @@
   .sort-pp-check.on svg { opacity: 1; }
   .sort-pp-all { border: 0; border-top: 1px solid var(--border); background: none; color: var(--text-secondary); font-family: inherit; font-size: 11px; font-weight: 600; padding: 5px 0; cursor: pointer; border-radius: 0 0 8px 0; }
   .sort-pp-all:active { background: var(--surface-alt); }
+  .sort-readonly { font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-secondary); }
   .sort-pp-more { display: block; width: 100%; margin-top: 10px; box-sizing: border-box; }
   /* One vertical rhythm for the Sort page: 12px between the page's blocks, 10px between
      blocks inside a panel or a card, nothing doubled up. */
@@ -10709,14 +10710,35 @@
     saveSortList();
   }
 
+  // The set's completeness. The parts check sets the stored `completeness` (the parts share,
+  // which the valuation uses for the brick value — figs carry their own "have" count there) only
+  // when you press Finish check. The number shown on the card counts parts and figs together:
+  // every piece and every minifig counts one. A set with no parts check yet keeps whatever
+  // completeness it had (100 by default) and estimates its piece count from the set's data.
+  function sortCompletenessInfo(e) {
+    var need = 0, have = 0;
+    (e.figs || []).forEach(function (f) { var q = f.qty || 1; need += q; have += sortClamp(f.have || 0, 0, q); });
+    var locked = sortClamp(sortNum(e.completeness), 0, 100), pieces, found;
+    if (e.partsFinal && e.partsFinal.pieces > 0) { pieces = e.partsFinal.pieces; found = e.partsFinal.found; }
+    else { pieces = sortPieceCount(e) || 100; found = pieces * locked / 100; }
+    var total = pieces + need, got = found + have;
+    var overall = total > 0 ? Math.round(100 * got / total) : locked;
+    if (got < total) overall = Math.min(overall, 99);
+    var info = e.partsInfo;
+    return { overall: overall, parts: locked, finished: !!e.partsDone, progress: !!(info && info.found > 0 && !e.partsDone) };
+  }
+
   function sortPartsBoxHtml(e) {
     var info = e.partsInfo;
     var started = !!(info && info.found > 0);
+    var ci = sortCompletenessInfo(e);
     return '<div class="sort-group sort-partsbox">'
       + '<div class="sort-group-t"><span>Parts check</span><b>' + (info ? info.pct + '%' : '—') + '</b></div>'
       + (info ? '<div class="sort-bar"><i style="width:' + info.pct + '%"></i></div>'
         + '<div class="sort-partsbox-sub">' + info.found + ' of ' + info.pieces + ' pieces · ' + info.lotsDone + ' of ' + info.lots + ' lots</div>'
         : '<div class="sort-partsbox-sub">Not started — go through the set’s parts list.</div>')
+      + '<div class="sort-partsbox-sub">Completeness <b>' + ci.overall + '%</b> (parts + figs)'
+      + (ci.progress ? ' · check in progress — valued at ' + ci.parts + '% of its parts until you finish' : ci.finished ? ' · check finished ✓' : '') + '</div>'
       + '<button type="button" class="reset-btn sort-partsbox-btn" data-act="partsopen" data-id="' + escapeHtml(e.id) + '">'
       + (started ? 'Continue the parts check ›' : 'Open the parts picker ›') + '</button></div>';
   }
@@ -10797,8 +10819,11 @@
     if (left) left.textContent = "Left to find (" + (t.lots - t.lotsDone) + ")";
     if (found) found.textContent = "Found (" + t.lotsDone + ")";
     if (all) all.textContent = "All (" + t.lots + ")";
-    var apply = document.getElementById("ppApplyBtn");
-    if (apply) apply.textContent = "Set completeness to " + t.pct + "%";
+    var fin = document.getElementById("ppFinishBtn");
+    if (fin) {
+      fin.disabled = !!e.partsDone;
+      fin.textContent = e.partsDone ? "Check finished ✓" : "Finish check — set to " + t.pct + "%";
+    }
     var m = sortPartsMissing(e, parts);
     var want = document.getElementById("ppWantBtn"), copy = document.getElementById("ppCopyBtn");
     if (want) {
@@ -10856,7 +10881,7 @@
       + '<div class="sort-pp-actions">'
       + '<button type="button" class="reset-btn" data-act="pp-selectall">Select all</button>'
       + '<button type="button" class="reset-btn" data-act="pp-reset">Reset</button>'
-      + '<button type="button" class="reset-btn" id="ppApplyBtn" data-act="pp-apply"></button>'
+      + '<button type="button" class="reset-btn" id="ppFinishBtn" data-act="pp-finish"></button>'
       + '</div>'
       + '<div class="sort-pp-actions">'
       + '<button type="button" class="reset-btn" id="ppWantBtn" data-act="pp-want"></button>'
@@ -10913,6 +10938,7 @@
     if (act === "pp-inc" || act === "pp-all") {
       if (!part) return;
       if (!e.parts) e.parts = {};
+      e.partsDone = false;
       var n = Math.min(e.parts[key] || 0, part.qty);
       n = act === "pp-all" ? (n >= part.qty ? 0 : part.qty) : (n >= part.qty ? 0 : n + 1);
       if (n > 0) e.parts[key] = n; else delete e.parts[key];
@@ -10929,6 +10955,7 @@
     if (act === "pp-filter") { sortPartsUi.filter = t.getAttribute("data-v"); sortPartsUi.shown = SORT_PARTS_PAGE; renderSortPartsView(); return; }
     if (act === "pp-more") { sortPartsUi.shown += SORT_PARTS_PAGE; renderSortPartsView(); return; }
     if (act === "pp-selectall") {
+      e.partsDone = false;
       e.parts = {};
       parts.forEach(function (p) { e.parts[p.key] = p.qty; });
       sortPartsRemember(e, sortPartsStats(e, parts));
@@ -10937,6 +10964,7 @@
     }
     if (act === "pp-reset") {
       if (!window.confirm("Clear everything you've ticked for " + sortSetLabel(e) + "?")) return;
+      e.partsDone = false;
       e.parts = {};
       sortPartsRemember(e, sortPartsStats(e, parts));
       renderSortPartsView();
@@ -10967,12 +10995,17 @@
       });
       return;
     }
-    if (act === "pp-apply") {
+    if (act === "pp-finish") {
       var st = sortPartsStats(e, parts);
+      if (e.partsDone) return;
+      if (st.found === 0 && !window.confirm("Nothing is ticked yet — finishing now would value " + sortSetLabel(e) + " at 0% of its parts. Finish anyway?")) return;
       e.completeness = st.pct;
-      saveSortList();
+      e.partsFinal = { found: st.found, pieces: st.pieces, at: Date.now() };
+      e.partsDone = true;
+      sortPartsRemember(e, st);
+      sortPartsProgressUi(e, parts);
       var note = document.getElementById("ppNote");
-      if (note) note.textContent = "✓ " + sortSetLabel(e) + "’s completeness is now " + st.pct + "%.";
+      if (note) note.textContent = "✓ Check finished — " + sortSetLabel(e) + " is now valued at " + st.pct + "% of its parts (" + sortCompletenessInfo(e).overall + "% complete with its figs).";
       return;
     }
   }
@@ -12129,7 +12162,7 @@
         + sortNumberField("Copy # (1st, 2nd…)", "copyNo", e.copyNo, 1, 999, "1")
         + '<div class="inventory-field"><label>Theme code</label><input type="text" maxlength="2" autocapitalize="characters" autocomplete="off" list="sortThemeCodes" data-sortf="theme" value="' + escapeHtml(e.theme || "") + '"></div>'
         + sortNumberField("Paid ($)", "paid", e.paid, 0, 100000, "0.01")
-        + sortNumberField("Completeness (%)", "completeness", e.completeness, 0, 100, "1")
+        + '<div class="inventory-field"><label>Completeness (from the parts check)</label><div class="sort-readonly">' + sortCompletenessInfo(e).overall + '%</div></div>'
         + sortNumberField("Quality (0–10)", "quality", e.quality, 0, 10, "1")
         + sortNumberField("Box (0–10, 0 = none)", "box", e.box, 0, 10, "1")
         + sortNumberField("Manual (0–10, 0 = none)", "manual", e.manual, 0, 10, "1")

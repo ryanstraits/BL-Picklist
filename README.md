@@ -891,8 +891,13 @@ Token Secret as sensitive as an API key that can move money.
   whole list. Large sets show 60 lots at a time with a **Show more** button. What you've ticked is
   remembered on the set (`parts`: lot → pieces found, only lots you've touched; `partsInfo`: the
   %, pieces and lots the card shows without loading the list), so it survives leaving and coming
-  back and is saved with the list like everything else. **Set completeness to X%** copies the
-  percentage into the set's Completeness field. A brick icon joins the box / manual / fig icons on
+  back and is saved with the list like everything else. **Finish check — set to X%** locks the
+  result in: until you press it, the card says "check in progress" and the set is still valued at its previous
+  completeness (so the Sort ranking doesn't jump around mid-check); ticking anything again re-opens the check.
+  Completeness is no longer typed in by hand — the card shows one read-only number, parts + minifigs together
+  (every piece and every fig counts one; a set with no check yet keeps its old value, 100 by default), while
+  the valuation keeps using only the parts share for the brick value because the figs are already counted
+  through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %).
 - **Missing parts → Wanted list (Dec 26, 2026)** — the parts picker has **Add N missing to Wanted list**
   (asks first; adds every lot's not-yet-found pieces as parts, labelled with the set, and remembers what it
