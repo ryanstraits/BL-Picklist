@@ -837,6 +837,33 @@
   .sort-bar i { display: block; height: 100%; background: var(--accent); }
   .sort-calc-toggle { display: block; margin-top: 8px; padding: 4px 0; border: 0; background: none; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--info); cursor: pointer; }
   .sort-cat-hint:empty { display: none; }
+  .sort-partsbox .sort-bar { margin: 2px 0 6px; }
+  .sort-partsbox-sub { font-size: 12px; color: var(--text-secondary); }
+  .sort-partsbox-btn { margin-top: 8px; width: 100%; box-sizing: border-box; font-weight: 600; color: var(--text); }
+  .sort-pp-title { font-size: 15px; font-weight: 700; margin-top: 10px; }
+  .sort-pp-stats { font-size: 13.5px; }
+  .sort-pp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .sort-pp-chip { font-family: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--text-secondary); cursor: pointer; }
+  .sort-pp-chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .sort-pp-controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .sort-pp-controls .manage-inventory-search { flex: 1; min-width: 0; width: auto; margin-top: 0; }
+  .sort-pp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .sort-pp-note { margin-top: 8px; font-size: 12.5px; color: var(--success); font-weight: 600; }
+  .sort-pp-note:empty { display: none; }
+  .sort-pp-group { margin-top: 12px; padding: 4px 2px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
+  .sort-pp-row { display: flex; align-items: stretch; gap: 8px; margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  .sort-pp-row.done { background: var(--success-bg); border-color: var(--success); }
+  .sort-pp-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 8px 4px 8px 8px; border: 0; background: none; font-family: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .sort-pp-main .item-thumb { flex: none; width: 46px; height: 46px; }
+  .sort-pp-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .sort-pp-name { font-size: 13px; font-weight: 600; line-height: 1.25; }
+  .sort-pp-sub { font-size: 11.5px; color: var(--text-secondary); }
+  .sort-pp-qty { flex: none; align-self: center; min-width: 34px; text-align: center; padding: 2px 6px; border-radius: 6px; background: var(--surface-alt); font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .sort-pp-qty.multi { color: var(--text); }
+  .sort-pp-check svg { width: 22px; height: 22px; stroke: currentColor; }
+  .sort-pp-check { flex: none; width: 52px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 0 8px 8px 0; opacity: .5; }
+  .sort-pp-check.on { color: var(--success); opacity: 1; }
+  .sort-pp-more { display: block; width: 100%; margin-top: 10px; box-sizing: border-box; }
   /* One vertical rhythm for the Sort page: 12px between the page's blocks, 10px between
      blocks inside a panel or a card, nothing doubled up. */
   #view-sort-list .set-fig-lookup-intro { margin: 0; }
@@ -10626,6 +10653,257 @@
       + '</div></div>';
   }
 
+  // ---- Parts picker (Sort and Collect cards) ----
+  //
+  // Opens a set's whole parts list (BrickLink's own, the same call Lookup makes) as a
+  // checklist, the way the order page's pick list works: tap a row to count a piece (or the
+  // whole lot with its tick), a progress bar says how complete the set is, and what you've
+  // ticked is remembered on the set (`parts`: lot → pieces found, kept small — only lots
+  // you've touched — and `partsInfo`: the % / counts the card shows without loading the list).
+  var sortPartsOpenId = null;
+  var sortPartsCache = {}; // set number -> { loading, parts, error }
+  var sortPartsUi = { filter: "left", sort: "color", search: "", shown: 60 };
+  var SORT_PARTS_PAGE = 60;
+
+  function sortPartsFromEntries(entries) {
+    var by = {}, order = [];
+    (entries || []).forEach(function (x) {
+      if (x.type !== "PART" || x.isCounterpart || x.isAlternate) return;
+      var k = x.itemNo + ":" + (x.colorId || 0);
+      if (!by[k]) { by[k] = { key: k, itemNo: x.itemNo, name: x.name || "", colorId: x.colorId || 0, qty: 0 }; order.push(k); }
+      by[k].qty += x.quantity || 1;
+    });
+    return order.map(function (k) { return by[k]; });
+  }
+
+  function loadSortParts(setNo) {
+    var c = sortPartsCache[setNo];
+    if (c && (c.loading || c.parts)) return;
+    sortPartsCache[setNo] = { loading: true, parts: null, error: null };
+    fetchJSON("/api/item-subsets?type=SET&no=" + encodeURIComponent(setNo)).then(function (data) {
+      sortPartsCache[setNo] = { loading: false, parts: sortPartsFromEntries(data && data.entries), error: null };
+      if (sortPartsOpenId) { var e = sortFindEntry(sortPartsOpenId); if (e && e.setNo === setNo) renderSortPartsView(); }
+    }).catch(function (err) {
+      sortPartsCache[setNo] = { loading: false, parts: null, error: err.message || String(err) };
+      if (sortPartsOpenId) renderSortPartsView();
+    });
+  }
+
+  function sortPartsStats(e, parts) {
+    var picks = e.parts || {}, t = { lots: parts.length, lotsDone: 0, pieces: 0, found: 0 };
+    parts.forEach(function (p) {
+      var n = Math.min(picks[p.key] || 0, p.qty);
+      t.pieces += p.qty; t.found += n;
+      if (n >= p.qty) t.lotsDone++;
+    });
+    t.pct = t.pieces > 0 ? (t.found >= t.pieces ? 100 : Math.min(99, Math.round(100 * t.found / t.pieces))) : 0;
+    return t;
+  }
+
+  // What the card shows (kept on the set so the card needn't load the parts list).
+  function sortPartsRemember(e, t) {
+    e.partsInfo = { pct: t.pct, found: t.found, pieces: t.pieces, lots: t.lots, lotsDone: t.lotsDone, at: Date.now() };
+    saveSortList();
+  }
+
+  function sortPartsBoxHtml(e) {
+    var info = e.partsInfo;
+    var started = !!(info && info.found > 0);
+    return '<div class="sort-group sort-partsbox">'
+      + '<div class="sort-group-t"><span>Parts check</span><b>' + (info ? info.pct + '%' : '—') + '</b></div>'
+      + (info ? '<div class="sort-bar"><i style="width:' + info.pct + '%"></i></div>'
+        + '<div class="sort-partsbox-sub">' + info.found + ' of ' + info.pieces + ' pieces · ' + info.lotsDone + ' of ' + info.lots + ' lots</div>'
+        : '<div class="sort-partsbox-sub">Not started — go through the set’s parts list.</div>')
+      + '<button type="button" class="reset-btn sort-partsbox-btn" data-act="partsopen" data-id="' + escapeHtml(e.id) + '">'
+      + (started ? 'Continue the parts check ›' : 'Open the parts picker ›') + '</button></div>';
+  }
+
+  function sortPartsRowHtml(e, p) {
+    var n = Math.min((e.parts || {})[p.key] || 0, p.qty), done = n >= p.qty;
+    var color = colorsMap && p.colorId ? (colorsMap[p.colorId] || ('Color ' + p.colorId)) : (p.colorId ? 'Color ' + p.colorId : '');
+    return '<div class="sort-pp-row' + (done ? ' done' : '') + '" data-key="' + escapeHtml(p.key) + '">'
+      + '<button type="button" class="sort-pp-main" data-act="pp-inc" data-key="' + escapeHtml(p.key) + '">'
+      + '<span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: p.itemNo, colorId: p.colorId, newOrUsed: "U" }) + '</span>'
+      + '<span class="sort-pp-text"><span class="sort-pp-name">' + escapeHtml(p.name) + '</span>'
+      + '<span class="sort-pp-sub"><span class="mono">' + escapeHtml(p.itemNo) + '</span>' + (color ? ' · ' + escapeHtml(color) : '') + '</span>'
+      + (p.qty > 1 ? itemProgressRowHtml({ n: n, of: p.qty }) : '') + '</span>'
+      + '<span class="sort-pp-qty' + (p.qty > 1 ? ' multi' : '') + '">' + (p.qty > 1 ? n + '/' + p.qty : '×1') + '</span>'
+      + '</button>'
+      + '<button type="button" class="sort-pp-check' + (done ? ' on' : '') + '" data-act="pp-all" data-key="' + escapeHtml(p.key) + '" aria-label="' + (done ? 'Mark none found' : 'Mark all found') + '">' + checkSvg() + '</button>'
+      + '</div>';
+  }
+
+  function sortPartsList(e, parts) {
+    var picks = e.parts || {}, q = sortPartsUi.search.trim().toLowerCase();
+    var cname = function (p) { return (colorsMap && colorsMap[p.colorId]) || ""; };
+    var list = parts.filter(function (p) {
+      var done = (picks[p.key] || 0) >= p.qty;
+      if (sortPartsUi.filter === "left" && done) return false;
+      if (sortPartsUi.filter === "found" && !done) return false;
+      if (q && (p.itemNo + " " + p.name + " " + cname(p)).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    var byPart = function (a, b) { return a.itemNo.localeCompare(b.itemNo, undefined, { numeric: true }); };
+    list.sort(sortPartsUi.sort === "part" ? function (a, b) { return byPart(a, b) || (a.colorId - b.colorId); }
+      : sortPartsUi.sort === "qty" ? function (a, b) { return (b.qty - a.qty) || byPart(a, b); }
+      : function (a, b) { return cname(a).localeCompare(cname(b)) || byPart(a, b); });
+    return list;
+  }
+
+  function sortPartsProgressUi(e, parts) {
+    var t = sortPartsStats(e, parts);
+    var line = document.getElementById("ppStats");
+    if (line) line.innerHTML = '<b>' + t.pct + '%</b> · ' + t.found + ' of ' + t.pieces + ' pieces · ' + t.lotsDone + ' of ' + t.lots + ' lots'
+      + (t.pct >= 100 ? ' — complete' : '');
+    topbarProgressFill.style.width = t.pct + "%";
+    topbarProgressFill.classList.toggle("done", t.pct >= 100);
+    topbarProgressLabel.textContent = t.pct + "%";
+    var left = document.getElementById("ppChipLeft"), found = document.getElementById("ppChipFound"), all = document.getElementById("ppChipAll");
+    if (left) left.textContent = "Left to find (" + (t.lots - t.lotsDone) + ")";
+    if (found) found.textContent = "Found (" + t.lotsDone + ")";
+    if (all) all.textContent = "All (" + t.lots + ")";
+    var apply = document.getElementById("ppApplyBtn");
+    if (apply) apply.textContent = "Set completeness to " + t.pct + "%";
+    return t;
+  }
+
+  function renderSortPartsView() {
+    var e = sortFindEntry(sortPartsOpenId);
+    if (!e) { closeSortParts(); return; }
+    var cache = sortPartsCache[e.setNo];
+    var back = '<button type="button" class="reset-btn set-fig-back-btn" id="ppBackBtn">← Back to ' + (sortReturnMode === "collect" ? 'Collection' : 'Sort List') + '</button>';
+    var title = '<div class="sort-pp-title"><span class="mono">' + escapeHtml(sortSetLabel(e)) + '</span> ' + escapeHtml(e.name || '') + '</div>';
+    if (!colorsMap) getColors().then(function () { if (sortPartsOpenId) renderSortPartsView(); }).catch(function () { /* just numbers */ });
+    if (!cache || cache.loading) {
+      loadSortParts(e.setNo);
+      sortListView.innerHTML = back + title + '<div class="state-block">Loading the parts list…</div>';
+      return;
+    }
+    if (cache.error) {
+      sortListView.innerHTML = back + title + '<div class="state-block error">Couldn’t load the parts list: ' + escapeHtml(cache.error) + '<br><button class="reset-btn" id="ppRetryBtn">Retry</button></div>';
+      return;
+    }
+    var parts = cache.parts;
+    if (!parts.length) {
+      sortListView.innerHTML = back + title + '<div class="state-block">BrickLink lists no loose parts for this set.</div>';
+      return;
+    }
+    var list = sortPartsList(e, parts);
+    var shownList = list.slice(0, sortPartsUi.shown);
+    var rows = "", lastColor = null;
+    shownList.forEach(function (p) {
+      if (sortPartsUi.sort === "color" && p.colorId !== lastColor) {
+        lastColor = p.colorId;
+        rows += '<div class="sort-pp-group">' + escapeHtml((colorsMap && colorsMap[p.colorId]) || (p.colorId ? 'Color ' + p.colorId : 'No color')) + '</div>';
+      }
+      rows += sortPartsRowHtml(e, p);
+    });
+    sortListView.innerHTML = back + title
+      + '<div class="sort-group sort-pp-stats" id="ppStats"></div>'
+      + '<div class="sort-pp-chips">'
+      + '<button type="button" class="sort-pp-chip' + (sortPartsUi.filter === "left" ? ' on' : '') + '" data-act="pp-filter" data-v="left" id="ppChipLeft"></button>'
+      + '<button type="button" class="sort-pp-chip' + (sortPartsUi.filter === "found" ? ' on' : '') + '" data-act="pp-filter" data-v="found" id="ppChipFound"></button>'
+      + '<button type="button" class="sort-pp-chip' + (sortPartsUi.filter === "all" ? ' on' : '') + '" data-act="pp-filter" data-v="all" id="ppChipAll"></button>'
+      + '</div>'
+      + '<div class="sort-pp-controls"><input type="search" id="ppSearch" class="manage-inventory-search" placeholder="Search part, name or colour…" value="' + escapeHtml(sortPartsUi.search) + '" autocomplete="off">'
+      + '<select class="manage-inventory-sort-select" id="ppSort">'
+      + [["color", "By colour"], ["part", "By part no."], ["qty", "Most pieces first"]].map(function (o) { return '<option value="' + o[0] + '"' + (sortPartsUi.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("")
+      + '</select></div>'
+      + '<div class="sort-pp-actions">'
+      + '<button type="button" class="reset-btn" data-act="pp-selectall">Select all</button>'
+      + '<button type="button" class="reset-btn" data-act="pp-reset">Reset</button>'
+      + '<button type="button" class="reset-btn" id="ppApplyBtn" data-act="pp-apply"></button>'
+      + '</div>'
+      + '<div class="sort-pp-note" id="ppNote"></div>'
+      + '<div id="ppList">' + (rows || '<div class="state-block">' + (sortPartsUi.filter === "left" ? 'Nothing left to find — every part is ticked.' : 'No parts match.') + '</div>') + '</div>'
+      + (list.length > shownList.length ? '<button type="button" class="reset-btn sort-pp-more" data-act="pp-more">Show ' + Math.min(SORT_PARTS_PAGE, list.length - shownList.length) + ' more (' + (list.length - shownList.length) + ' left)</button>' : '');
+    var t = sortPartsProgressUi(e, parts);
+    topbarProgressRow.classList.remove("hidden");
+    wireThumbLinks(sortListView);
+    var search = document.getElementById("ppSearch");
+    if (search) search.addEventListener("input", function () {
+      sortPartsUi.search = search.value; sortPartsUi.shown = SORT_PARTS_PAGE;
+      clearTimeout(sortPartsSearchTimer);
+      sortPartsSearchTimer = setTimeout(function () {
+        var pos = search.selectionStart;
+        renderSortPartsView();
+        var again = document.getElementById("ppSearch");
+        if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (err) { /* fine */ } }
+      }, 200);
+    });
+    var sel = document.getElementById("ppSort");
+    if (sel) sel.addEventListener("change", function () { sortPartsUi.sort = sel.value; sortPartsUi.shown = SORT_PARTS_PAGE; renderSortPartsView(); });
+  }
+  var sortPartsSearchTimer = null;
+
+  function openSortParts(id) {
+    sortReturnScrollY = window.scrollY;
+    sortReturnMode = sortMode;
+    sortPartsOpenId = id;
+    sortPartsUi.shown = SORT_PARTS_PAGE;
+    renderSortPartsView();
+    window.scrollTo(0, 0);
+  }
+
+  function closeSortParts() {
+    sortPartsOpenId = null;
+    topbarProgressRow.classList.add("hidden");
+    renderSortView();
+    restoreScrollPosition(sortReturnScrollY);
+  }
+
+  function handleSortPartsClick(t) {
+    var e = sortFindEntry(sortPartsOpenId);
+    var cache = e && sortPartsCache[e.setNo];
+    var parts = cache && cache.parts;
+    var act = t.getAttribute("data-act");
+    if (t.id === "ppBackBtn") { closeSortParts(); return; }
+    if (t.id === "ppRetryBtn") { if (e) delete sortPartsCache[e.setNo]; renderSortPartsView(); return; }
+    if (!e || !parts) return;
+    var key = t.getAttribute("data-key");
+    var part = key && parts.filter(function (p) { return p.key === key; })[0];
+    if (act === "pp-inc" || act === "pp-all") {
+      if (!part) return;
+      if (!e.parts) e.parts = {};
+      var n = Math.min(e.parts[key] || 0, part.qty);
+      n = act === "pp-all" ? (n >= part.qty ? 0 : part.qty) : (n >= part.qty ? 0 : n + 1);
+      if (n > 0) e.parts[key] = n; else delete e.parts[key];
+      var rowEl = t.closest(".sort-pp-row");
+      if (rowEl) {
+        var fresh = document.createElement("div");
+        fresh.innerHTML = sortPartsRowHtml(e, part);
+        wireThumbLinks(fresh);
+        rowEl.replaceWith(fresh.firstChild);
+      }
+      sortPartsRemember(e, sortPartsProgressUi(e, parts));
+      return;
+    }
+    if (act === "pp-filter") { sortPartsUi.filter = t.getAttribute("data-v"); sortPartsUi.shown = SORT_PARTS_PAGE; renderSortPartsView(); return; }
+    if (act === "pp-more") { sortPartsUi.shown += SORT_PARTS_PAGE; renderSortPartsView(); return; }
+    if (act === "pp-selectall") {
+      e.parts = {};
+      parts.forEach(function (p) { e.parts[p.key] = p.qty; });
+      sortPartsRemember(e, sortPartsStats(e, parts));
+      renderSortPartsView();
+      return;
+    }
+    if (act === "pp-reset") {
+      if (!window.confirm("Clear everything you've ticked for " + sortSetLabel(e) + "?")) return;
+      e.parts = {};
+      sortPartsRemember(e, sortPartsStats(e, parts));
+      renderSortPartsView();
+      return;
+    }
+    if (act === "pp-apply") {
+      var st = sortPartsStats(e, parts);
+      e.completeness = st.pct;
+      saveSortList();
+      var note = document.getElementById("ppNote");
+      if (note) note.textContent = "✓ " + sortSetLabel(e) + "’s completeness is now " + st.pct + "%.";
+      return;
+    }
+  }
+
   // ---- Fetching ----
 
   function runPool(tasks, limit) {
@@ -11218,7 +11496,8 @@
         return '<div class="sort-tile"><div class="sort-tile-label">' + metrics[k].label + '</div><div class="sort-tile-val ' + metrics[k].cls + '">' + metrics[k].text + '</div></div>';
       }).join("") + '</div>'
       + (e.collected ? '' : sortWhyHtml(e, a) + sortComboHtml(e))
-      + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown));
+      + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown))
+      + sortPartsBoxHtml(e);
   }
 
   function sortComboNoteHtml(e) {
@@ -11252,6 +11531,7 @@
     manual: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 5h6a3 3 0 0 1 3 3v12a2.5 2.5 0 0 0-2.5-2H3z M21 5h-6a3 3 0 0 0-3 3v12a2.5 2.5 0 0 1 2.5-2H21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
     fig: '<svg viewBox="0 0 24 24" width="13" height="15" aria-hidden="true"><circle cx="12" cy="5.5" r="3.5" fill="currentColor"/><rect x="6.5" y="10.5" width="11" height="6.5" rx="1.5" fill="currentColor"/><rect x="7.5" y="17.5" width="4" height="5" rx="1" fill="currentColor"/><rect x="12.5" y="17.5" width="4" height="5" rx="1" fill="currentColor"/></svg>',
   };
+  SORT_ICON_SVG.brick = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="3" y="10" width="18" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="6.5" r="2" fill="currentColor"/><circle cx="16" cy="6.5" r="2" fill="currentColor"/></svg>';
   var SORT_ICON_MAX_FIGS = 8;
 
   function sortIconsHtml(e) {
@@ -11262,6 +11542,8 @@
     var out = '<span class="sort-icons">'
       + '<span class="sort-ic' + (hasBox ? ' on' : '') + '" title="' + (hasBox ? 'Box included (' + sortNum(e.box) + '/10)' : 'No box') + '" aria-label="' + (hasBox ? 'Box included' : 'No box') + '">' + SORT_ICON_SVG.box + '</span>'
       + '<span class="sort-ic' + (hasManual ? ' on' : '') + '" title="' + (hasManual ? 'Manual included (' + sortNum(e.manual) + '/10)' : 'No manual') + '" aria-label="' + (hasManual ? 'Manual included' : 'No manual') + '">' + SORT_ICON_SVG.manual + '</span>';
+    var pinfo = src.partsInfo, partsDone = !!(pinfo && pinfo.pct >= 100);
+    out += '<span class="sort-ic' + (partsDone ? ' on' : '') + '" title="' + (pinfo ? 'Parts checked: ' + pinfo.pct + '%' : 'Parts not checked yet') + '" aria-label="' + (pinfo ? 'Parts checked ' + pinfo.pct + ' percent' : 'Parts not checked') + '">' + SORT_ICON_SVG.brick + '</span>';
     if (c.need > 0) {
       var shown = Math.min(c.need, SORT_ICON_MAX_FIGS), lit = Math.min(c.have, shown);
       var tip = c.have + ' of ' + c.need + ' figs';
@@ -13168,6 +13450,7 @@
   // re-rendering the list never needs re-wiring.
   function wireSortListView() {
     sortListView.addEventListener("click", function (ev) {
+      if (sortPartsOpenId) return; // the parts picker has its own handler
       var t = ev.target.closest("button");
       if (!t) return;
       if (t.id === "sortAddBtn") { handleSortAdd(); return; }
@@ -13253,6 +13536,7 @@
         goToSetFigLookup();
         return;
       }
+      if (act === "partsopen") { openSortParts(e.id); return; }
       if (act === "tosort") { handleMoveToSort(e); return; }
       if (act === "mathtoggle") {
         sortMathOpen[e.id] = !sortMathOpen[e.id];
@@ -13300,6 +13584,11 @@
           renderSortList();
         });
       }
+    });
+    sortListView.addEventListener("click", function (ev) {
+      if (!sortPartsOpenId) return;
+      var t = ev.target.closest("button");
+      if (t) handleSortPartsClick(t);
     });
     sortListView.addEventListener("input", function (ev) {
       if (ev.target.id === "sortFigListText") sortFigListText = ev.target.value;
@@ -13444,6 +13733,7 @@
 
   function goToSortList(keepMode) {
     if (keepMode !== true) sortMode = "sort";
+    sortPartsOpenId = null;
     currentView = "sort-list";
     ordersView.classList.add("hidden");
     orderView.classList.add("hidden");

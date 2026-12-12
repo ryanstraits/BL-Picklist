@@ -878,6 +878,21 @@ Token Secret as sensitive as an API key that can move money.
   **Combine icon on decided sets**, 1 = yes, 0 = only undecided ones), never on sets
   marked Keep or already combined, and an edit to one copy refreshes its sibling copies. (An earlier version merged pieces
   into one set and had an "Incomplete-set value curve" setting; both were removed.)
+- **Parts picker on Sort and Collect cards (Dec 25, 2026)** — an opened card has a **Parts check**
+  box (progress bar, "412 of 774 pieces · 31 of 120 lots", and **Open the parts picker ›** /
+  **Continue the parts check ›**). The picker is a full page of its own (← Back returns to the same
+  spot in the list) built like the order pick list: BrickLink's parts list for the set (the same
+  `item-subsets` call Lookup uses — loose parts only, no minifigs or counterparts, lots of the same
+  part and colour merged), with a progress bar in the header, grouped by colour (or sorted by part
+  number / most pieces first), a search box, and **Left to find / Found / All** chips. Tap a row
+  to count a piece (a 3-piece lot counts 1, 2, 3, then wraps to 0 — as on the order page) or tap the
+  tick to mark the whole lot found / not found; **Select all** and **Reset** (asks first) do the
+  whole list. Large sets show 60 lots at a time with a **Show more** button. What you've ticked is
+  remembered on the set (`parts`: lot → pieces found, only lots you've touched; `partsInfo`: the
+  %, pieces and lots the card shows without loading the list), so it survives leaving and coming
+  back and is saved with the list like everything else. **Set completeness to X%** copies the
+  percentage into the set's Completeness field. A brick icon joins the box / manual / fig icons on
+  the card: dim until every part is ticked, then lit (hover for the %).
 - **Review and WIP bookmarks (Dec 11 / Dec 24, 2026)** — an opened Sort or Collect card has two toggles
   in its button row (Edit / **Review** / **WIP** / Decision / Remove): **Review** (a yellow border —
   cards to circle back to) and **WIP** (a blue border — sets you're sorting through right now). A
