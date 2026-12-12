@@ -885,14 +885,19 @@ Token Secret as sensitive as an API key that can move money.
   `item-subsets` call Lookup uses — loose parts only, no minifigs or counterparts, lots of the same
   part and colour merged), with a progress bar in the header, grouped by colour (or sorted by part
   number / most pieces first), a search box, and **Left to find / Found / All** chips. Tap a row
-  to count a piece (a 3-piece lot counts 1, 2, 3, then wraps to 0 — as on the order page) or tap the
-  tick to mark the whole lot found / not found; **Select all** and **Reset** (asks first) do the
+  to count a piece (a 3-piece lot counts 1, 2, 3, then wraps to 0 — as on the order page). The box
+  on the right does the same multi-tap count (`2/3`, then a green tick when the lot is complete), with a small
+  **All / None** button under it to fill or clear a big lot at once; **Select all** and **Reset** (asks first) do the
   whole list. Large sets show 60 lots at a time with a **Show more** button. What you've ticked is
   remembered on the set (`parts`: lot → pieces found, only lots you've touched; `partsInfo`: the
   %, pieces and lots the card shows without loading the list), so it survives leaving and coming
   back and is saved with the list like everything else. **Set completeness to X%** copies the
   percentage into the set's Completeness field. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %).
+- **Missing parts → Wanted list (Dec 26, 2026)** — the parts picker has **Add N missing to Wanted list**
+  (asks first; adds every lot's not-yet-found pieces as parts, labelled with the set, and remembers what it
+  sent so pressing again — or after finding a few more — never doubles up) and **Copy missing list** (one line
+  per lot: `3001 · Red · ×2 · Brick 2 x 4`).
 - **Review and WIP bookmarks (Dec 11 / Dec 24, 2026)** — an opened Sort or Collect card has two toggles
   in its button row (Edit / **Review** / **WIP** / Decision / Remove): **Review** (a yellow border —
   cards to circle back to) and **WIP** (a blue border — sets you're sorting through right now). A

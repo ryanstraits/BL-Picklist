@@ -858,11 +858,14 @@
   .sort-pp-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
   .sort-pp-name { font-size: 13px; font-weight: 600; line-height: 1.25; }
   .sort-pp-sub { font-size: 11.5px; color: var(--text-secondary); }
-  .sort-pp-qty { flex: none; align-self: center; min-width: 34px; text-align: center; padding: 2px 6px; border-radius: 6px; background: var(--surface-alt); font-size: 12px; font-weight: 600; color: var(--text-secondary); }
-  .sort-pp-qty.multi { color: var(--text); }
-  .sort-pp-check svg { width: 22px; height: 22px; stroke: currentColor; }
-  .sort-pp-check { flex: none; width: 52px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 0 8px 8px 0; opacity: .5; }
-  .sort-pp-check.on { color: var(--success); opacity: 1; }
+  .sort-pp-side { flex: none; width: 64px; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+  .sort-pp-check { flex: 1; min-height: 44px; border: 0; background: none; color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; font-family: inherit; font-size: 14px; font-weight: 700; padding: 0 4px; border-radius: 0 8px 8px 0; }
+  .sort-pp-check svg { width: 22px; height: 22px; stroke: currentColor; opacity: .45; }
+  .sort-pp-check.part { color: var(--text); }
+  .sort-pp-check.on { color: var(--success); }
+  .sort-pp-check.on svg { opacity: 1; }
+  .sort-pp-all { border: 0; border-top: 1px solid var(--border); background: none; color: var(--text-secondary); font-family: inherit; font-size: 11px; font-weight: 600; padding: 5px 0; cursor: pointer; border-radius: 0 0 8px 0; }
+  .sort-pp-all:active { background: var(--surface-alt); }
   .sort-pp-more { display: block; width: 100%; margin-top: 10px; box-sizing: border-box; }
   /* One vertical rhythm for the Sort page: 12px between the page's blocks, 10px between
      blocks inside a panel or a card, nothing doubled up. */
@@ -10721,16 +10724,48 @@
   function sortPartsRowHtml(e, p) {
     var n = Math.min((e.parts || {})[p.key] || 0, p.qty), done = n >= p.qty;
     var color = colorsMap && p.colorId ? (colorsMap[p.colorId] || ('Color ' + p.colorId)) : (p.colorId ? 'Color ' + p.colorId : '');
-    return '<div class="sort-pp-row' + (done ? ' done' : '') + '" data-key="' + escapeHtml(p.key) + '">'
-      + '<button type="button" class="sort-pp-main" data-act="pp-inc" data-key="' + escapeHtml(p.key) + '">'
+    var k = escapeHtml(p.key);
+    // Right-hand control: a lot of 1 is a plain tick; a bigger lot is a counter you tap
+    // 1, 2, 3 … up to the quantity (one more tap clears it), with an "All" shortcut.
+    var side = p.qty > 1
+      ? '<button type="button" class="sort-pp-check' + (done ? ' on' : n > 0 ? ' part' : '') + '" data-act="pp-inc" data-key="' + k + '" aria-label="Found ' + n + ' of ' + p.qty + ' — tap to add one">'
+        + (done ? checkSvg() : n + '/' + p.qty) + '</button>'
+        + '<button type="button" class="sort-pp-all" data-act="pp-all" data-key="' + k + '">' + (done ? 'None' : 'All') + '</button>'
+      : '<button type="button" class="sort-pp-check' + (done ? ' on' : '') + '" data-act="pp-inc" data-key="' + k + '" aria-label="' + (done ? 'Mark not found' : 'Mark found') + '">' + checkSvg() + '</button>';
+    return '<div class="sort-pp-row' + (done ? ' done' : '') + '" data-key="' + k + '">'
+      + '<button type="button" class="sort-pp-main" data-act="pp-inc" data-key="' + k + '">'
       + '<span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: p.itemNo, colorId: p.colorId, newOrUsed: "U" }) + '</span>'
       + '<span class="sort-pp-text"><span class="sort-pp-name">' + escapeHtml(p.name) + '</span>'
       + '<span class="sort-pp-sub"><span class="mono">' + escapeHtml(p.itemNo) + '</span>' + (color ? ' · ' + escapeHtml(color) : '') + '</span>'
       + (p.qty > 1 ? itemProgressRowHtml({ n: n, of: p.qty }) : '') + '</span>'
-      + '<span class="sort-pp-qty' + (p.qty > 1 ? ' multi' : '') + '">' + (p.qty > 1 ? n + '/' + p.qty : '×1') + '</span>'
       + '</button>'
-      + '<button type="button" class="sort-pp-check' + (done ? ' on' : '') + '" data-act="pp-all" data-key="' + escapeHtml(p.key) + '" aria-label="' + (done ? 'Mark none found' : 'Mark all found') + '">' + checkSvg() + '</button>'
+      + '<div class="sort-pp-side">' + side + '</div>'
       + '</div>';
+  }
+
+  // What's still not found, lot by lot, and how much of it hasn't already gone on the
+  // Wanted list (so pressing the button twice, or after finding a few more, never doubles up).
+  function sortPartsMissing(e, parts) {
+    var picks = e.parts || {}, sent = e.partsWanted || {}, out = { lots: [], pieces: 0, toAdd: [], addPieces: 0 };
+    parts.forEach(function (p) {
+      var miss = p.qty - Math.min(picks[p.key] || 0, p.qty);
+      if (miss <= 0) return;
+      out.lots.push({ p: p, miss: miss }); out.pieces += miss;
+      var extra = miss - (sent[p.key] || 0);
+      if (extra > 0) { out.toAdd.push({ p: p, qty: extra }); out.addPieces += extra; }
+    });
+    return out;
+  }
+
+  function sortPartsMissingText(e, m) {
+    var lines = m.lots.slice().sort(function (a, b) {
+      var ca = (colorsMap && colorsMap[a.p.colorId]) || "", cb = (colorsMap && colorsMap[b.p.colorId]) || "";
+      return ca.localeCompare(cb) || a.p.itemNo.localeCompare(b.p.itemNo, undefined, { numeric: true });
+    }).map(function (x) {
+      var c = (colorsMap && colorsMap[x.p.colorId]) || (x.p.colorId ? 'Color ' + x.p.colorId : '');
+      return x.p.itemNo + (c ? ' · ' + c : '') + ' · ×' + x.miss + ' · ' + decodeHtmlEntities(x.p.name);
+    });
+    return 'Missing from ' + sortSetLabel(e) + (e.name ? ' ' + decodeHtmlEntities(e.name) : '') + ' (' + m.pieces + ' pieces, ' + m.lots.length + ' lots):\n' + lines.join('\n');
   }
 
   function sortPartsList(e, parts) {
@@ -10764,6 +10799,15 @@
     if (all) all.textContent = "All (" + t.lots + ")";
     var apply = document.getElementById("ppApplyBtn");
     if (apply) apply.textContent = "Set completeness to " + t.pct + "%";
+    var m = sortPartsMissing(e, parts);
+    var want = document.getElementById("ppWantBtn"), copy = document.getElementById("ppCopyBtn");
+    if (want) {
+      want.disabled = m.addPieces === 0;
+      want.textContent = !m.lots.length ? "Nothing missing"
+        : m.addPieces === 0 ? "Missing parts are on the Wanted list ✓"
+        : "Add " + m.addPieces + " missing to Wanted list";
+    }
+    if (copy) { copy.disabled = !m.lots.length; copy.textContent = "Copy missing list"; }
     return t;
   }
 
@@ -10813,6 +10857,10 @@
       + '<button type="button" class="reset-btn" data-act="pp-selectall">Select all</button>'
       + '<button type="button" class="reset-btn" data-act="pp-reset">Reset</button>'
       + '<button type="button" class="reset-btn" id="ppApplyBtn" data-act="pp-apply"></button>'
+      + '</div>'
+      + '<div class="sort-pp-actions">'
+      + '<button type="button" class="reset-btn" id="ppWantBtn" data-act="pp-want"></button>'
+      + '<button type="button" class="reset-btn" id="ppCopyBtn" data-act="pp-copy"></button>'
       + '</div>'
       + '<div class="sort-pp-note" id="ppNote"></div>'
       + '<div id="ppList">' + (rows || '<div class="state-block">' + (sortPartsUi.filter === "left" ? 'Nothing left to find — every part is ticked.' : 'No parts match.') + '</div>') + '</div>'
@@ -10892,6 +10940,31 @@
       e.parts = {};
       sortPartsRemember(e, sortPartsStats(e, parts));
       renderSortPartsView();
+      return;
+    }
+    if (act === "pp-want") {
+      var mw = sortPartsMissing(e, parts), noteW = document.getElementById("ppNote");
+      if (!mw.addPieces) return;
+      if (!window.confirm("Add " + mw.addPieces + " missing piece" + (mw.addPieces === 1 ? "" : "s") + " (" + mw.toAdd.length + " lot" + (mw.toAdd.length === 1 ? "" : "s") + ") from " + sortSetLabel(e) + " to your Wanted list?")) return;
+      var label = sortSetLabel(e) + (e.name ? ' ' + decodeHtmlEntities(e.name) : '');
+      if (!e.partsWanted) e.partsWanted = {};
+      mw.toAdd.forEach(function (x) {
+        addToWantedListBank({ type: "PART", itemNo: x.p.itemNo, colorId: x.p.colorId, name: decodeHtmlEntities(x.p.name), quantity: x.qty }, label);
+        e.partsWanted[x.p.key] = (e.partsWanted[x.p.key] || 0) + x.qty;
+      });
+      saveSortList();
+      sortPartsProgressUi(e, parts);
+      if (noteW) noteW.textContent = "✓ Added " + mw.addPieces + " piece" + (mw.addPieces === 1 ? "" : "s") + " (" + mw.toAdd.length + " lot" + (mw.toAdd.length === 1 ? "" : "s") + ") to the Wanted list.";
+      return;
+    }
+    if (act === "pp-copy") {
+      var mc = sortPartsMissing(e, parts), noteC = document.getElementById("ppNote");
+      if (!mc.lots.length) return;
+      copyToClipboard(sortPartsMissingText(e, mc)).then(function () {
+        if (noteC) noteC.textContent = "✓ Copied " + mc.lots.length + " missing lot" + (mc.lots.length === 1 ? "" : "s") + ".";
+      }).catch(function () {
+        if (noteC) noteC.textContent = "Couldn’t copy — your browser blocked it.";
+      });
       return;
     }
     if (act === "pp-apply") {
