@@ -944,12 +944,17 @@
   .sort-math-table tr.sort-best td { font-weight: 700; }
   .sort-tally { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
   .sort-tally-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  button.sort-tally-cell { border: 0; background: none; padding: 0; margin: 0; font-family: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+  button.sort-tally-cell:active { background: var(--surface-alt); }
+  .sort-jump-arrow { color: var(--accent); font-weight: 700; }
+  .sort-jump-link, .sort-jump-up { border: 0; background: none; padding: 0; font-family: inherit; font-size: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .sort-jump-up { font-size: 11.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
   .sort-tally-label { font-size: 12px; color: var(--text-secondary); }
   .sort-tally-main { font-size: 15px; font-weight: 700; }
   .sort-tally-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 1px; }
   .sort-tally > .sort-tally-sub { margin-top: 8px; }
   .sort-out { margin-top: 22px; padding-top: 6px; border-top: 1px solid var(--border); }
-  .sort-out-title { font-size: 15px; margin: 16px 0 4px; }
+  .sort-out-title { font-size: 15px; margin: 16px 0 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .sort-out-row { padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
   .sort-out-main { display: flex; justify-content: space-between; gap: 10px; }
   .sort-out-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
@@ -12771,6 +12776,22 @@
       + (sub ? '<div class="sort-out-sub">' + sub + '</div>' : '') + '</div>';
   }
 
+  // Jump links between the summary card at the top and the lists far below it.
+  function sortUpLinkHtml() {
+    return '<button type="button" class="sort-jump sort-jump-up" data-jump="sortTally">↑ Summary</button>';
+  }
+  function sortJumpLinkHtml(id, text, cls) {
+    return '<button type="button" class="sort-jump' + (cls ? ' ' + cls : '') + '" data-jump="' + id + '">' + text + '</button>';
+  }
+  function sortJumpTo(id) {
+    var el = document.getElementById(id) || document.getElementById("sortOutputs");
+    if (!el) return;
+    // The header is sticky, so aim a little below it rather than at the very top.
+    var header = document.querySelector("header.topbar");
+    var h = header ? header.getBoundingClientRect().height : 0;
+    window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - h - 8), behavior: "smooth" });
+  }
+
   function sortOutputsHtml() {
     var plan = sortPlan();
     if (!plan.decided) {
@@ -12778,7 +12799,7 @@
     }
     var html = '<div class="sort-out">';
     // Ready to sell
-    html += '<h3 class="sort-out-title">Ready to sell (' + plan.ready.length + ' · ' + sortMoney(plan.ready.reduce(function (n, r) { return n + r.value; }, 0)) + ')</h3>';
+    html += '<h3 class="sort-out-title" id="sortOutReady">Ready to sell (' + plan.ready.length + ' · ' + sortMoney(plan.ready.reduce(function (n, r) { return n + r.value; }, 0)) + ')' + sortUpLinkHtml() + '</h3>';
     html += plan.ready.length ? plan.ready.map(function (r) {
       return sortOutRow('<span class="mono">' + escapeHtml(r.label) + '</span> ' + escapeHtml(r.name), sortMoney(r.value),
         ['<span class="' + sortBand("qt", r.qt) + '">QT ' + Math.round(r.qt) + '</span>',
@@ -12790,7 +12811,7 @@
     // Combined sets
     if (plan.combos && plan.combos.length) {
       var gainTotal = plan.combos.reduce(function (n, r) { return n + r.gain; }, 0);
-      html += '<h3 class="sort-out-title">Combined sets (' + plan.combos.length + ' · ' + sortGainText(gainTotal) + ' vs. separately)</h3>';
+      html += '<h3 class="sort-out-title" id="sortOutCombos">Combined sets (' + plan.combos.length + ' · ' + sortGainText(gainTotal) + ' vs. separately)' + sortUpLinkHtml() + '</h3>';
       html += plan.combos.map(function (r) {
         var tc = r.targetClone, tcnt = sortFigCounts(tc), tit = r.items.filter(function (it) { return it.entry === r.target; })[0];
         var lines = [];
@@ -12814,7 +12835,7 @@
     }
     // Figs to buy
     var buyQty = plan.buy.reduce(function (n, r) { return n + r.qty; }, 0);
-    html += '<h3 class="sort-out-title">Figs to buy (' + buyQty + ' · ' + sortMoney(sortBuyTotal(plan)) + ')</h3>';
+    html += '<h3 class="sort-out-title" id="sortOutBuy">Figs to buy (' + buyQty + ' · ' + sortMoney(sortBuyTotal(plan)) + ')' + sortUpLinkHtml() + '</h3>';
     if (plan.buy.length) {
       html += plan.buy.map(function (r) {
         return sortOutRow('<span class="mono">' + escapeHtml(r.itemNo) + '</span> ×' + r.qty + ' ' + escapeHtml(r.name),
@@ -12829,7 +12850,7 @@
     } else html += '<div class="sort-out-sub">Nothing to buy.</div>';
     // Manuals to buy
     var manualQty = plan.manuals.reduce(function (n, r) { return n + r.qty; }, 0);
-    html += '<h3 class="sort-out-title">Manuals to buy (' + manualQty + (sortManualTotal(plan) > 0 ? ' · ' + sortMoney(sortManualTotal(plan)) : '') + ')</h3>';
+    html += '<h3 class="sort-out-title" id="sortOutManuals">Manuals to buy (' + manualQty + (sortManualTotal(plan) > 0 ? ' · ' + sortMoney(sortManualTotal(plan)) : '') + ')' + sortUpLinkHtml() + '</h3>';
     if (plan.manuals.length) {
       html += plan.manuals.map(function (r) {
         return sortOutRow('<span class="mono">' + escapeHtml(r.setNo) + '</span>' + (r.qty > 1 ? ' ×' + r.qty : '') + ' ' + escapeHtml(r.name),
@@ -12841,7 +12862,7 @@
     } else html += '<div class="sort-out-sub">None — every “Sell complete” set has its manual.</div>';
     // Pull from inventory
     var liveTotal = plan.pull.reduce(function (n, r) { return n + r.live.reduce(function (a, b) { return a + b; }, 0); }, 0);
-    html += '<h3 class="sort-out-title">Pull from your inventory (' + plan.pull.reduce(function (n, r) { return n + r.live.length + r.free; }, 0) + (liveTotal > 0 ? ' · ' + sortMoney(liveTotal) + ' live' : '') + ')</h3>';
+    html += '<h3 class="sort-out-title" id="sortOutPull">Pull from your inventory (' + plan.pull.reduce(function (n, r) { return n + r.live.length + r.free; }, 0) + (liveTotal > 0 ? ' · ' + sortMoney(liveTotal) + ' live' : '') + ')' + sortUpLinkHtml() + '</h3>';
     html += plan.pull.length ? plan.pull.map(function (r) {
       var bits = [];
       if (r.live.length) bits.push(r.live.length + ' live (' + r.live.map(sortMoney).join(', ') + ')');
@@ -12856,7 +12877,7 @@
     // Sets going to bulk
     var gen = 0, fp = 0;
     plan.bulk.forEach(function (b) { gen += b.generalLb; fp += b.figPartsLb; });
-    html += '<h3 class="sort-out-title">Sets going to bulk (' + plan.bulk.length + (plan.bulk.length ? ' · ' + sortLbs(gen + fp) : '') + ')</h3>';
+    html += '<h3 class="sort-out-title" id="sortOutBulk">Sets going to bulk (' + plan.bulk.length + (plan.bulk.length ? ' · ' + sortLbs(gen + fp) : '') + ')' + sortUpLinkHtml() + '</h3>';
     html += plan.bulk.length ? plan.bulk.map(function (b) {
       var figLines = b.figs.length
         ? b.figs.map(function (f) { return '<div class="sort-out-sub">List: <span class="mono">' + escapeHtml(f.itemNo) + '</span> ×' + f.qty + ' ' + escapeHtml(f.name) + '</div>'; }).join("")
@@ -12868,13 +12889,13 @@
       : '<div class="sort-out-sub">None.</div>';
     if (plan.keep.length) {
       var paidTotal = plan.keep.reduce(function (n, k) { return n + (k.paid || 0); }, 0);
-      html += '<h3 class="sort-out-title">In your collection (' + plan.keep.length + (paidTotal > 0 ? ' · ' + sortMoney(paidTotal) + ' paid' : '') + ')</h3>' + plan.keep.map(function (k) {
+      html += '<h3 class="sort-out-title" id="sortOutKeep">In your collection (' + plan.keep.length + (paidTotal > 0 ? ' · ' + sortMoney(paidTotal) + ' paid' : '') + ')' + sortUpLinkHtml() + '</h3>' + plan.keep.map(function (k) {
         return sortOutRow('<span class="mono">' + escapeHtml(k.label) + '</span> ' + escapeHtml(k.name), k.need ? k.got + '/' + k.need + ' figs' : '', k.paid !== null ? 'paid ' + sortMoney(k.paid) : '');
       }).join("")
         + '<button type="button" class="reset-btn sort-out-btn" id="sortMoveToCollectBtn">Move these ' + plan.keep.length + ' to the Collection page…</button>';
     }
     if (plan.hold.length) {
-      html += '<h3 class="sort-out-title">Saving for later (' + plan.hold.length + ')</h3>' + plan.hold.map(function (h) {
+      html += '<h3 class="sort-out-title" id="sortOutHold">Saving for later (' + plan.hold.length + ')' + sortUpLinkHtml() + '</h3>' + plan.hold.map(function (h) {
         return sortOutRow('<span class="mono">' + escapeHtml(h.label) + '</span> ' + escapeHtml(h.name), "",
           h.missing.length ? 'Missing: ' + escapeHtml(h.missing.map(function (m) { return m.itemNo + (m.qty > 1 ? ' ×' + m.qty : '') + ' ' + m.name; }).join(', ')) : 'No figs missing');
       }).join("");
@@ -12920,25 +12941,28 @@
 
   function sortTallyHtml() {
     var t = sortTally();
-    var cell = function (label, main, sub) {
-      return '<div class="sort-tally-cell"><div class="sort-tally-label">' + label + '</div><div class="sort-tally-main">' + main + '</div>'
-        + (sub ? '<div class="sort-tally-sub">' + sub + '</div>' : '') + '</div>';
+    var cell = function (label, main, sub, target) {
+      return '<button type="button" class="sort-tally-cell sort-jump" data-jump="' + target + '" aria-label="' + label + ' — jump to its list">'
+        + '<div class="sort-tally-label">' + label + ' <span class="sort-jump-arrow">↓</span></div><div class="sort-tally-main">' + main + '</div>'
+        + (sub ? '<div class="sort-tally-sub">' + sub + '</div>' : '') + '</button>';
     };
     var decidedTxt = function (d, n) { return d + ' of ' + n + ' decided'; };
     var foot = [];
-    if (t.combos) foot.push(t.combos + ' combined set' + (t.combos === 1 ? '' : 's') + ' (figs traded) counted above');
-    if (t.keep) foot.push(t.keep + ' in your collection');
-    if (t.hold) foot.push(t.hold + ' saved for later');
+    if (t.combos) foot.push(sortJumpLinkHtml('sortOutCombos', t.combos + ' combined set' + (t.combos === 1 ? '' : 's') + ' (figs traded) counted above ↓', 'sort-jump-link'));
+    if (t.keep) foot.push(sortJumpLinkHtml('sortOutKeep', t.keep + ' in your collection ↓', 'sort-jump-link'));
+    if (t.hold) foot.push(sortJumpLinkHtml('sortOutHold', t.hold + ' saved for later ↓', 'sort-jump-link'));
     if (t.skipped) foot.push(t.skipped + ' not counted yet (no prices)');
     return '<div class="sort-tally">'
       + '<div class="sort-tally-grid">'
-      + cell('Sell complete', t.complete.n + ' · ' + sortMoney(t.complete.value), decidedTxt(t.complete.decided, t.complete.n))
-      + cell('Sell as-is', t.asis.n + ' · ' + sortMoney(t.asis.value), decidedTxt(t.asis.decided, t.asis.n))
-      + cell('Part out', t.part.n + ' set' + (t.part.n === 1 ? '' : 's') + ' · ' + sortMoney(t.figs.value + t.bulk.value), decidedTxt(t.part.decided, t.part.n))
-      + cell('Figs to sell', t.figs.n + ' · ' + sortMoney(t.figs.value), 'from part-outs')
-      + cell('Bulk', sortLbs(t.bulk.lbs) + ' · ' + sortMoney(t.bulk.value), 'from part-outs')
+      + cell('Sell complete', t.complete.n + ' · ' + sortMoney(t.complete.value), decidedTxt(t.complete.decided, t.complete.n), 'sortOutReady')
+      + cell('Sell as-is', t.asis.n + ' · ' + sortMoney(t.asis.value), decidedTxt(t.asis.decided, t.asis.n), 'sortOutReady')
+      + cell('Part out', t.part.n + ' set' + (t.part.n === 1 ? '' : 's') + ' · ' + sortMoney(t.figs.value + t.bulk.value), decidedTxt(t.part.decided, t.part.n), 'sortOutBulk')
+      + cell('Figs to sell', t.figs.n + ' · ' + sortMoney(t.figs.value), 'from part-outs', 'sortOutBulk')
+      + cell('Bulk', sortLbs(t.bulk.lbs) + ' · ' + sortMoney(t.bulk.value), 'from part-outs', 'sortOutBulk')
       + '</div>'
       + (foot.length ? '<div class="sort-tally-sub">' + foot.join(' · ') + '</div>' : '')
+      + '<div class="sort-tally-sub">Jump to: ' + sortJumpLinkHtml('sortOutBuy', 'Figs to buy ↓', 'sort-jump-link') + ' · ' + sortJumpLinkHtml('sortOutManuals', 'Manuals to buy ↓', 'sort-jump-link')
+      + ' · ' + sortJumpLinkHtml('sortOutPull', 'Pull from inventory ↓', 'sort-jump-link') + '</div>'
       + '<div class="sort-tally-sub">Undecided sets count under the app’s suggestion.</div>'
       + '</div>';
   }
@@ -13563,6 +13587,8 @@
       var t = ev.target.closest("button");
       if (!t) return;
       if (t.id === "sortAddBtn") { handleSortAdd(); return; }
+      var jumpId = t.getAttribute("data-jump");
+      if (jumpId) { sortJumpTo(jumpId); return; }
       if (t.id === "sortMoveToCollectBtn") { handleMoveToCollection(); return; }
       if (t.classList.contains("sort-card-filter")) {
         var want = t.getAttribute("data-filter");

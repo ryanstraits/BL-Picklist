@@ -899,6 +899,13 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Jump links on the Sort page (Dec 29, 2026)** — each figure in the summary card at the top is a tap target
+  (marked ↓) that scrolls to the list that goes with it: Sell complete and Sell as-is → *Ready to sell*;
+  Part out, Figs to sell and Bulk → *Sets going to bulk*; the footer's "combined sets", "in your collection"
+  and "saved for later" → their own lists; and a "Jump to:" line reaches *Figs to buy*, *Manuals to buy* and
+  *Pull from your inventory*. Every list title has a small **↑ Summary** link that scrolls back up. The scroll
+  lands just under the sticky header; the last lists can't reach the top of the screen, so the page simply
+  scrolls to its end. With nothing decided yet there are no lists, so the links go to the (hint) block.
 - **Missing parts → Wanted list (Dec 26, 2026)** — the parts picker has **Add N missing to Wanted list**
   (asks first; adds every lot's not-yet-found pieces as parts, labelled with the set, and remembers what it
   sent so pressing again — or after finding a few more — never doubles up) and **Copy missing list** (one line
