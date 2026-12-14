@@ -10045,11 +10045,13 @@
   }
   // Collection cards can't be ranked by quick turn or decision.
   function sortEffectiveRank() {
-    return sortMode === "collect" && (sortRankKey === "quick" || sortRankKey === "decision") ? "newest" : sortRankKey;
+    var k = sortRanks[sortMode === "collect" ? "collect" : "sort"];
+    return sortMode === "collect" && (k === "quick" || k === "decision") ? "newest" : k;
   }
   var sortLoadPromise = null;
   var sortLoadError = null;
-  var sortRankKey = "newest";
+  // The Sort page and the Collect page each remember their own ranking.
+  var sortRanks = { sort: "newest", collect: "newest" };
   // "Only to review": show just the cards ticked Need to review. Remembered on this device.
   var sortCardFilter = ""; // "" = every card, "review" = only Review, "wip" = only WIP
   try {
@@ -13748,7 +13750,7 @@
     });
     sortListView.addEventListener("change", function (ev) {
       var el = ev.target;
-      if (el.id === "sortRankSelect") { sortRankKey = el.value; renderSortList(); return; }
+      if (el.id === "sortRankSelect") { sortRanks[sortMode === "collect" ? "collect" : "sort"] = el.value; renderSortList(); return; }
       if (el.id === "sortStockRoomSelect") { sortStockRoom = el.value; return; }
       var setting = el.getAttribute("data-setting");
       if (setting) {
@@ -14061,7 +14063,7 @@
       },
       lookup: { type: setFigLookupType, query: setFigLookupActiveKey ? setFigLookupQuery : "" },
       orderLookupQuery: orderLookupQuery,
-      sortRank: sortRankKey,
+      sortRank: { sort: sortRanks.sort, collect: sortRanks.collect },
       sortExpanded: Object.keys(sortExpanded).filter(function (id) { return sortExpanded[id]; }),
       sortOpen: Object.keys(sortOpen).filter(function (id) { return sortOpen[id]; }),
     };
@@ -14113,7 +14115,12 @@
     if (typeof m.sort === "string") manageInventorySortKey = m.sort;
     if (typeof m.search === "string") manageInventorySearchQuery = m.search;
     if (typeof snap.orderLookupQuery === "string") orderLookupQuery = snap.orderLookupQuery;
-    if (SORT_RANKS.some(function (r) { return r.key === snap.sortRank; })) sortRankKey = snap.sortRank;
+    var validRank = function (k) { return SORT_RANKS.some(function (r) { return r.key === k; }); };
+    if (typeof snap.sortRank === "string") { if (validRank(snap.sortRank)) sortRanks.sort = snap.sortRank; } // older snapshots had one shared ranking
+    else if (snap.sortRank) {
+      if (validRank(snap.sortRank.sort)) sortRanks.sort = snap.sortRank.sort;
+      if (validRank(snap.sortRank.collect)) sortRanks.collect = snap.sortRank.collect;
+    }
     (snap.sortExpanded || []).forEach(function (id) { sortExpanded[id] = true; });
     (snap.sortOpen || []).forEach(function (id) { sortOpen[id] = true; });
 

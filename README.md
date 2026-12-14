@@ -899,6 +899,9 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Sort and Collect remember their own ranking (Dec 30, 2026)** — the "Newest first / Rank by …" drop-down is
+  kept separately for the Sort page and the Collect page, so changing one no longer changes the other (also
+  kept apart when the app restores where you were).
 - **Jump links on the Sort page (Dec 29, 2026)** — each figure in the summary card at the top is a tap target
   (marked ↓) that scrolls to the list that goes with it: Sell complete and Sell as-is → *Ready to sell*;
   Part out, Figs to sell and Bulk → *Sets going to bulk*; the footer's "combined sets", "in your collection"
