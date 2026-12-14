@@ -756,8 +756,8 @@ Token Secret as sensitive as an API key that can move money.
   appear once a set's prices are refreshed. Cards in the list are collapsed by default to about a third of the height —
   thumbnail, ID, category path, name, verdict chip and fig counter, and all five numbers
   (Value, Profit, ROI, Demand, QT Score, always in that order, the ranked one bold),
-  each coloured green / yellow / red (green at or above the first threshold, yellow
-  at or above the second; the same colours on the full card's tiles). The ten
+  each colored green / yellow / red (green at or above the first threshold, yellow
+  at or above the second; the same colors on the full card's tiles). The ten
   thresholds are editable in Rates & assumptions ("Value: green at", "Value: yellow
   at", and so on; defaults Value $40/$15, Profit $15/$5, ROI 100%/30%, Demand 60/35,
   QT 70/50) — with a ▾ caret beside the name that
@@ -883,7 +883,7 @@ Token Secret as sensitive as an API key that can move money.
   **Continue the parts check ›**). The picker is a full page of its own (← Back returns to the same
   spot in the list) built like the order pick list: BrickLink's parts list for the set (the same
   `item-subsets` call Lookup uses — loose parts only, no minifigs or counterparts, lots of the same
-  part and colour merged), with a progress bar in the header, grouped by colour (or sorted by part
+  part and color merged), with a progress bar in the header, grouped by color (or sorted by part
   number / most pieces first), a search box, and **Left to find / Found / All** chips. Tap a row
   to count a piece (a 3-piece lot counts 1, 2, 3, then wraps to 0 — as on the order page). The box
   on the right does the same multi-tap count (`2/3`, then a green tick when the lot is complete), with a small
@@ -891,7 +891,7 @@ Token Secret as sensitive as an API key that can move money.
   whole list. Large sets show 60 lots at a time with a **Show more** button. What you've ticked is
   remembered on the set (`parts`: lot → pieces found, only lots you've touched; `partsInfo`: the
   %, pieces and lots the card shows without loading the list), so it survives leaving and coming
-  back and is saved with the list like everything else. **Finish check — set to X%** locks the
+  back and is saved with the list like everything else. **Finish check — set to X%** (a green-outlined full-width button just under the progress line) locks the
   result in: until you press it, the card says "check in progress" and the set is still valued at its previous
   completeness (so the Sort ranking doesn't jump around mid-check); ticking anything again re-opens the check.
   Completeness is no longer typed in by hand — the card shows one read-only number, parts + minifigs together
@@ -957,9 +957,9 @@ Token Secret as sensitive as an API key that can move money.
   columns, and the public DESCRIPTION is used as the description, falling back to
   REMARKS; the private REMARKS stays in Remarks), anything else as a BrickScan CSV. A
   set's SUBCONDITION / COMPLETE (C / I / S) and a STOCKROOMID of A–C carry over.
-  BrickLink's XML has no item or colour names (the CSV does), so rows without them are
+  BrickLink's XML has no item or color names (the CSV does), so rows without them are
   filled in after the review screen is up (`fillInventoryRowNames`: item names from
-  BrickLink three at a time, colour names from the colour list; the screen redraws as
+  BrickLink three at a time, color names from the color list; the screen redraws as
   they land, but never while a field is being edited). Unreadable XML or no rows gives a
   message instead of an empty screen.
 - **Check a fig list against missing figs (Dec 4, 2026)** — a "🔎 Check a fig list

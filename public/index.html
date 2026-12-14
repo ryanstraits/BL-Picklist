@@ -867,6 +867,8 @@
   .sort-pp-all { border: 0; border-top: 1px solid var(--border); background: none; color: var(--text-secondary); font-family: inherit; font-size: 11px; font-weight: 600; padding: 5px 0; cursor: pointer; border-radius: 0 0 8px 0; }
   .sort-pp-all:active { background: var(--surface-alt); }
   .sort-readonly { font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-secondary); }
+  .reset-btn.sort-pp-finish { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; background: var(--success-bg); border: 1px solid var(--success); color: var(--success); font-weight: 600; }
+  .reset-btn.sort-pp-finish:disabled { opacity: .65; cursor: default; }
   .sort-pp-more { display: block; width: 100%; margin-top: 10px; box-sizing: border-box; }
   /* One vertical rhythm for the Sort page: 12px between the page's blocks, 10px between
      blocks inside a panel or a card, nothing doubled up. */
@@ -924,7 +926,7 @@
   .sort-verdict-decided { color: #fff; font-weight: 700; }
   .sort-verdict-decided.sort-verdict-sell { background: var(--success); }
   .sort-verdict-decided.sort-verdict-part { background: var(--danger); color: var(--bg); }
-  /* the same colours as the status column in Ryan's spreadsheet */
+  /* the same colors as the status column in Ryan's spreadsheet */
   .sort-verdict-keep { color: var(--purple); border-color: var(--purple); }
   .sort-verdict-decided.sort-verdict-keep { background: var(--purple); color: var(--bg); }
   .sort-verdict-combine { color: var(--accent); border-color: var(--accent); }
@@ -5557,9 +5559,9 @@
     fillInventoryRowNames(inventoryRows);
   }
 
-  // BrickLink's inventory XML has no item names or colour names (the CSV
+  // BrickLink's inventory XML has no item names or color names (the CSV
   // does), so rows that came in without them are filled from BrickLink / the
-  // colour list after the review screen is up. The screen is redrawn as they
+  // color list after the review screen is up. The screen is redrawn as they
   // land, but not while a field is being edited.
   function fillInventoryRowNames(rows) {
     var redraw = function () {
@@ -5570,7 +5572,7 @@
       getColors().then(function (map) {
         rows.forEach(function (r) { if (r.colorId && !r.colorName && map[r.colorId]) r.colorName = map[r.colorId]; });
         redraw();
-      }).catch(function () { /* colours just stay blank */ });
+      }).catch(function () { /* colors just stay blank */ });
     }
     var todo = rows.filter(function (r) { return !r.name && r.itemNo; });
     var next = 0;
@@ -10869,19 +10871,19 @@
     });
     sortListView.innerHTML = back + title
       + '<div class="sort-group sort-pp-stats" id="ppStats"></div>'
+      + '<button type="button" class="reset-btn sort-pp-finish" id="ppFinishBtn" data-act="pp-finish"></button>'
       + '<div class="sort-pp-chips">'
       + '<button type="button" class="sort-pp-chip' + (sortPartsUi.filter === "left" ? ' on' : '') + '" data-act="pp-filter" data-v="left" id="ppChipLeft"></button>'
       + '<button type="button" class="sort-pp-chip' + (sortPartsUi.filter === "found" ? ' on' : '') + '" data-act="pp-filter" data-v="found" id="ppChipFound"></button>'
       + '<button type="button" class="sort-pp-chip' + (sortPartsUi.filter === "all" ? ' on' : '') + '" data-act="pp-filter" data-v="all" id="ppChipAll"></button>'
       + '</div>'
-      + '<div class="sort-pp-controls"><input type="search" id="ppSearch" class="manage-inventory-search" placeholder="Search part, name or colour…" value="' + escapeHtml(sortPartsUi.search) + '" autocomplete="off">'
+      + '<div class="sort-pp-controls"><input type="search" id="ppSearch" class="manage-inventory-search" placeholder="Search part, name or color…" value="' + escapeHtml(sortPartsUi.search) + '" autocomplete="off">'
       + '<select class="manage-inventory-sort-select" id="ppSort">'
-      + [["color", "By colour"], ["part", "By part no."], ["qty", "Most pieces first"]].map(function (o) { return '<option value="' + o[0] + '"' + (sortPartsUi.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("")
+      + [["color", "By color"], ["part", "By part no."], ["qty", "Most pieces first"]].map(function (o) { return '<option value="' + o[0] + '"' + (sortPartsUi.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("")
       + '</select></div>'
       + '<div class="sort-pp-actions">'
       + '<button type="button" class="reset-btn" data-act="pp-selectall">Select all</button>'
       + '<button type="button" class="reset-btn" data-act="pp-reset">Reset</button>'
-      + '<button type="button" class="reset-btn" id="ppFinishBtn" data-act="pp-finish"></button>'
       + '</div>'
       + '<div class="sort-pp-actions">'
       + '<button type="button" class="reset-btn" id="ppWantBtn" data-act="pp-want"></button>'
