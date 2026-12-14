@@ -835,6 +835,7 @@
   .sort-barline b { text-align: right; color: var(--text); font-weight: 600; }
   .sort-bar { height: 5px; border-radius: 3px; background: var(--border); overflow: hidden; }
   .sort-bar i { display: block; height: 100%; background: var(--accent); }
+  .sort-bar.done i { background: var(--success); }
   .sort-calc-toggle { display: block; margin-top: 8px; padding: 4px 0; border: 0; background: none; font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--info); cursor: pointer; }
   .sort-cat-hint:empty { display: none; }
   .sort-partsbox .sort-bar { margin: 2px 0 6px; }
@@ -10736,7 +10737,7 @@
     var ci = sortCompletenessInfo(e);
     return '<div class="sort-group sort-partsbox">'
       + '<div class="sort-group-t"><span>Parts check</span><b>' + (info ? info.pct + '%' : '—') + '</b></div>'
-      + (info ? '<div class="sort-bar"><i style="width:' + info.pct + '%"></i></div>'
+      + (info ? '<div class="sort-bar' + (info.pct >= 100 ? ' done' : '') + '"><i style="width:' + info.pct + '%"></i></div>'
         + '<div class="sort-partsbox-sub">' + info.found + ' of ' + info.pieces + ' pieces · ' + info.lotsDone + ' of ' + info.lots + ' lots</div>'
         : '<div class="sort-partsbox-sub">Not started — go through the set’s parts list.</div>')
       + '<div class="sort-partsbox-sub">Completeness <b>' + ci.overall + '%</b> (parts + figs)'

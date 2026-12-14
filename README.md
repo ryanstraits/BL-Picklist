@@ -898,7 +898,7 @@ Token Secret as sensitive as an API key that can move money.
   (every piece and every fig counts one; a set with no check yet keeps its old value, 100 by default), while
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
-  the card: dim until every part is ticked, then lit (hover for the %).
+  the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
 - **Missing parts → Wanted list (Dec 26, 2026)** — the parts picker has **Add N missing to Wanted list**
   (asks first; adds every lot's not-yet-found pieces as parts, labelled with the set, and remembers what it
   sent so pressing again — or after finding a few more — never doubles up) and **Copy missing list** (one line
