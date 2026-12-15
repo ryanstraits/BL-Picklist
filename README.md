@@ -899,6 +899,10 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Fig links on the opened Sort card (Jan 2, 2027)** — on the opened card (no need to tap Edit) every fig tile in
+  "Figs kept" / "Figs needed" has its number as a blue link that opens that fig in Lookup. The Lookup page now
+  puts **← Back to Sort List** (or Collection) right at the top, above the search box, and it returns to the same
+  spot in the list. Rebrickable-only figs (no BrickLink number yet) stay plain text.
 - **Add Inventory add-by-number: set names (Dec 31, 2026)** — typing a bare set number (e.g. `31153`) and choosing
   Type = Set now looks up BrickLink's `31153-1` (and files the row under `31153-1`), as the Lookup page does, instead
   of finding nothing; and the name shown is cleared whenever the number or type changes, so a name from the
