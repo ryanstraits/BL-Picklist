@@ -904,8 +904,10 @@ Token Secret as sensitive as an API key that can move money.
   of finding nothing; and the name shown is cleared whenever the number or type changes, so a name from the
   earlier lookup (the form starts on Part, where `31153` is a Duplo accessory) can no longer stay under the wrong
   item. The Wanted List add-by-number form got the same two fixes.
-  A set added by number also starts with a **blank description** (parts and figs still get the standard
-  "Taken straight out of packaging…" line).
+  **Descriptions:** a set always starts with a **blank description**, new or used, whichever way it arrives (add by
+  number, CSV or XML — unless the file carries its own note); parts and figs get "Taken straight out of
+  packaging. Fast shipping!" when New and "Typical light playwear, otherwise excellent condition. Fast shipping!"
+  when Used. Sets sent over from the Sort page still get the description written from the set's logged condition.
 - **Sort and Collect remember their own ranking (Dec 30, 2026)** — the "Newest first / Rank by …" drop-down is
   kept separately for the Sort page and the Collect page, so changing one no longer changes the other (also
   kept apart when the app restores where you were).

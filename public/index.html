@@ -5058,9 +5058,11 @@
   function csvObjToInventoryRow(obj) {
     var newOrUsed = (obj.CONDITION || "").trim().toUpperCase() === "U" ? "U" : "N";
     var rawConditionNote = (obj.REMARKS || "").trim();
+    // Parts and figs without a note get the standard line for their condition; a set is
+    // always described by hand, so it starts blank whether it's new or used.
     var description = rawConditionNote
       ? normalizeImportedDescription(rawConditionNote)
-      : (newOrUsed === "U" ? DEFAULT_DESCRIPTION_USED : DEFAULT_DESCRIPTION_NEW);
+      : (inventoryTypeWord(obj.ITEMTYPE) === "SET" ? "" : (newOrUsed === "U" ? DEFAULT_DESCRIPTION_USED : DEFAULT_DESCRIPTION_NEW));
     var remarks = "";
     return {
       key: "inv-" + (inventoryRowCounter++),
@@ -5476,9 +5478,6 @@
         // override it here with whatever Ryan actually picked in the
         // Sub-Condition field.
         if (typeSelect2.value === "SET" && completenessSelect2) row.completeness = completenessSelect2.value;
-        // The stock "Taken straight out of packaging…" line suits parts and figs; a set is
-        // described by hand, so a manually added set starts with a blank description.
-        if (typeSelect2.value === "SET") row.description = "";
         if (!inventoryRows) inventoryRows = [];
         inventoryRows.unshift(row);
         inventoryManualDraft = null;
