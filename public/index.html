@@ -947,12 +947,18 @@
   .sort-math-table th:first-child, .sort-math-table td:first-child { text-align: left; }
   .sort-math-table tr.sort-best td { font-weight: 700; }
   .sort-tally { margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
-  .sort-tally-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
-  button.sort-tally-cell { border: 0; background: none; padding: 0; margin: 0; font-family: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
-  button.sort-tally-cell:active { background: var(--surface-alt); }
-  .sort-jump-arrow { color: var(--accent); font-weight: 700; }
-  .sort-jump-link, .sort-jump-up { border: 0; background: none; padding: 0; font-family: inherit; font-size: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-  .sort-jump-up { font-size: 11.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .sort-tally-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  /* Summary figures are tappable tiles; the jump links are buttons; the two drop-downs are block buttons. */
+  button.sort-tally-cell { display: block; width: 100%; box-sizing: border-box; border: 1px solid var(--border); background: var(--surface-alt); padding: 10px 12px; margin: 0; font-family: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+  button.sort-tally-cell:active { background: var(--surface); }
+  .sort-tally-grid > button.sort-tally-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .sort-jumps { margin-top: 12px; }
+  .sort-jumps-label { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px; }
+  .sort-jumps-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sort-jump-btn { box-sizing: border-box; height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--text); font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .sort-jump-btn:active { background: var(--surface-alt); }
+  .sort-jump-up { border: 1px solid var(--border); border-radius: 6px; background: none; padding: 3px 8px; font-family: inherit; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+  .sort-jump-up:active { background: var(--surface-alt); }
   .sort-tally-label { font-size: 12px; color: var(--text-secondary); }
   .sort-tally-main { font-size: 15px; font-weight: 700; }
   .sort-tally-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 1px; }
@@ -972,6 +978,15 @@
   .reset-btn.sort-use-mine:disabled { opacity: .6; }
   .sort-file-btn { display: inline-flex; align-items: center; cursor: pointer; }
   .sort-settings summary { cursor: pointer; font-size: 13.5px; font-weight: 600; }
+  /* "Rates & assumptions" and "Check a fig list" open like block buttons, not text links. */
+  #view-sort-list .sort-settings > summary {
+    list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box;
+    min-height: 42px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text);
+  }
+  #view-sort-list .sort-settings > summary::-webkit-details-marker { display: none; }
+  #view-sort-list .sort-settings > summary::after { content: "›"; font-size: 20px; line-height: 1; color: var(--text-secondary); transition: transform .15s; }
+  #view-sort-list .sort-settings[open] > summary::after { transform: rotate(90deg); }
+  #view-sort-list .sort-settings > summary:active { background: var(--surface-alt); }
   .sort-save-status { font-size: 12px; color: var(--text-secondary); min-height: 16px; margin-top: 4px; }
   .item-type-tag.sale-tag {
     color: var(--danger);
@@ -12965,14 +12980,12 @@
     var t = sortTally();
     var cell = function (label, main, sub, target) {
       return '<button type="button" class="sort-tally-cell sort-jump" data-jump="' + target + '" aria-label="' + label + ' — jump to its list">'
-        + '<div class="sort-tally-label">' + label + ' <span class="sort-jump-arrow">↓</span></div><div class="sort-tally-main">' + main + '</div>'
+        + '<div class="sort-tally-label">' + label + '</div><div class="sort-tally-main">' + main + '</div>'
         + (sub ? '<div class="sort-tally-sub">' + sub + '</div>' : '') + '</button>';
     };
     var decidedTxt = function (d, n) { return d + ' of ' + n + ' decided'; };
     var foot = [];
-    if (t.combos) foot.push(sortJumpLinkHtml('sortOutCombos', t.combos + ' combined set' + (t.combos === 1 ? '' : 's') + ' (figs traded) counted above ↓', 'sort-jump-link'));
-    if (t.keep) foot.push(sortJumpLinkHtml('sortOutKeep', t.keep + ' in your collection ↓', 'sort-jump-link'));
-    if (t.hold) foot.push(sortJumpLinkHtml('sortOutHold', t.hold + ' saved for later ↓', 'sort-jump-link'));
+    if (t.combos) foot.push(t.combos + ' combined set' + (t.combos === 1 ? '' : 's') + ' (figs traded) counted above');
     if (t.skipped) foot.push(t.skipped + ' not counted yet (no prices)');
     return '<div class="sort-tally">'
       + '<div class="sort-tally-grid">'
@@ -12983,8 +12996,13 @@
       + cell('Bulk', sortLbs(t.bulk.lbs) + ' · ' + sortMoney(t.bulk.value), 'from part-outs', 'sortOutBulk')
       + '</div>'
       + (foot.length ? '<div class="sort-tally-sub">' + foot.join(' · ') + '</div>' : '')
-      + '<div class="sort-tally-sub">Jump to: ' + sortJumpLinkHtml('sortOutBuy', 'Figs to buy ↓', 'sort-jump-link') + ' · ' + sortJumpLinkHtml('sortOutManuals', 'Manuals to buy ↓', 'sort-jump-link')
-      + ' · ' + sortJumpLinkHtml('sortOutPull', 'Pull from inventory ↓', 'sort-jump-link') + '</div>'
+      + '<div class="sort-jumps"><div class="sort-jumps-label">Jump to</div><div class="sort-jumps-row">'
+      + (t.combos ? sortJumpLinkHtml('sortOutCombos', 'Combined sets (' + t.combos + ')', 'sort-jump-btn') : '')
+      + sortJumpLinkHtml('sortOutBuy', 'Figs to buy', 'sort-jump-btn') + sortJumpLinkHtml('sortOutManuals', 'Manuals to buy', 'sort-jump-btn')
+      + sortJumpLinkHtml('sortOutPull', 'Pull from inventory', 'sort-jump-btn')
+      + (t.keep ? sortJumpLinkHtml('sortOutKeep', 'Collection (' + t.keep + ')', 'sort-jump-btn') : '')
+      + (t.hold ? sortJumpLinkHtml('sortOutHold', 'Saved for later (' + t.hold + ')', 'sort-jump-btn') : '')
+      + '</div></div>'
       + '<div class="sort-tally-sub">Undecided sets count under the app’s suggestion.</div>'
       + '</div>';
   }

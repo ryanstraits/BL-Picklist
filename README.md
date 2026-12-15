@@ -899,6 +899,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Sort summary in block style (Jan 4, 2027)** — the top of the Sort page is blocks and buttons rather than links:
+  "Rates & assumptions" and "Check a fig list…" are full-width block buttons with a ›/⌄ marker, the summary figures
+  are bordered tiles (still tappable, jumping to their list), and the jump links are a **Jump to** row of buttons
+  (Combined sets, Figs to buy, Manuals to buy, Pull from inventory, Collection, Saved for later — the ones with a
+  count only show when there's something in them). The ↑ Summary link on each list is a small bordered button.
 - **Card buttons colored (Jan 3, 2027)** — on a Sort / Collect card, **Edit** has a purple outline, **Save** a green one and
   **Remove** stays red, so the three that act on the card itself stand apart from Review / WIP / Decision.
 - **Fig links on the opened Sort card (Jan 2, 2027)** — on the opened card (no need to tap Edit) every fig tile in
