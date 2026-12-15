@@ -5476,6 +5476,9 @@
         // override it here with whatever Ryan actually picked in the
         // Sub-Condition field.
         if (typeSelect2.value === "SET" && completenessSelect2) row.completeness = completenessSelect2.value;
+        // The stock "Taken straight out of packaging…" line suits parts and figs; a set is
+        // described by hand, so a manually added set starts with a blank description.
+        if (typeSelect2.value === "SET") row.description = "";
         if (!inventoryRows) inventoryRows = [];
         inventoryRows.unshift(row);
         inventoryManualDraft = null;
