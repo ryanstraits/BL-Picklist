@@ -899,6 +899,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Add Inventory add-by-number: set names (Dec 31, 2026)** — typing a bare set number (e.g. `31153`) and choosing
+  Type = Set now looks up BrickLink's `31153-1` (and files the row under `31153-1`), as the Lookup page does, instead
+  of finding nothing; and the name shown is cleared whenever the number or type changes, so a name from the
+  earlier lookup (the form starts on Part, where `31153` is a Duplo accessory) can no longer stay under the wrong
+  item. The Wanted List add-by-number form got the same two fixes.
 - **Sort and Collect remember their own ranking (Dec 30, 2026)** — the "Newest first / Rank by …" drop-down is
   kept separately for the Sort page and the Collect page, so changing one no longer changes the other (also
   kept apart when the app restores where you were).

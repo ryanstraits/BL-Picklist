@@ -5366,10 +5366,15 @@
   function lookupInventoryManualItemName(itemNo, type) {
     var requestId = ++inventoryManualLookupSeq;
     if (inventoryManualDraft) {
+      // Drop the previous name straight away: it belonged to the old type / number (e.g. a
+      // part called 31153) and must never be left standing under a different item.
+      inventoryManualDraft.name = "";
       inventoryManualDraft.nameLoading = true;
       renderInventoryView();
     }
-    fetchJSON("/api/item-lookup?type=" + encodeURIComponent(type) + "&no=" + encodeURIComponent(itemNo))
+    // BrickLink's own set numbers carry the "-1" variant ("31153-1"); a bare number as a SET
+    // finds nothing (or the wrong item), so it's added the same way the Lookup page does.
+    fetchJSON("/api/item-lookup?type=" + encodeURIComponent(type) + "&no=" + encodeURIComponent(normalizeSetFigNo(type, itemNo)))
       .then(function (data) {
         if (requestId !== inventoryManualLookupSeq || !inventoryManualDraft) return;
         inventoryManualDraft.name = (data && data.item && data.item.name) || "";
@@ -5378,6 +5383,7 @@
       })
       .catch(function () {
         if (requestId !== inventoryManualLookupSeq || !inventoryManualDraft) return;
+        inventoryManualDraft.name = "";
         inventoryManualDraft.nameLoading = false;
         renderInventoryView();
       });
@@ -5456,7 +5462,7 @@
         // empty, rather than re-deriving a second copy of that logic here.
         var row = csvObjToInventoryRow({
           ITEMTYPE: INVENTORY_TYPE_WORD_TO_CODE[typeSelect2.value] || "P",
-          ITEMID: itemNo,
+          ITEMID: normalizeSetFigNo(typeSelect2.value, itemNo),
           COLOR: String(colorId),
           COLORNAME: (colorsMap && colorsMap[colorId]) || "",
           ITEMNAME: inventoryManualDraft.name || "",
@@ -9505,10 +9511,11 @@
     function lookupManualItemName(itemNo, type) {
       var requestId = ++wantedManualLookupSeq;
       if (wantedManualDraft) {
+        wantedManualDraft.name = "";
         wantedManualDraft.nameLoading = true;
         renderWantedListResults(colorsMap);
       }
-      fetchJSON("/api/item-lookup?type=" + encodeURIComponent(type) + "&no=" + encodeURIComponent(itemNo))
+      fetchJSON("/api/item-lookup?type=" + encodeURIComponent(type) + "&no=" + encodeURIComponent(normalizeSetFigNo(type, itemNo)))
         .then(function (data) {
           if (requestId !== wantedManualLookupSeq || !wantedManualDraft) return;
           wantedManualDraft.name = (data && data.item && data.item.name) || "";
@@ -9517,6 +9524,7 @@
         })
         .catch(function () {
           if (requestId !== wantedManualLookupSeq || !wantedManualDraft) return;
+          wantedManualDraft.name = "";
           wantedManualDraft.nameLoading = false;
           renderWantedListResults(colorsMap);
         });
