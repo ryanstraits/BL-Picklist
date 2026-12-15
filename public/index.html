@@ -686,6 +686,9 @@
   .sort-card-actions > .sort-decision { flex: 1 1 130px; padding: 0 10px; justify-content: flex-start; }
   .sort-card-actions > .sort-tosort-btn { flex: 1 1 130px; }
   .sort-card-actions > .reset-btn { color: var(--text); }
+  /* Edit blue, Save green, Remove red — the three that act on the card itself */
+  .sort-card-actions > .sort-edit-btn { border-color: var(--info); color: var(--info); }
+  .sort-card-actions > .sort-save-btn { border-color: var(--success); color: var(--success); }
   .sort-card-actions > .sort-review-btn { cursor: pointer; }
   .sort-card-actions > .sort-review-btn.on { border-color: var(--accent); color: var(--accent); }
   .sort-card-actions > .sort-wip-btn.on { border-color: var(--info); color: var(--info); }
@@ -12204,7 +12207,7 @@
       + '<div class="item-body sort-head-body">' + sortHeadBodyHtml(e) + '</div>'
       + body
       + (sortIsCompact(e) ? '' : '<div class="sort-card-actions">'
-      + (failed ? '' : '<button type="button" class="reset-btn" data-act="toggle" data-id="' + escapeHtml(e.id) + '">' + (expanded ? "Save" : "Edit") + '</button>')
+      + (failed ? '' : '<button type="button" class="reset-btn ' + (expanded ? 'sort-save-btn' : 'sort-edit-btn') + '" data-act="toggle" data-id="' + escapeHtml(e.id) + '">' + (expanded ? "Save" : "Edit") + '</button>')
       + (failed ? '' : '<label class="reset-btn sort-review-btn' + (e.review ? ' on' : '') + '"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Review</label>')
       + (failed ? '' : '<label class="reset-btn sort-review-btn sort-wip-btn' + (e.wip ? ' on' : '') + '"><input type="checkbox" data-sortf="wip"' + (e.wip ? ' checked' : '') + '> WIP</label>')
       + (failed ? '' : e.collected

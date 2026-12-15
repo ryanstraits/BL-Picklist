@@ -899,6 +899,8 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Card buttons colored (Jan 3, 2027)** — on a Sort / Collect card, **Edit** has a blue outline, **Save** a green one and
+  **Remove** stays red, so the three that act on the card itself stand apart from Review / WIP / Decision.
 - **Fig links on the opened Sort card (Jan 2, 2027)** — on the opened card (no need to tap Edit) every fig tile in
   "Figs kept" / "Figs needed" has its number as a blue link that opens that fig in Lookup. The Lookup page now
   puts **← Back to Sort List** (or Collection) right at the top, above the search box, and it returns to the same
