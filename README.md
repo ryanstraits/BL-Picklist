@@ -899,6 +899,8 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Sort page top: matching thin bars (Jan 7, 2027)** — "Check a fig list…" is now the same thin, muted bar as "Rates &
+  assumptions" (32px), and the add-a-set box is taller (42px, larger text) so it's clearly the main control.
 - **HTML codes in names fixed (Jan 6, 2027)** — BrickLink sends some text with codes in it (`&#40;` for `(`, `&amp;` for
   `&`); the Sort card's category line ("Icons &#40;Creator Expert…&#41;") showed them raw. Category paths are now
   decoded when they're built (BrickLink's list and Brickset's themes), and the saved list is tidied once on load
