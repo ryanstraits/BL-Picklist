@@ -978,6 +978,11 @@
   .reset-btn.sort-use-mine:disabled { opacity: .6; }
   .sort-file-btn { display: inline-flex; align-items: center; cursor: pointer; }
   .sort-settings summary { cursor: pointer; font-size: 13.5px; font-weight: 600; }
+  /* Green / red tinted action buttons, and a stronger edge on the add-a-set box */
+  .reset-btn.sort-tint-green { background: color-mix(in srgb, var(--success) 16%, transparent); border-color: var(--success); color: var(--success); font-weight: 600; }
+  .reset-btn.sort-tint-red { background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: var(--danger); color: var(--danger); font-weight: 600; }
+  #view-sort-list #sortAddInput { border: 1.5px solid var(--text-secondary); }
+  #view-sort-list #sortAddInput:focus { outline: none; border-color: var(--text); }
   /* "Rates & assumptions" and "Check a fig list" open like block buttons, not text links. */
   #view-sort-list .sort-settings > summary {
     list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box;
@@ -987,6 +992,8 @@
   #view-sort-list .sort-settings > summary::after { content: "›"; font-size: 20px; line-height: 1; color: var(--text-secondary); transition: transform .15s; }
   #view-sort-list .sort-settings[open] > summary::after { transform: rotate(90deg); }
   #view-sort-list .sort-settings > summary:active { background: var(--surface-alt); }
+  #view-sort-list .sort-settings#sortRates > summary { min-height: 32px; padding: 0 12px; background: none; font-size: 12.5px; font-weight: 500; color: var(--text-secondary); }
+  #view-sort-list .sort-settings#sortRates > summary::after { font-size: 17px; }
   .sort-save-status { font-size: 12px; color: var(--text-secondary); min-height: 16px; margin-top: 4px; }
   .item-type-tag.sale-tag {
     color: var(--danger);
@@ -13344,7 +13351,7 @@
   }
 
   function sortSettingsHtml() {
-    return '<details class="sort-settings"><summary>⚙ Rates &amp; assumptions</summary>'
+    return '<details class="sort-settings" id="sortRates"><summary>⚙ Rates &amp; assumptions</summary>'
       + '<div class="inventory-fields">'
       + SORT_SETTING_FIELDS.map(function (f) {
           return '<div class="inventory-field"><label>' + escapeHtml(f.label) + ' <span class="field-hint">(' + escapeHtml(f.suffix) + ')</span></label>'
@@ -13528,9 +13535,9 @@
       + '<div class="manage-inventory-hint">Paste figs (one per line, or comma / tab separated; “x3” or a Qty column for more than one) or import a CSV — e.g. an eBay lot you’re considering. Every set is checked, including Part out and Keep, and shows how its best route would change. Nothing changes until you confirm.</div>'
       + '<textarea id="sortFigListText" class="sort-fig-textarea" rows="5" placeholder="sw0927&#10;sw0100, 2&#10;hp123 x3" autocomplete="off" spellcheck="false">' + escapeHtml(sortFigListText) + '</textarea>'
       + '<div class="sort-out-actions">'
-      + '<button type="button" class="reset-btn" id="sortFigCheckBtn">Check</button>'
+      + '<button type="button" class="reset-btn sort-tint-green" id="sortFigCheckBtn">Check</button>'
       + '<label class="reset-btn sort-file-btn">Import CSV…<input type="file" id="sortFigListFile" accept=".csv,.txt,text/csv,text/plain" hidden></label>'
-      + '<button type="button" class="reset-btn" id="sortFigClearBtn">Clear</button>'
+      + '<button type="button" class="reset-btn sort-tint-red" id="sortFigClearBtn">Clear</button>'
       + '</div>'
       + '<div id="sortFigMatchResult">' + sortFigMatchResultHtml() + '</div></details>';
   }
@@ -13570,15 +13577,15 @@
         + '<div class="set-fig-lookup-intro">' + (sortMode === "collect"
           ? 'The sets you’re keeping. Track what you paid, what each is worth now, and which figs you have.'
           : 'Enter what you paid and each set’s condition, check off the figs you have, and see the best route.') + '</div>'
-        + sortSettingsHtml()
         + '<div class="wanted-manual-add"><div class="wanted-manual-itemno-row">'
         + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Add a set to your collection, e.g. 75192' : 'Add a set by number, e.g. 75192') + '" autocomplete="off">'
-        + '<button type="button" class="reset-btn" id="sortAddBtn">Add</button>'
+        + '<button type="button" class="reset-btn sort-tint-green" id="sortAddBtn">Add</button>'
         + '</div></div>'
         + sortFigMatchPanelHtml()
         + sortThemeDatalistHtml()
         + '<div class="sort-save-status" id="sortSaveStatus">' + escapeHtml(sortSaveStatus) + '</div>'
         + '<div id="sortTally"></div>'
+        + sortSettingsHtml()
         + '<div id="sortListWrap"></div>'
         + '<div id="sortOutputs"></div>';
       renderSortList();
