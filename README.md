@@ -899,6 +899,17 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Wanted / on-order markers on the Sort card (Jan 11, 2027)** — the minifig and manual icons in a card's strip now
+  say where each missing piece stands: **grey** = not sent anywhere, **muted yellow** = on your Wanted list,
+  **white with a small yellow dot** = on order (a lit white icon with no dot is a fig you have). The opened card's
+  "Figs needed" tiles get the same yellow / white outline, and its tooltip reads e.g. "2 of 5 figs · 1 on order ·
+  2 on your Wanted list". Marks are recorded per set (`figsWanted`, `figsOrdered`, `manualWanted`,
+  `manualOrdered`) by every way of adding to Wanted: the card's **Add N missing figs** and new **Add manual to
+  Wanted list** buttons, and the bottom lists' **Add all** buttons (which also leave out whatever a card already
+  added). The workflow for "on order": on the **Want** page, after you've exported / emailed the list and uploaded it
+  to BrickLink, tap **Mark as submitted** — everything from the Sort page that's on the list turns white (it can't
+  tell when you actually buy something; this just says it's on order). **Clear all** warns if some figs are
+  still only yellow, and each card has **Clear Wanted / on-order marks** to put its figs and manual back to grey.
 - **Remove from the Sort list once it's in BrickLink (Jan 10, 2027)** — every set row that came over from the Sort page
   (per-card or bottom send) has a **Remove from the Sort list once it's added to BrickLink** box in Add Inventory.
   It starts unticked and remembers your last choice on this device; the submit confirm says how many will also
