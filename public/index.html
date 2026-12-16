@@ -760,6 +760,8 @@
   .sort-variant.on { background: var(--success); border-color: var(--success); color: #fff; }
   .sort-figbox { margin-top: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
   .sort-figbox-title { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
+  .inventory-sort-remove { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
+  .inventory-sort-remove input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
   .reset-btn.sort-send-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; height: 36px; font-size: 13px; }
   .reset-btn.sort-figwant-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; height: 36px; font-size: 13px; }
   .reset-btn.sort-figwant-btn:disabled { opacity: .65; cursor: default; }
@@ -5871,7 +5873,11 @@
         + '<div class="inventory-field description-field"><label>Description <span class="field-hint">(shown to buyer)</span></label><textarea rows="2" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="description"' + (locked ? ' disabled' : '') + '>' + escapeHtml(row.description) + '</textarea></div>'
         + '<div class="inventory-field remarks-field"><label>Remarks <span class="field-hint">(private, only you see this)</span></label><textarea rows="2" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="remarks"' + (locked ? ' disabled' : '') + '>' + escapeHtml(row.remarks) + '</textarea></div>'
         + '</div>'
+        + (row.fromSortId && !row.removedFromSort && !locked
+          ? '<label class="inventory-sort-remove"><input type="checkbox" class="inv-sort-remove" data-key="' + escapeHtml(row.key) + '"' + (row.removeFromSort ? ' checked' : '') + '> Remove from the Sort list once it’s added to BrickLink</label>'
+          : '')
         + resultHtml
+        + (row.removedFromSort ? '<div class="inventory-row-result success">Removed from your Sort list ✓</div>' : '')
         + '</div>'
         + '<div class="inventory-price-guide-block">'
         + '<div class="price-guide-header-row">'
@@ -5925,6 +5931,14 @@
         var row = findInventoryRow(el.getAttribute("data-key"));
         if (row) row.include = el.checked;
         renderInventoryReview();
+      });
+    });
+
+    inventoryView.querySelectorAll(".inv-sort-remove").forEach(function (el) {
+      el.addEventListener("change", function () {
+        var row = findInventoryRow(el.getAttribute("data-key"));
+        if (row) row.removeFromSort = el.checked;
+        try { window.localStorage.setItem("inventoryRemoveFromSort", el.checked ? "1" : "0"); } catch (err) { /* not remembered */ }
       });
     });
 
@@ -6058,7 +6072,9 @@
     var confirmCountText = toSubmitPieces === toSubmit.length
       ? toSubmit.length + " item" + (toSubmit.length === 1 ? "" : "s")
       : toSubmit.length + " lot" + (toSubmit.length === 1 ? "" : "s") + " (" + toSubmitPieces + " item" + (toSubmitPieces === 1 ? "" : "s") + ")";
-    if (!window.confirm("Add " + confirmCountText + " to your live BrickLink inventory? This makes them visible/purchasable on your store right away.")) return;
+    var alsoRemove = toSubmit.filter(function (r) { return r.fromSortId && r.removeFromSort; }).length;
+    if (!window.confirm("Add " + confirmCountText + " to your live BrickLink inventory? This makes them visible/purchasable on your store right away."
+      + (alsoRemove ? "\n\n" + alsoRemove + " of these will also be removed from your Sort list once BrickLink accepts them." : ""))) return;
 
     inventorySubmitting = true;
     renderInventoryReview();
@@ -6085,6 +6101,17 @@
         var row = findInventoryRow(result.key);
         if (row) row.result = result;
       });
+      // Sets sent over from the Sort page leave its list once they're really in BrickLink (if asked).
+      var gone = [];
+      inventoryRows.forEach(function (r) {
+        if (r.fromSortId && r.removeFromSort && r.result && r.result.success && !r.removedFromSort) { gone.push(r.fromSortId); r.removedFromSort = true; }
+      });
+      if (gone.length && sortList) {
+        sortList = sortList.filter(function (x) { return gone.indexOf(x.id) === -1; });
+        gone.forEach(function (id) { delete sortExpanded[id]; delete sortOpen[id]; });
+        saveSortList();
+        updateSortListBadge();
+      }
     }).catch(function (err) {
       window.alert("Couldn't reach the server to submit these items: " + err.message);
     }).finally(function () {
@@ -12707,7 +12734,7 @@
         plan.hold.push({ label: label, name: e.name || "", missing: missing });
       } else if (e.decision === "asis") {
         // Sold with the figs it has: ready now, no figs to buy or pull.
-        if (e.status === "ready") plan.ready.push({ qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.now.net, listPrice: a.now.net, complete: false, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: a.parts.missingCount, from: e._from });
+        if (e.status === "ready") plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.now.net, listPrice: a.now.net, complete: false, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: a.parts.missingCount, from: e._from });
         else plan.waiting++;
       } else if (e.decision === "set") {
         // Selling complete includes the manual: one to buy per copy without one.
@@ -12753,7 +12780,7 @@
           }
         });
         if (!incomplete && e.status === "ready") {
-          plan.ready.push({ qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.complete.net + a.parts.missingBuy + a.parts.manualCost, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: e._from });
+          plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.complete.net + a.parts.missingBuy + a.parts.manualCost, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: e._from });
         } else {
           plan.waiting++;
         }
@@ -13186,6 +13213,11 @@
   // added twice.
   // Rows for these sets (the shape plan.ready uses) go to Add Inventory for review — nothing
   // reaches BrickLink until you submit there. A set already waiting there isn't added twice.
+  // Remembers the last choice of the "Remove from Sort list once it's added" box on this device.
+  function sortRemoveAfterSendPref() {
+    try { return window.localStorage.getItem("inventoryRemoveFromSort") === "1"; } catch (err) { return false; }
+  }
+
   function sortSendSetsToInventory(list) {
     sortReturnScrollY = window.scrollY;
     sortReturnMode = sortMode;
@@ -13208,6 +13240,8 @@
       row.description = r.desc || row.description;
       row.remarks = r.label + (r.from && r.from.length ? " (figs/manual from " + r.from.join(", ") + ")" : "");
       row.fromSortSet = r.label;
+      row.fromSortId = r.id;
+      row.removeFromSort = sortRemoveAfterSendPref();
       inventoryRows.unshift(row);
     });
     goToInventory(true);
@@ -13229,7 +13263,7 @@
     var a = view ? view.a : analyzeSortEntry(e, sortSettings);
     var missing = a.parts.missingCount, asis = missing > 0 || e.decision === "asis";
     return {
-      label: sortSetLabel(e), setNo: e.setNo, name: e.name || "",
+      id: e.id, label: sortSetLabel(e), setNo: e.setNo, name: e.name || "",
       value: asis ? a.now.net : a.complete.net,
       listPrice: asis ? a.now.net : a.complete.net + a.parts.missingBuy + a.parts.manualCost,
       complete: asis ? false : sortNum(src.completeness) >= 100,

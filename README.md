@@ -899,6 +899,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Remove from the Sort list once it's in BrickLink (Jan 10, 2027)** — every set row that came over from the Sort page
+  (per-card or bottom send) has a **Remove from the Sort list once it's added to BrickLink** box in Add Inventory.
+  It starts unticked and remembers your last choice on this device; the submit confirm says how many will also
+  leave the Sort list. The set is only removed after BrickLink accepts that row (a failed row stays on the Sort
+  list), and the row then shows "Removed from your Sort list ✓".
 - **Send one set to Add Inventory from its card (Jan 9, 2027)** — the card has a green **Send to Add Inventory…**
   button (under the Parts check box) that puts just that set in Add Inventory for review: complete when nothing is
   missing, otherwise as-is with the figs on hand (marked Incomplete, description lists what's missing); a set
