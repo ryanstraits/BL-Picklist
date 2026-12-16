@@ -12716,9 +12716,15 @@
     if (!group) return;
     var r = sortComboResult(group);
     var lines = r.moves.map(function (mv) { return "• " + sortComboMoveText(r, mv); });
-    r.items.forEach(function (it) { lines.push("• " + sortSetLabel(it.entry) + " → " + SORT_ROUTE_NAME[it.clone.decision]); });
+    // A copy that gave something up is parted out — whatever it still has (duplicate figs and all)
+    // is listed singly; the master and any copy that gave nothing keep the route the combine gave them.
+    var donors = r.moves.map(function (mv) { return mv.from; });
+    r.items.forEach(function (it) {
+      var donor = donors.indexOf(it.entry) !== -1;
+      lines.push("• " + sortSetLabel(it.entry) + " → " + (donor ? "Part out (" + sortFigCounts(it.clone).have + " fig" + (sortFigCounts(it.clone).have === 1 ? "" : "s") + " left to list)" : SORT_ROUTE_NAME[it.clone.decision]));
+    });
     if (!window.confirm("Apply this trade?\n\n" + lines.join("\n")
-      + "\n\nThe figs, manual and box really move between these cards, each copy keeps the route shown, and the group is broken up. What you paid for each set isn’t changed.")) return;
+      + "\n\nThe figs, manual and box really move between these cards, the copies that gave something up are set to Part out, and the group is broken up. What you paid for each set isn’t changed.")) return;
     r.items.forEach(function (it) {
       var e = it.entry, c = it.clone;
       (c.figs || []).forEach(function (cf, i) {
@@ -12728,7 +12734,7 @@
         if (cf.variant) ef.variant = cf.variant;
       });
       e.manual = c.manual; e.box = c.box;
-      e.decision = c.decision; e.combo = ""; e.comboLead = false;
+      e.decision = donors.indexOf(e) !== -1 ? "part" : c.decision; e.combo = ""; e.comboLead = false;
       if (e === r.target && c._from && c._from.length) e.tradedFrom = c._from.slice(); // for the listing's remarks
     });
     saveSortList();
