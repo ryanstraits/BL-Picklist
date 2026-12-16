@@ -899,6 +899,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **The send button follows the decision (Jan 14, 2027)** — on a Sort card the last button in the action row now
+  depends on what you've decided: **Sell complete** (once every fig is in hand) or **Sell as-is** → green **Send to
+  Add Inventory…**; **Add to collection** → purple **Add to Collection…**, which moves the set to the Collect page
+  (after the usual confirm). Anything else is a disabled button that says why: *Decide first to send* (no decision),
+  *Waiting on N figs* (Sell complete with figs still missing — tick them in, or switch to Sell as-is), *Part out…* /
+  *Combined…* / *Saved for later* (those go out from the lists at the bottom).
 - **Opened card: compact action row + "Got it" ticks (Jan 13, 2027)** — the buttons that had piled up under the figs
   (add figs / manual to Wanted, clear marks, send to Add Inventory) are one wrapping row of small 28px buttons
   (`+ 2 figs to Wanted`, `+ Manual to Wanted`, `Clear marks`, `Send to Add Inventory…`) — two short lines on a phone

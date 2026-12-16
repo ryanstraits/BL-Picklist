@@ -765,6 +765,7 @@
   .sort-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .reset-btn.sort-quick-btn { flex: 1 1 auto; box-sizing: border-box; height: 28px; padding: 0 10px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; margin: 0; white-space: nowrap; }
   .reset-btn.sort-quick-btn:disabled { opacity: .65; cursor: default; }
+  .reset-btn.sort-tint-purple { background: color-mix(in srgb, var(--purple) 16%, transparent); border-color: var(--purple); color: var(--purple); font-weight: 600; }
   .sort-figgot { position: absolute; top: -5px; left: -5px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--success); background: var(--surface); color: var(--success); font-size: 12px; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 1; }
   .sort-figgot:active { background: var(--success-bg); }
   .sort-figbox-empty { font-size: 12.5px; color: var(--text-secondary); }
@@ -10718,7 +10719,10 @@
   // (prices, figs, what was paid, condition…) with `collected` set, so it drops off
   // the Sort page and its lists and becomes a card on Collect.
   function handleMoveToCollection() {
-    var movers = sortScope().filter(function (e) { return e.decision === "keep"; });
+    sortMoveToCollectionList(sortScope().filter(function (e) { return e.decision === "keep"; }));
+  }
+
+  function sortMoveToCollectionList(movers) {
     if (!movers.length) return;
     if (!window.confirm("Move " + movers.length + " set" + (movers.length === 1 ? "" : "s") + " to the Collection page?\nThey leave the Sort list (you can move one back from its card)."
       + "\n\n" + movers.map(function (e) { return "• " + sortSetLabel(e) + (e.name ? " " + e.name : ""); }).join("\n"))) return;
@@ -11779,7 +11783,22 @@
       if (sortHasWantedMarks(e)) btns.push('<button type="button" class="reset-btn sort-quick-btn sort-wantclear-btn" data-act="wantclear" data-id="' + id + '" title="Put this set\u2019s figs and manual back to grey">Clear marks</button>');
     }
     if (!e.collected && (e.status === "ready" || (e.figs && e.figs.length))) {
-      btns.push('<button type="button" class="reset-btn sort-tint-green sort-quick-btn sort-send-btn" data-act="sendinv" data-id="' + id + '">Send to Add Inventory…</button>');
+      // The send button follows the decision: Sell complete / Sell as-is → Add Inventory (green);
+      // Add to collection → the Collection page (purple); anything else has to be decided first.
+      var dec = e.decision || "", fc = sortFigStatusCounts(shown), lacking = fc.need - fc.have;
+      if (dec === "keep") {
+        btns.push('<button type="button" class="reset-btn sort-tint-purple sort-quick-btn" data-act="tocollect" data-id="' + id + '">Add to Collection…</button>');
+      } else if (dec === "asis" || (dec === "set" && lacking <= 0)) {
+        btns.push('<button type="button" class="reset-btn sort-tint-green sort-quick-btn sort-send-btn" data-act="sendinv" data-id="' + id + '">Send to Add Inventory…</button>');
+      } else if (dec === "set") {
+        btns.push('<button type="button" class="reset-btn sort-quick-btn sort-send-btn" disabled title="Sell complete needs every fig — mark them in hand, or change the decision to Sell as-is">Waiting on ' + lacking + ' fig' + (lacking === 1 ? '' : 's') + '</button>');
+      } else {
+        var why = dec === "part" ? ['Part out: figs go from the list below', 'A part-out sends its figs, not the set — use “Send figs to Add Inventory” in the lists below']
+          : dec === "combine" ? ['Combined: send from the list below', 'Combined sets are sent from the “Ready to sell” list below']
+          : dec === "hold" ? ['Saved for later', 'Change the decision to Sell complete, Sell as-is or Add to collection to send this set on']
+          : ['Decide first to send', 'Choose Sell complete, Sell as-is or Add to collection to send this set on'];
+        btns.push('<button type="button" class="reset-btn sort-quick-btn sort-send-btn" disabled title="' + why[1] + '">' + why[0] + '</button>');
+      }
     }
     return btns.length ? '<div class="sort-quick">' + btns.join("") + '</div>' : '';
   }
@@ -13998,7 +14017,12 @@
       if (!e) return;
       if (act === "sendinv") {
         var se = sortFindEntry(t.getAttribute("data-id"));
-        if (se) sortSendSetsToInventory([sortReadyRowFor(se)]);
+        if (se && (se.decision === "set" || se.decision === "asis")) sortSendSetsToInventory([sortReadyRowFor(se)]);
+        return;
+      }
+      if (act === "tocollect") {
+        var ke = sortFindEntry(t.getAttribute("data-id"));
+        if (ke && ke.decision === "keep") sortMoveToCollectionList([ke]);
         return;
       }
       if (act === "figgot") {
