@@ -10131,7 +10131,7 @@
     var names = [];
     var id = categoryId;
     for (var guard = 0; id && cats[id] && guard < 12; guard++) {
-      names.unshift(cats[id].name);
+      names.unshift(decodeHtmlEntities(cats[id].name)); // BrickLink sends "&#40;" etc.
       id = cats[id].parentId;
     }
     return names;
@@ -10205,6 +10205,19 @@
       fetchJSON("/api/pick-state?key=sortSettings"),
     ]).then(function (res) {
       var list = Array.isArray(res[0]) ? res[0] : [];
+      // Names saved with their HTML codes still in ("&#40;", "&amp;") are tidied once, here.
+      var tidied = false;
+      var tidy = function (o, k) {
+        if (o && typeof o[k] === "string" && o[k].indexOf("&") !== -1) {
+          var d = decodeHtmlEntities(o[k]);
+          if (d !== o[k]) { o[k] = d; tidied = true; }
+        }
+      };
+      list.forEach(function (e) {
+        tidy(e, "name"); tidy(e, "categoryPath");
+        (e.figs || []).forEach(function (f) { tidy(f, "name"); (f.alts || []).forEach(function (a) { tidy(a, "name"); }); });
+      });
+      if (tidied) setTimeout(function () { saveSortList(); }, 0);
       list.forEach(function (e) {
         // A price fetch that was cut off by a reload can't be resumed.
         if (e.status === "loading") { e.status = "error"; e.error = "Price fetch was interrupted — tap Refresh prices."; }
@@ -11159,7 +11172,7 @@
     if (!(e.setWeightG > 0) && b.weightG > 0) e.setWeightG = b.weightG;
     if (!(e.pieces > 0) && b.pieces > 0) e.pieces = b.pieces;
     var names = [];
-    [b.themeGroup, b.theme, b.subtheme].forEach(function (n) { if (n && names.indexOf(n) === -1) names.push(n); });
+    [b.themeGroup, b.theme, b.subtheme].forEach(function (n) { n = decodeHtmlEntities(n); if (n && names.indexOf(n) === -1) names.push(n); });
     if (names.length) {
       if (!e.categoryPath) e.categoryPath = names.join(" › ");
       if (e.themeAuto) e.theme = sortGuessTheme(names);
@@ -11751,7 +11764,7 @@
       + '</div>'
       + sortComboNoteHtml(e)
       + (e.needsBL ? '<div class="sort-desc sort-needs-bl">Needs BrickLink data — ' + (e.bs || (e.figs || []).some(function (f) { return f.rb; }) ? 'from Brickset / Rebrickable, prices by hand' : 'filled in by hand') + '</div>' : '')
-      + (e.categoryPath ? '<div class="sort-desc">' + escapeHtml(e.categoryPath) + '</div>' : '')
+      + (e.categoryPath ? '<div class="sort-desc">' + escapeHtml(decodeHtmlEntities(e.categoryPath)) + '</div>' : '')
       + '<div class="sort-name-row' + (view && view.donor ? ' sort-dim' : '') + '"><div class="item-name">' + escapeHtml(e.name || (e.needsBL ? "(no name yet)" : "(name loading…)")) + '</div>'
       + (sortExpanded[e.id] || (e.status === "error" && !(e.figs && e.figs.length)) ? ''
         : '<button type="button" class="sort-caret" data-act="open" data-id="' + escapeHtml(e.id) + '" aria-label="' + (sortOpen[e.id] ? 'Show less' : 'Show full card') + '">' + (sortOpen[e.id] ? '▴' : '▾') + '</button>')
