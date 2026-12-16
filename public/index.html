@@ -760,6 +760,8 @@
   .sort-variant.on { background: var(--success); border-color: var(--success); color: #fff; }
   .sort-figbox { margin-top: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
   .sort-figbox-title { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
+  .reset-btn.sort-figwant-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; height: 36px; font-size: 13px; }
+  .reset-btn.sort-figwant-btn:disabled { opacity: .65; cursor: default; }
   .sort-figbox-empty { font-size: 12.5px; color: var(--text-secondary); }
   .sort-figgrid { display: flex; flex-wrap: wrap; gap: 10px 8px; }
   .sort-figtile { width: 62px; text-align: center; }
@@ -11630,6 +11632,23 @@
       + '<div class="sort-figtile-cost' + (override ? ' override' : '') + '"' + (override ? ' title="Your cost"' : '') + '>' + (price > 0 ? sortMoney(price) : '—') + '</div>'
       + '</div>';
   }
+  // The figs a set still lacks, lot by lot, and how many of them haven't been put on the
+  // Wanted list from this card yet (so pressing the button twice never doubles up). The
+  // Sort page's "Figs to buy" list at the bottom leaves out whatever was added from here.
+  function sortMissingFigsFor(x) {
+    var sent = x.figsWanted || {}, out = { lots: [], pieces: 0, addPieces: 0 };
+    (x.figs || []).forEach(function (f) {
+      var qty = f.qty || 1, miss = qty - sortClamp(f.have || 0, 0, qty);
+      if (miss <= 0) return;
+      var tf = sortFigBuyTarget(f, sortFigUnit(f)).fig;
+      if (tf.rb) return; // Rebrickable-only: no BrickLink number to want yet
+      var add = Math.max(0, miss - (sent[tf.itemNo] || 0));
+      out.lots.push({ fig: tf, miss: miss, add: add });
+      out.pieces += miss; out.addPieces += add;
+    });
+    return out;
+  }
+
   function sortFigBoxesHtml(e) {
     var figs = (e.figs || []).slice().sort(function (x, y) { return sortFigUnitValue(y) - sortFigUnitValue(x); });
     if (!figs.length) return "";
@@ -11645,13 +11664,18 @@
         neededN += qty - have;
       }
     });
-    var box = function (title, count, tiles, empty) {
+    var box = function (title, count, tiles, empty, extra) {
       return '<div class="sort-figbox"><div class="sort-figbox-title">' + title + ' (' + count + ')</div>'
         + (tiles.length ? '<div class="sort-figgrid">' + tiles.join("") + '</div>' : '<div class="sort-figbox-empty">' + empty + '</div>')
-        + '</div>';
+        + (extra || '') + '</div>';
     };
+    var mf = sortMissingFigsFor(e), want = '';
+    if (mf.lots.length) {
+      want = '<button type="button" class="reset-btn sort-tint-green sort-figwant-btn" data-act="figwant" data-id="' + escapeHtml(e.id) + '"' + (mf.addPieces === 0 ? ' disabled' : '') + '>'
+        + (mf.addPieces === 0 ? 'Missing figs are on the Wanted list ✓' : 'Add ' + mf.addPieces + ' missing fig' + (mf.addPieces === 1 ? '' : 's') + ' to Wanted list') + '</button>';
+    }
     return box("Figs kept", keptN, kept, "None checked off yet.")
-      + box("Figs needed", neededN, needed, "None — every fig is accounted for.");
+      + box("Figs needed", neededN, needed, "None — every fig is accounted for.", want);
   }
 
   function sortFrontHtml(e, a, shown, shownA) {
@@ -12635,7 +12659,7 @@
   }
 
   function sortPlan() {
-    var plan = { ready: [], waiting: 0, buy: [], manuals: [], pull: [], bulk: [], hold: [], keep: [], decided: 0 };
+    var plan = { ready: [], waiting: 0, buy: [], manuals: [], pull: [], bulk: [], hold: [], keep: [], decided: 0, fromCards: 0 };
     var manualMap = {};
     var buyMap = {}, pullMap = {}, pools = {};
     function bump(map, f, label) {
@@ -12666,6 +12690,7 @@
       var label = sortSetLabel(e);
       var a = analyzeSortEntry(e, sortSettings);
       var figs = e.figs || [];
+      var sentLeft = Object.assign({}, e.figsWanted || {}); // figs already put on the Wanted list from this set's card
       if (e.decision === "hold") {
         // Kept as is, waiting for a missing fig to turn up in some future lot.
         var missing = [];
@@ -12697,6 +12722,7 @@
           var pool = pools[f.itemNo] || (pools[f.itemNo] = { own: sortOwnFigUnits(f.itemNo), free: 0, live: 0 });
           for (var i = 0; i < miss; i++) {
             if (f.buyCost > 0) {
+              if (sentLeft[tgt.fig.itemNo] > 0) { sentLeft[tgt.fig.itemNo]--; plan.fromCards++; continue; }
               var own = bump(buyMap, tgt.fig, label);
               own.qty++;
               own.total += f.buyCost;
@@ -12711,6 +12737,8 @@
             if (livePrice !== undefined && !(buyPrice > 0 && buyPrice < livePrice)) {
               pool.live++;
               bump(pullMap, f, label).live.push(livePrice);
+            } else if (sentLeft[tgt.fig.itemNo] > 0) {
+              sentLeft[tgt.fig.itemNo]--; plan.fromCards++;
             } else {
               var b = bump(buyMap, tgt.fig, label);
               b.qty++;
@@ -12905,6 +12933,9 @@
       html += '<button type="button" class="reset-btn sort-out-btn" id="sortBuyWantedBtn"' + (added ? ' disabled' : '') + '>'
         + (added ? 'Added to Wanted ✓' : 'Add all to Wanted list') + '</button>';
     } else html += '<div class="sort-out-sub">Nothing to buy.</div>';
+    if (plan.fromCards > 0) {
+      html += '<div class="sort-out-sub">' + plan.fromCards + ' fig' + (plan.fromCards === 1 ? '' : 's') + ' already added to Wanted from their own set cards aren’t listed here.</div>';
+    }
     // Manuals to buy
     var manualQty = plan.manuals.reduce(function (n, r) { return n + r.qty; }, 0);
     html += '<h3 class="sort-out-title" id="sortOutManuals">Manuals to buy (' + manualQty + (sortManualTotal(plan) > 0 ? ' · ' + sortMoney(sortManualTotal(plan)) : '') + ')' + sortUpLinkHtml() + '</h3>';
@@ -13719,6 +13750,24 @@
       }
       var e = sortFindEntry(t.getAttribute("data-id"));
       if (!e) return;
+      if (act === "figwant") {
+        // Put this set's missing figs on the Wanted list; the bottom "Figs to buy" list then leaves them out.
+        var fview = sortComboViewOf(e), fsrc = fview ? fview.clone : e;
+        var mf = sortMissingFigsFor(fsrc);
+        if (!mf.addPieces) return;
+        var addLots = mf.lots.filter(function (l) { return l.add > 0; });
+        if (!window.confirm("Add " + mf.addPieces + " missing fig" + (mf.addPieces === 1 ? "" : "s") + " (" + addLots.length + " lot" + (addLots.length === 1 ? "" : "s") + ") for " + sortSetLabel(e) + " to your Wanted list?")) return;
+        var flabel = sortSetLabel(e) + (e.name ? " " + decodeHtmlEntities(e.name) : "");
+        if (!e.figsWanted) e.figsWanted = {};
+        addLots.forEach(function (l) {
+          addToWantedListBank({ type: "MINIFIG", itemNo: l.fig.itemNo, colorId: 0, name: decodeHtmlEntities(l.fig.name || ""), quantity: l.add }, flabel);
+          e.figsWanted[l.fig.itemNo] = (e.figsWanted[l.fig.itemNo] || 0) + l.add;
+        });
+        saveSortList();
+        patchSortCard(e.id, true);
+        renderSortOutputs();
+        return;
+      }
       if (act === "lookup") {
         // Open this set in Lookup, with a button there to come back here.
         sortReturnScrollY = window.scrollY;

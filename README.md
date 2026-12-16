@@ -899,6 +899,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Add one set's missing figs to Wanted (Jan 8, 2027)** — in the opened card's **Figs needed** box there's an
+  **Add N missing figs to Wanted list** button (asks first; each lot goes on the Wanted list as a minifig labeled
+  with the set; Rebrickable-only figs without a BrickLink number are skipped). It remembers what it sent on the set
+  (`figsWanted`: fig → pieces), so pressing it again — or after finding a few — never doubles up. The overall
+  **Figs to buy** list at the bottom still has its **Add all to Wanted list** button, but now leaves out whatever
+  was added from a card (with a line saying how many), so the total and the Wanted list stay in step.
 - **Sort page top: matching thin bars (Jan 7, 2027)** — "Check a fig list…" is now the same thin, muted bar as "Rates &
   assumptions" (32px), and the add-a-set box is taller (42px, larger text) so it's clearly the main control.
 - **HTML codes in names fixed (Jan 6, 2027)** — BrickLink sends some text with codes in it (`&#40;` for `(`, `&amp;` for
