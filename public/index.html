@@ -762,9 +762,11 @@
   .sort-figbox-title { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
   .inventory-sort-remove { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--text-secondary); cursor: pointer; }
   .inventory-sort-remove input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-  .reset-btn.sort-send-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; height: 36px; font-size: 13px; }
-  .reset-btn.sort-figwant-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; height: 36px; font-size: 13px; }
-  .reset-btn.sort-figwant-btn:disabled { opacity: .65; cursor: default; }
+  .sort-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .reset-btn.sort-quick-btn { flex: 1 1 auto; box-sizing: border-box; height: 28px; padding: 0 10px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; margin: 0; white-space: nowrap; }
+  .reset-btn.sort-quick-btn:disabled { opacity: .65; cursor: default; }
+  .sort-figgot { position: absolute; top: -5px; left: -5px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--success); background: var(--surface); color: var(--success); font-size: 12px; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 1; }
+  .sort-figgot:active { background: var(--success-bg); }
   .sort-figbox-empty { font-size: 12.5px; color: var(--text-secondary); }
   .sort-figgrid { display: flex; flex-wrap: wrap; gap: 10px 8px; }
   .sort-figtile { width: 62px; text-align: center; }
@@ -819,7 +821,6 @@
   .sort-figtile.ordered .item-thumb { box-shadow: 0 0 0 2px var(--text); border-radius: 8px; }
   .sort-figtile.wanted .sort-figtile-no { color: var(--onlist); }
   .sort-figtile.ordered .sort-figtile-no { color: var(--text); font-weight: 700; }
-  .reset-btn.sort-wantclear-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; height: 32px; font-size: 12.5px; }
   :root { --onlist: color-mix(in srgb, var(--warning) 80%, var(--text-secondary)); }
   .sort-ic-figs { display: inline-flex; align-items: center; gap: 1px; margin-left: 2px; }
   .sort-ic-more { font-size: 11px; color: var(--text-secondary); margin-left: 2px; }
@@ -11687,10 +11688,12 @@
   // price: what one costs — the average of the 25 cheapest US listings
   // (sortFigBuyEstimate), or the price typed into the fig's cost box in the
   // edit view, which takes precedence (override).
-  function sortFigTileHtml(f, n, price, override, status) {
+  function sortFigTileHtml(f, n, price, override, status, got) {
     return '<div class="sort-figtile' + (status ? ' ' + status : '') + '"' + (status === 'ordered' ? ' title="On order — the Wanted list was submitted"' : status === 'wanted' ? ' title="On your Wanted list"' : '') + '>'
       + '<div class="item-thumb">' + sortFigThumb(f)
-      + (n > 1 ? '<span class="qty-chip multi">' + n + '</span>' : '') + '</div>'
+      + (n > 1 ? '<span class="qty-chip multi">' + n + '</span>' : '')
+      + (got ? '<button type="button" class="sort-figgot" data-act="figgot" data-id="' + escapeHtml(got.id) + '" data-fig="' + escapeHtml(got.fig) + '" title="Got it — mark one as in hand" aria-label="Got it — mark one ' + escapeHtml(got.fig) + ' as in hand">✓</button>' : '')
+      + '</div>'
       // The fig number is a link into Lookup (not for Rebrickable-only figs, which have no
       // BrickLink number yet).
       + (f.rb ? '<div class="sort-figtile-no mono">' + escapeHtml(f.itemNo) + '</div>'
@@ -11734,13 +11737,6 @@
     return out;
   }
 
-  // The set's manual: add it to the Wanted list from the card (only while it has none).
-  function sortManualWantHtml(e) {
-    if (sortNum(e.manual) > 0) return '';
-    var label = e.manualOrdered ? 'Manual on order ✓' : e.manualWanted ? 'Manual is on the Wanted list ✓' : 'Add manual to Wanted list';
-    return '<button type="button" class="reset-btn sort-tint-green sort-figwant-btn" data-act="manualwant" data-id="' + escapeHtml(e.id) + '"' + (e.manualWanted ? ' disabled' : '') + '>' + label + '</button>';
-  }
-
   function sortFigBoxesHtml(e) {
     var figs = (e.figs || []).slice().sort(function (x, y) { return sortFigUnitValue(y) - sortFigUnitValue(x); });
     if (!figs.length) return "";
@@ -11754,7 +11750,7 @@
         var mine = f.buyCost > 0, miss0 = qty - have;
         var sent0 = tgt.fig.rb ? 0 : Math.min(miss0, (e.figsWanted || {})[tgt.fig.itemNo] || 0);
         var ord0 = Math.min(sent0, (e.figsOrdered || {})[tgt.fig.itemNo] || 0);
-        needed.push(sortFigTileHtml(tgt.fig, miss0, mine ? f.buyCost : tgt.price, mine, sent0 >= miss0 && ord0 >= miss0 ? 'ordered' : sent0 > 0 ? 'wanted' : ''));
+        needed.push(sortFigTileHtml(tgt.fig, miss0, mine ? f.buyCost : tgt.price, mine, sent0 >= miss0 && ord0 >= miss0 ? 'ordered' : sent0 > 0 ? 'wanted' : '', { id: e.id, fig: f.itemNo }));
         neededN += miss0;
       }
     });
@@ -11763,16 +11759,29 @@
         + (tiles.length ? '<div class="sort-figgrid">' + tiles.join("") + '</div>' : '<div class="sort-figbox-empty">' + empty + '</div>')
         + (extra || '') + '</div>';
     };
-    var mf = sortMissingFigsFor(e), want = '';
-    if (mf.lots.length) {
-      want = '<button type="button" class="reset-btn sort-tint-green sort-figwant-btn" data-act="figwant" data-id="' + escapeHtml(e.id) + '"' + (mf.addPieces === 0 ? ' disabled' : '') + '>'
-        + (mf.addPieces === 0 ? 'Missing figs are on the Wanted list ✓' : 'Add ' + mf.addPieces + ' missing fig' + (mf.addPieces === 1 ? '' : 's') + ' to Wanted list') + '</button>';
-    }
-    var marks = sortHasWantedMarks(e)
-      ? '<button type="button" class="reset-btn sort-wantclear-btn" data-act="wantclear" data-id="' + escapeHtml(e.id) + '">Clear Wanted / on-order marks</button>' : '';
     return box("Figs kept", keptN, kept, "None checked off yet.")
-      + box("Figs needed", neededN, needed, "None — every fig is accounted for.", want)
-      + sortManualWantHtml(e) + marks;
+      + box("Figs needed", neededN, needed, "None — every fig is accounted for.");
+  }
+
+  // One compact row of actions under the figs: Wanted list (figs / manual), clear marks, send to Add Inventory.
+  function sortQuickRowHtml(e, shown) {
+    var id = escapeHtml(e.id), btns = [];
+    if (!sortExpanded[e.id]) {
+      var mf = sortMissingFigsFor(shown);
+      if (mf.lots.length) {
+        btns.push('<button type="button" class="reset-btn sort-tint-green sort-quick-btn sort-figwant-btn" data-act="figwant" data-id="' + id + '"' + (mf.addPieces === 0 ? ' disabled' : '') + '>'
+          + (mf.addPieces === 0 ? 'Figs on Wanted ✓' : '+ ' + mf.addPieces + ' fig' + (mf.addPieces === 1 ? '' : 's') + ' to Wanted') + '</button>');
+      }
+      if (sortNum(shown.manual) === 0) {
+        btns.push('<button type="button" class="reset-btn sort-tint-green sort-quick-btn" data-act="manualwant" data-id="' + id + '"' + (e.manualWanted ? ' disabled' : '') + '>'
+          + (e.manualOrdered ? 'Manual on order ✓' : e.manualWanted ? 'Manual on Wanted ✓' : '+ Manual to Wanted') + '</button>');
+      }
+      if (sortHasWantedMarks(e)) btns.push('<button type="button" class="reset-btn sort-quick-btn sort-wantclear-btn" data-act="wantclear" data-id="' + id + '" title="Put this set\u2019s figs and manual back to grey">Clear marks</button>');
+    }
+    if (!e.collected && (e.status === "ready" || (e.figs && e.figs.length))) {
+      btns.push('<button type="button" class="reset-btn sort-tint-green sort-quick-btn sort-send-btn" data-act="sendinv" data-id="' + id + '">Send to Add Inventory…</button>');
+    }
+    return btns.length ? '<div class="sort-quick">' + btns.join("") + '</div>' : '';
   }
 
   function sortFrontHtml(e, a, shown, shownA) {
@@ -11789,8 +11798,8 @@
       }).join("") + '</div>'
       + (e.collected ? '' : sortWhyHtml(e, a) + sortComboHtml(e))
       + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown))
-      + sortPartsBoxHtml(e)
-      + sortSendBoxHtml(e);
+      + sortQuickRowHtml(e, shown)
+      + sortPartsBoxHtml(e);
   }
 
   function sortComboNoteHtml(e) {
@@ -13352,11 +13361,6 @@
     };
   }
 
-  function sortSendBoxHtml(e) {
-    if (e.collected || !(e.status === "ready" || (e.figs && e.figs.length))) return "";
-    return '<button type="button" class="reset-btn sort-tint-green sort-send-btn" data-act="sendinv" data-id="' + escapeHtml(e.id) + '">Send to Add Inventory…</button>';
-  }
-
   // Figs from the sets going to bulk, as rows waiting in Add Inventory for
   // Ryan to review (price, condition, description) — nothing reaches
   // BrickLink until he submits there. Figs already handed over aren't added
@@ -13995,6 +13999,16 @@
       if (act === "sendinv") {
         var se = sortFindEntry(t.getAttribute("data-id"));
         if (se) sortSendSetsToInventory([sortReadyRowFor(se)]);
+        return;
+      }
+      if (act === "figgot") {
+        var ge = sortFindEntry(t.getAttribute("data-id"));
+        var gf = ge && (ge.figs || []).filter(function (f) { return f.itemNo === t.getAttribute("data-fig"); })[0];
+        if (!gf) return;
+        gf.have = sortClamp((gf.have || 0) + 1, 0, gf.qty || 1);
+        saveSortList();
+        patchSortCard(ge.id, true);
+        renderSortOutputs();
         return;
       }
       if (act === "manualwant") {

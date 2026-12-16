@@ -899,6 +899,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Opened card: compact action row + "Got it" ticks (Jan 13, 2027)** — the buttons that had piled up under the figs
+  (add figs / manual to Wanted, clear marks, send to Add Inventory) are one wrapping row of small 28px buttons
+  (`+ 2 figs to Wanted`, `+ Manual to Wanted`, `Clear marks`, `Send to Add Inventory…`) — two short lines on a phone
+  instead of four tall ones. Each tile in **Figs needed** has a small green ✓ on its corner: tap it when a fig
+  arrives to mark one piece in hand (a 2-piece lot takes two taps); the fig turns plain white and the ✓ goes away
+  once the lot is complete — no need to open Edit.
 - **Match to Wanted list (Jan 12, 2027)** — figs and manuals that were already on the Wanted list before the Sort page
   tracked it (a Lookup tap, an import, an earlier bulk add) get their yellow marks from one green **Match to Wanted
   list** button in the summary's Jump to row. It reads the Wanted list and, for each set here that still lacks a fig
