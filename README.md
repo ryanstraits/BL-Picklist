@@ -904,8 +904,8 @@ Token Secret as sensitive as an API key that can move money.
   card, replacing the old disabled one, and in the bottom *Combined sets* row beside *Break up*). It asks first, listing
   each move and each copy's route, then makes it real: figs (and their condition / version), the manual and the box
   actually move between the saved sets, the master gets the route the combine gave it (Sell complete / Sell as-is),
-  every copy that gave something up is set to **Part out** (whatever it still holds, duplicate figs included, goes on
-  the part-out lists), and the group is broken up — so each card is ordinary again and the master can **Send to Add Inventory**
+  every other copy in the group — even one that gave nothing — is set to **Part out** (whatever it still holds,
+  duplicate figs included, goes on the part-out lists; you can take pieces off it for the master first), and the group is broken up — so each card is ordinary again and the master can **Send to Add Inventory**
   from its own card. What was paid for each set is left alone. The master keeps a `tradedFrom` note, so its listing's
   remarks still say "(figs/manual from 75192-1_SW)".
 - **The send button follows the decision (Jan 14, 2027)** — on a Sort card the last button in the action row now
