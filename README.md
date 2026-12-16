@@ -899,6 +899,13 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Send one set to Add Inventory from its card (Jan 9, 2027)** — the card has a green **Send to Add Inventory…**
+  button (under the Parts check box) that puts just that set in Add Inventory for review: complete when nothing is
+  missing, otherwise as-is with the figs on hand (marked Incomplete, description lists what's missing); a set
+  already waiting there isn't added twice. The bottom lists' sends (ready sets, figs from part-outs) are unchanged
+  — they don't remove anything from the Sort list; a set leaves it only with its own **Remove** button or
+  **Move these … to the Collection page…**. Add Inventory now has **← Back to Sort List** (back to the same
+  spot) when you arrive from any of these sends.
 - **Add one set's missing figs to Wanted (Jan 8, 2027)** — in the opened card's **Figs needed** box there's an
   **Add N missing figs to Wanted list** button (asks first; each lot goes on the Wanted list as a minifig labeled
   with the set; Rebrickable-only figs without a BrickLink number are skipped). It remembers what it sent on the set

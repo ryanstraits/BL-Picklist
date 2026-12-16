@@ -760,6 +760,7 @@
   .sort-variant.on { background: var(--success); border-color: var(--success); color: #fff; }
   .sort-figbox { margin-top: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); }
   .sort-figbox-title { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 8px; }
+  .reset-btn.sort-send-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; height: 36px; font-size: 13px; }
   .reset-btn.sort-figwant-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; height: 36px; font-size: 13px; }
   .reset-btn.sort-figwant-btn:disabled { opacity: .65; cursor: default; }
   .sort-figbox-empty { font-size: 12.5px; color: var(--text-secondary); }
@@ -5327,8 +5328,11 @@
   var inventoryManualDraft = null;
   var inventoryManualLookupSeq = 0;
 
+  // True while the Add Inventory screen was opened from the Sort page (so Back returns there).
+  var inventoryCameFromSort = false;
   function inventoryBackHtml() {
-    return '<button type="button" class="reset-btn set-fig-back-btn inventory-back-btn" id="inventoryBackBtn">← Back to Manage Inventory</button>';
+    return '<button type="button" class="reset-btn set-fig-back-btn inventory-back-btn" id="inventoryBackBtn">← Back to '
+      + (inventoryCameFromSort ? (sortReturnMode === "collect" ? 'Collection' : 'Sort List') : 'Manage Inventory') + '</button>';
   }
 
   function renderInventoryView() {
@@ -9815,7 +9819,8 @@
     renderOrdersList();
   }
 
-  function goToInventory() {
+  function goToInventory(fromSort) {
+    if (fromSort) inventoryCameFromSort = true;
     currentView = "inventory";
     ordersView.classList.add("hidden");
     orderView.classList.add("hidden");
@@ -11692,7 +11697,8 @@
       }).join("") + '</div>'
       + (e.collected ? '' : sortWhyHtml(e, a) + sortComboHtml(e))
       + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown))
-      + sortPartsBoxHtml(e);
+      + sortPartsBoxHtml(e)
+      + sortSendBoxHtml(e);
   }
 
   function sortComboNoteHtml(e) {
@@ -13178,15 +13184,17 @@
   // description written from its Sort entry (sortSetDescription) and the sort
   // ID (e.g. 75342-3_SW) in the private remarks. A set already handed over isn't
   // added twice.
-  function handleSortReadyToInventory() {
-    var plan = sortPlan();
-    if (!plan.ready.length) return;
+  // Rows for these sets (the shape plan.ready uses) go to Add Inventory for review — nothing
+  // reaches BrickLink until you submit there. A set already waiting there isn't added twice.
+  function sortSendSetsToInventory(list) {
+    sortReturnScrollY = window.scrollY;
+    sortReturnMode = sortMode;
     var waiting = {};
     (inventoryRows || []).forEach(function (r) { if (r.fromSortSet) waiting[r.fromSortSet] = true; });
-    var fresh = plan.ready.filter(function (r) { return !waiting[r.label]; });
+    var fresh = list.filter(function (r) { return !waiting[r.label]; });
     if (!fresh.length) {
       window.alert("Those sets are already waiting in Add Inventory.");
-      goToInventory();
+      goToInventory(true);
       return;
     }
     if (!window.confirm("Add " + fresh.length + " set" + (fresh.length === 1 ? "" : "s") + " to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
@@ -13202,10 +13210,36 @@
       row.fromSortSet = r.label;
       inventoryRows.unshift(row);
     });
-    goToInventory();
+    goToInventory(true);
     ensureManageInventoryLoaded().then(function () {
       if (currentView === "inventory") patchItemStockCounts(inventoryView);
     }).catch(function () { /* lines just stay blank */ });
+  }
+
+  function handleSortReadyToInventory() {
+    var plan = sortPlan();
+    if (!plan.ready.length) return;
+    sortSendSetsToInventory(plan.ready);
+  }
+
+  // One set, from its own card. Listed as it stands: complete when nothing is missing,
+  // otherwise as-is with the figs on hand (the description says what's missing).
+  function sortReadyRowFor(e) {
+    var view = sortComboViewOf(e), src = view ? view.clone : e;
+    var a = view ? view.a : analyzeSortEntry(e, sortSettings);
+    var missing = a.parts.missingCount, asis = missing > 0 || e.decision === "asis";
+    return {
+      label: sortSetLabel(e), setNo: e.setNo, name: e.name || "",
+      value: asis ? a.now.net : a.complete.net,
+      listPrice: asis ? a.now.net : a.complete.net + a.parts.missingBuy + a.parts.manualCost,
+      complete: asis ? false : sortNum(src.completeness) >= 100,
+      desc: sortSetDescription(src), paid: a.paidKnown ? a.paid : null, asis: asis ? missing : 0, from: src._from,
+    };
+  }
+
+  function sortSendBoxHtml(e) {
+    if (e.collected || !(e.status === "ready" || (e.figs && e.figs.length))) return "";
+    return '<button type="button" class="reset-btn sort-tint-green sort-send-btn" data-act="sendinv" data-id="' + escapeHtml(e.id) + '">Send to Add Inventory…</button>';
   }
 
   // Figs from the sets going to bulk, as rows waiting in Add Inventory for
@@ -13213,6 +13247,8 @@
   // BrickLink until he submits there. Figs already handed over aren't added
   // twice.
   function handleSortToInventory() {
+    sortReturnScrollY = window.scrollY;
+    sortReturnMode = sortMode;
     var plan = sortPlan();
     var byFig = {};
     plan.bulk.forEach(function (b) {
@@ -13227,7 +13263,7 @@
     var fresh = Object.keys(byFig).filter(function (k) { return !waiting[k]; }).map(function (k) { return byFig[k]; });
     if (!fresh.length) {
       window.alert("Those figs are already waiting in Add Inventory.");
-      goToInventory();
+      goToInventory(true);
       return;
     }
     var pieces = fresh.reduce(function (n, f) { return n + f.qty; }, 0);
@@ -13241,7 +13277,7 @@
       row.fromSort = true;
       inventoryRows.unshift(row);
     });
-    goToInventory();
+    goToInventory(true);
     ensureManageInventoryLoaded().then(function () {
       if (currentView === "inventory") patchItemStockCounts(inventoryView);
     }).catch(function () { /* lines just stay blank */ });
@@ -13750,6 +13786,11 @@
       }
       var e = sortFindEntry(t.getAttribute("data-id"));
       if (!e) return;
+      if (act === "sendinv") {
+        var se = sortFindEntry(t.getAttribute("data-id"));
+        if (se) sortSendSetsToInventory([sortReadyRowFor(se)]);
+        return;
+      }
       if (act === "figwant") {
         // Put this set's missing figs on the Wanted list; the bottom "Figs to buy" list then leaves them out.
         var fview = sortComboViewOf(e), fsrc = fview ? fview.clone : e;
@@ -14027,11 +14068,17 @@
   // the Add to inventory button is redrawn with every Manage result list, so it is
   // handled from the page
   manageInventoryView.addEventListener("click", function (ev) {
-    if (ev.target.closest(".manage-add-btn")) goToInventory();
+    if (ev.target.closest(".manage-add-btn")) { inventoryCameFromSort = false; goToInventory(); }
   });
   // ← Back to Manage Inventory, on both Add Inventory screens
   inventoryView.addEventListener("click", function (ev) {
-    if (ev.target.closest("#inventoryBackBtn")) goToManageInventoryFresh();
+    if (ev.target.closest("#inventoryBackBtn")) {
+      if (inventoryCameFromSort) {
+        inventoryCameFromSort = false;
+        if (sortReturnMode === "collect") goToCollection(); else goToSortList();
+        restoreScrollPosition(sortReturnScrollY); // back to where the list was
+      } else goToManageInventoryFresh();
+    }
   });
   setFigLookupBtn.addEventListener("click", function () {
     setFigLookupCameFromSort = false; // a direct tap on the tab is a fresh visit, not "from Sort"
