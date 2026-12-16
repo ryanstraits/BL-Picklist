@@ -899,6 +899,13 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Match to Wanted list (Jan 12, 2027)** — figs and manuals that were already on the Wanted list before the Sort page
+  tracked it (a Lookup tap, an import, an earlier bulk add) get their yellow marks from one green **Match to Wanted
+  list** button in the summary's Jump to row. It reads the Wanted list and, for each set here that still lacks a fig
+  or its manual, uses a matching line: a line counts for a set unless its sources name only *other* sets, every wanted
+  piece is used once, and pieces a card already marks come off first. It asks before marking and is safe to run
+  again (it finds nothing new). Matched pieces show yellow; tap **Mark as submitted** on the Want page to turn them
+  white if they've already been uploaded.
 - **Wanted / on-order markers on the Sort card (Jan 11, 2027)** — the minifig and manual icons in a card's strip now
   say where each missing piece stands: **grey** = not sent anywhere, **muted yellow** = on your Wanted list,
   **white with a small yellow dot** = on order (a lit white icon with no dot is a fig you have). The opened card's

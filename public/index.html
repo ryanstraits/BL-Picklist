@@ -972,6 +972,8 @@
   .sort-jumps-row { display: flex; flex-wrap: wrap; gap: 8px; }
   .sort-jump-btn { box-sizing: border-box; height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--text); font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .sort-jump-btn:active { background: var(--surface-alt); }
+  .sort-jump-btn.sort-sync-btn { border-color: var(--success); color: var(--success); background: color-mix(in srgb, var(--success) 14%, transparent); }
+  .sort-jump-btn:disabled { opacity: .6; cursor: default; }
   .sort-jump-up { border: 1px solid var(--border); border-radius: 6px; background: none; padding: 3px 8px; font-family: inherit; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
   .sort-jump-up:active { background: var(--surface-alt); }
   .sort-tally-label { font-size: 12px; color: var(--text-secondary); }
@@ -13162,6 +13164,7 @@
       + (t.combos ? sortJumpLinkHtml('sortOutCombos', 'Combined sets (' + t.combos + ')', 'sort-jump-btn') : '')
       + sortJumpLinkHtml('sortOutBuy', 'Figs to buy', 'sort-jump-btn') + sortJumpLinkHtml('sortOutManuals', 'Manuals to buy', 'sort-jump-btn')
       + sortJumpLinkHtml('sortOutPull', 'Pull from inventory', 'sort-jump-btn')
+      + '<button type="button" class="sort-jump-btn sort-sync-btn" id="sortSyncWantedBtn" title="Mark figs and manuals already on your Wanted list on their set cards">Match to Wanted list</button>'
       + (t.keep ? sortJumpLinkHtml('sortOutKeep', 'Collection (' + t.keep + ')', 'sort-jump-btn') : '')
       + (t.hold ? sortJumpLinkHtml('sortOutHold', 'Saved for later (' + t.hold + ')', 'sort-jump-btn') : '')
       + '</div></div>'
@@ -13421,6 +13424,82 @@
     else { fig.variant = v; if (have < 1) fig.have = 1; }
     saveSortList();
     patchSortCard(e.id, true);
+  }
+
+  // Figs and manuals that were put on the Wanted list some other way (a Lookup tap, an import, before
+  // the Sort page tracked it) are matched to the sets here that still lack them: a Wanted line counts
+  // for a set unless its sources name only other sets, each wanted piece is used once, and pieces
+  // already marked on a card are taken off first. Returns what would be marked.
+  function sortWantedMatches() {
+    var pool = {}; // itemNo -> [{left, sources}]
+    var manualPool = {};
+    Object.keys(wantedListBank || {}).forEach(function (k) {
+      var w = wantedListBank[k];
+      if (!w || !(w.quantity > 0)) return;
+      var rec = { left: w.quantity, sources: w.sources || [] };
+      if (w.type === "MINIFIG") (pool[w.itemNo] = pool[w.itemNo] || []).push(rec);
+      else if (w.type === "INSTRUCTION") (manualPool[w.itemNo] = manualPool[w.itemNo] || []).push(rec);
+    });
+    var entries = (sortList || []).slice();
+    // what the cards already account for comes off the pools first
+    entries.forEach(function (e) {
+      Object.keys(e.figsWanted || {}).forEach(function (k) {
+        var left = e.figsWanted[k];
+        (pool[k] || []).forEach(function (r) { var t = Math.min(left, r.left); r.left -= t; left -= t; });
+      });
+      if (e.manualWanted) { var r0 = (manualPool[e.setNo] || [])[0]; if (r0 && r0.left > 0) r0.left--; }
+    });
+    var eligible = function (r, e) {
+      var named = r.sources.filter(function (x) { return x && x !== "Sort List" && !/^Imported:/.test(x); });
+      if (!named.length) return true; // from the Sort page / imported: could be any set here
+      return named.some(function (x) { return x.indexOf(e.setNo) !== -1 || x.indexOf(sortSetLabel(e)) !== -1; });
+    };
+    var out = { figs: 0, manuals: 0, sets: {}, marks: [] };
+    entries.forEach(function (e) {
+      (e.figs || []).forEach(function (f) {
+        var qty = f.qty || 1, miss = qty - sortClamp(f.have || 0, 0, qty);
+        if (miss <= 0) return;
+        var tf = sortFigBuyTarget(f, sortFigUnit(f)).fig;
+        if (tf.rb) return;
+        var need = miss - Math.min(miss, (e.figsWanted || {})[tf.itemNo] || 0);
+        (pool[tf.itemNo] || []).forEach(function (r) {
+          if (need <= 0 || r.left <= 0 || !eligible(r, e)) return;
+          var t = Math.min(need, r.left);
+          r.left -= t; need -= t;
+          out.figs += t; out.sets[e.id] = true;
+          out.marks.push({ e: e, itemNo: tf.itemNo, qty: t });
+        });
+      });
+      if (sortNum(e.manual) === 0 && !e.manualWanted) {
+        var mr = (manualPool[e.setNo] || []).filter(function (r) { return r.left > 0 && eligible(r, e); })[0];
+        if (mr) { mr.left--; out.manuals++; out.sets[e.id] = true; out.marks.push({ e: e, manual: true }); }
+      }
+    });
+    return out;
+  }
+
+  function handleSortSyncWanted() {
+    var btn = document.getElementById("sortSyncWantedBtn");
+    if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
+    var done = function () { if (btn) { btn.disabled = false; btn.textContent = "Match to Wanted list"; } };
+    (wantedBankSyncPromise || syncWantedBankFromRemote()).then(function () {
+      var m = sortWantedMatches();
+      done();
+      if (!m.marks.length) {
+        window.alert("Nothing new to match — no figs or manuals on your Wanted list line up with sets here that aren’t already marked.");
+        return;
+      }
+      var sets = Object.keys(m.sets).length;
+      if (!window.confirm("Found " + m.figs + " fig" + (m.figs === 1 ? "" : "s") + (m.manuals ? " and " + m.manuals + " manual" + (m.manuals === 1 ? "" : "s") : "")
+        + " on your Wanted list that match " + sets + " set" + (sets === 1 ? "" : "s") + " here. Mark them as on the Wanted list (yellow)?")) return;
+      m.marks.forEach(function (k) {
+        if (k.manual) k.e.manualWanted = true;
+        else { if (!k.e.figsWanted) k.e.figsWanted = {}; k.e.figsWanted[k.itemNo] = (k.e.figsWanted[k.itemNo] || 0) + k.qty; }
+      });
+      saveSortList();
+      sortKeepAnchored(null, function () { renderSortList(); });
+      renderSortOutputs();
+    });
   }
 
   function handleSortBuyWanted() {
@@ -13877,6 +13956,7 @@
         renderSortList();
         return;
       }
+      if (t.id === "sortSyncWantedBtn") { handleSortSyncWanted(); return; }
       if (t.id === "sortBuyWantedBtn") { handleSortBuyWanted(); return; }
       if (t.id === "sortManualWantedBtn") { handleSortManualWanted(); return; }
       if (t.id === "sortMoveBtn") { handleSortMoveToStock(); return; }
