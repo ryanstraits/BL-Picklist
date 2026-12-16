@@ -899,6 +899,14 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Figs from part-outs: repeat sends and removing the sets (Jan 16, 2027)** — **Send figs to Add Inventory…** (bottom
+  of the Sort page) used to skip any fig number already waiting in Add Inventory. Each fig row now remembers which
+  part-out sets its pieces came from, so sending again only adds what's new: another set parted out, or another
+  piece checked off — a fig that's already waiting just has its quantity raised (the confirm says how many), and
+  pressing it with nothing new says so. Add Inventory also gets a **Remove the N part-out sets from the Sort list once
+  all their figs are added to BrickLink** box (above the rows, remembered on this device). After a submit, a
+  part-out set whose every fig row went in is removed from the Sort list (only if it's still on Part out); a set with
+  an unticked or failed row stays. The submit confirm says how many sets will leave, and a note confirms it.
 - **Apply this trade (Jan 15, 2027)** — a combined group was only a calculation: the other copies stayed as they were
   and the master could only be sent from the bottom list. Now the group has an **Apply this trade** button (on the
   card, replacing the old disabled one, and in the bottom *Combined sets* row beside *Break up*). It asks first, listing

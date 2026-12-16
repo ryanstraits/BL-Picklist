@@ -5347,6 +5347,40 @@
 
   // True while the Add Inventory screen was opened from the Sort page (so Back returns there).
   var inventoryCameFromSort = false;
+  // The part-out sets behind the figs waiting in this screen (for the "remove from the Sort list" option).
+  var inventoryRemovePartSets = false, inventorySortNote = "", inventoryPartSetsDone = {};
+  try { inventoryRemovePartSets = window.localStorage.getItem("inventoryRemovePartSets") === "1"; } catch (err) { /* off */ }
+  function inventoryPartSetIds() {
+    var ids = {};
+    (inventoryRows || []).forEach(function (r) { if (r.fromSort && r.sortParts) Object.keys(r.sortParts).forEach(function (id) { if (!inventoryPartSetsDone[id]) ids[id] = true; }); });
+    return Object.keys(ids);
+  }
+  function inventoryPartSetsHtml() {
+    var ids = inventoryPartSetIds();
+    var note = inventorySortNote ? '<div class="inventory-row-result success">' + escapeHtml(inventorySortNote) + '</div>' : '';
+    if (!ids.length) return note;
+    return '<label class="inventory-sort-remove inventory-partset-remove"><input type="checkbox" id="invRemovePartSets"' + (inventoryRemovePartSets ? ' checked' : '') + '> Remove the '
+      + ids.length + ' part-out set' + (ids.length === 1 ? '' : 's') + ' from the Sort list once all their figs are added to BrickLink</label>' + note;
+  }
+  // After a submit: part-out sets whose every fig row went in are taken off the Sort list.
+  function inventoryRemoveFinishedPartSets() {
+    if (!inventoryRemovePartSets || !sortList) return;
+    var gone = [];
+    inventoryPartSetIds().forEach(function (id) {
+      var rows = inventoryRows.filter(function (r) { return r.fromSort && r.sortParts && r.sortParts[id]; });
+      if (!rows.length || !rows.every(function (r) { return r.result && r.result.success; })) return;
+      var se = sortFindEntry(id);
+      inventoryPartSetsDone[id] = true;
+      if (se && se.decision === "part") gone.push(id);
+    });
+    if (!gone.length) return;
+    sortList = sortList.filter(function (x) { return gone.indexOf(x.id) === -1; });
+    gone.forEach(function (id) { delete sortExpanded[id]; delete sortOpen[id]; });
+    saveSortList();
+    updateSortListBadge();
+    inventorySortNote = "Removed " + gone.length + " part-out set" + (gone.length === 1 ? "" : "s") + " from your Sort list ✓";
+  }
+
   function inventoryBackHtml() {
     return '<button type="button" class="reset-btn set-fig-back-btn inventory-back-btn" id="inventoryBackBtn">← Back to '
       + (inventoryCameFromSort ? (sortReturnMode === "collect" ? 'Collection' : 'Sort List') : 'Manage Inventory') + '</button>';
@@ -5919,6 +5953,7 @@
       + '<button type="button" class="inv-start-over-btn">Start over</button>'
       + '</div>'
       + '</div>'
+      + inventoryPartSetsHtml()
       + cards
       + '<div class="inventory-submit-row">'
       + '<button class="inventory-submit-btn" id="inventorySubmitBtn"' + (pendingCount === 0 || inventorySubmitting ? ' disabled' : '') + '>'
@@ -5947,6 +5982,12 @@
         if (row) row.include = el.checked;
         renderInventoryReview();
       });
+    });
+
+    var partSetsBox = document.getElementById("invRemovePartSets");
+    if (partSetsBox) partSetsBox.addEventListener("change", function () {
+      inventoryRemovePartSets = partSetsBox.checked;
+      try { window.localStorage.setItem("inventoryRemovePartSets", partSetsBox.checked ? "1" : "0"); } catch (err) { /* not remembered */ }
     });
 
     inventoryView.querySelectorAll(".inv-sort-remove").forEach(function (el) {
@@ -6062,6 +6103,7 @@
       btn.addEventListener("click", function () {
         if (!window.confirm("Discard this list and upload a different file?")) return;
         inventoryRows = null;
+        inventoryPartSetsDone = {}; inventorySortNote = "";
         renderInventoryView();
       });
     });
@@ -6088,8 +6130,16 @@
       ? toSubmit.length + " item" + (toSubmit.length === 1 ? "" : "s")
       : toSubmit.length + " lot" + (toSubmit.length === 1 ? "" : "s") + " (" + toSubmitPieces + " item" + (toSubmitPieces === 1 ? "" : "s") + ")";
     var alsoRemove = toSubmit.filter(function (r) { return r.fromSortId && r.removeFromSort; }).length;
+    var partSetsLeaving = 0;
+    if (inventoryRemovePartSets) {
+      inventoryPartSetIds().forEach(function (id) {
+        var rowsFor = inventoryRows.filter(function (r) { return r.fromSort && r.sortParts && r.sortParts[id]; });
+        if (rowsFor.length && rowsFor.every(function (r) { return (r.include && !(r.result && r.result.success)) || (r.result && r.result.success); })) partSetsLeaving++;
+      });
+    }
     if (!window.confirm("Add " + confirmCountText + " to your live BrickLink inventory? This makes them visible/purchasable on your store right away."
-      + (alsoRemove ? "\n\n" + alsoRemove + " of these will also be removed from your Sort list once BrickLink accepts them." : ""))) return;
+      + (alsoRemove ? "\n\n" + alsoRemove + " of these will also be removed from your Sort list once BrickLink accepts them." : "")
+      + (partSetsLeaving ? "\n\n" + partSetsLeaving + " part-out set" + (partSetsLeaving === 1 ? "" : "s") + " will also be removed from your Sort list once all their figs are in." : ""))) return;
 
     inventorySubmitting = true;
     renderInventoryReview();
@@ -6127,6 +6177,7 @@
         saveSortList();
         updateSortListBadge();
       }
+      inventoryRemoveFinishedPartSets();
     }).catch(function (err) {
       window.alert("Couldn't reach the server to submit these items: " + err.message);
     }).finally(function () {
@@ -12938,7 +12989,7 @@
           listed.push({ rb: !!f.rb, itemNo: fa.itemNo, name: fa.name || "", qty: have, cond: f.cond || "good", unit: sortFigUnit(f), value: sortFigUnit(f) * sortCondFactor(f.cond, sortSettings) });
         });
         plan.bulk.push({
-          label: label, name: e.name || "", figs: listed,
+          id: e.id, label: label, name: e.name || "", figs: listed,
           generalLb: a.parts.generalG / GRAMS_PER_LB, figPartsLb: a.parts.figPartsG / GRAMS_PER_LB,
           hasWeight: e.setWeightG > 0,
         });
@@ -13429,31 +13480,53 @@
     sortReturnScrollY = window.scrollY;
     sortReturnMode = sortMode;
     var plan = sortPlan();
-    var byFig = {};
+    // What each part-out set has already put into Add Inventory (rows still waiting or already submitted),
+    // so pressing this again only adds what's new — more figs checked off, or another part-out set.
+    var already = {};
+    (inventoryRows || []).forEach(function (r) {
+      if (r.fromSort && r.sortParts) Object.keys(r.sortParts).forEach(function (id) { var k = id + "|" + r.itemNo; already[k] = (already[k] || 0) + r.sortParts[id]; });
+    });
+    var add = {};
     plan.bulk.forEach(function (b) {
       b.figs.forEach(function (f) {
         if (f.rb) return; // no BrickLink number yet — can't be listed
-        var row = byFig[f.itemNo] || (byFig[f.itemNo] = { itemNo: f.itemNo, name: f.name, qty: 0, unit: f.unit });
-        row.qty += f.qty;
+        var key = b.id + "|" + f.itemNo, used = already[key] || 0, delta = f.qty - used;
+        already[key] = Math.max(0, used - f.qty);
+        if (delta <= 0) return;
+        var row = add[f.itemNo] || (add[f.itemNo] = { itemNo: f.itemNo, name: f.name, qty: 0, unit: f.unit, parts: {} });
+        row.qty += delta;
+        row.parts[b.id] = (row.parts[b.id] || 0) + delta;
       });
     });
-    var waiting = {};
-    (inventoryRows || []).forEach(function (r) { if (r.fromSort) waiting[r.itemNo] = true; });
-    var fresh = Object.keys(byFig).filter(function (k) { return !waiting[k]; }).map(function (k) { return byFig[k]; });
-    if (!fresh.length) {
-      window.alert("Those figs are already waiting in Add Inventory.");
+    var keys = Object.keys(add);
+    if (!keys.length) {
+      window.alert("Those figs are already in Add Inventory.");
       goToInventory(true);
       return;
     }
-    var pieces = fresh.reduce(function (n, f) { return n + f.qty; }, 0);
-    if (!window.confirm("Add " + fresh.length + " fig" + (fresh.length === 1 ? "" : "s") + " (" + pieces + " total) to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
+    var waiting = {};
+    (inventoryRows || []).forEach(function (r) { if (r.fromSort && r.sortParts && !(r.result && r.result.success)) waiting[r.itemNo] = r; });
+    var raised = keys.filter(function (k) { return waiting[k]; }).length;
+    var pieces = keys.reduce(function (n, k) { return n + add[k].qty; }, 0);
+    if (!window.confirm("Add " + keys.length + " fig" + (keys.length === 1 ? "" : "s") + " (" + pieces + " total) to Add Inventory for review?"
+      + (raised ? "\n" + raised + " of them are already waiting there — their quantity goes up." : "")
+      + "\nNothing goes to BrickLink until you submit there.")) return;
     if (!inventoryRows) inventoryRows = [];
+    var fresh = [];
+    keys.forEach(function (k) {
+      var w = waiting[k];
+      if (w) {
+        w.quantity = (parseInt(w.quantity, 10) || 0) + add[k].qty;
+        Object.keys(add[k].parts).forEach(function (id) { w.sortParts[id] = (w.sortParts[id] || 0) + add[k].parts[id]; });
+      } else fresh.push(add[k]);
+    });
     fresh.slice().reverse().forEach(function (f) {
       var row = csvObjToInventoryRow({
         ITEMTYPE: "M", ITEMID: f.itemNo, COLOR: "0", COLORNAME: "", ITEMNAME: f.name, QTY: String(f.qty),
         CONDITION: "U", PRICE: f.unit > 0 ? f.unit : "", REMARKS: "", DESCRIPTION: "",
       });
       row.fromSort = true;
+      row.sortParts = f.parts; // which part-out sets (by id) this row's pieces came from
       inventoryRows.unshift(row);
     });
     goToInventory(true);
