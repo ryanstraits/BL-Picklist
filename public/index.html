@@ -765,6 +765,7 @@
   .sort-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .reset-btn.sort-quick-btn { flex: 1 1 auto; box-sizing: border-box; height: 28px; padding: 0 10px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; margin: 0; white-space: nowrap; }
   .reset-btn.sort-quick-btn:disabled { opacity: .65; cursor: default; }
+  .reset-btn.sort-tint-orange { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); color: var(--accent); font-weight: 600; }
   .reset-btn.sort-tint-purple { background: color-mix(in srgb, var(--purple) 16%, transparent); border-color: var(--purple); color: var(--purple); font-weight: 600; }
   .sort-figgot { position: absolute; top: -5px; left: -5px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1px solid var(--success); background: var(--surface); color: var(--success); font-size: 12px; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 1; }
   .sort-figgot:active { background: var(--success-bg); }
@@ -11793,8 +11794,13 @@
       } else if (dec === "set") {
         btns.push('<button type="button" class="reset-btn sort-quick-btn sort-send-btn" disabled title="Sell complete needs every fig — mark them in hand, or change the decision to Sell as-is">Waiting on ' + lacking + ' fig' + (lacking === 1 ? '' : 's') + '</button>');
       } else {
+        var grp = dec === "combine" && e.combo && sortComboGroups().filter(function (g) { return g.members.indexOf(e) !== -1; })[0];
+        if (grp) {
+          btns.push('<button type="button" class="reset-btn sort-tint-orange sort-quick-btn" data-act="combo-apply" data-id="' + id + '" data-combo="' + escapeHtml(e.combo) + '" title="Move the figs / manual / box between these copies for good, and give each its own route">Apply this trade…</button>');
+          return '<div class="sort-quick">' + btns.join("") + '</div>';
+        }
         var why = dec === "part" ? ['Part out: figs go from the list below', 'A part-out sends its figs, not the set — use “Send figs to Add Inventory” in the lists below']
-          : dec === "combine" ? ['Combined: send from the list below', 'Combined sets are sent from the “Ready to sell” list below']
+          : dec === "combine" ? ['Combine: pick another copy', 'A combined set needs at least one other copy of the same set']
           : dec === "hold" ? ['Saved for later', 'Change the decision to Sell complete, Sell as-is or Add to collection to send this set on']
           : ['Decide first to send', 'Choose Sell complete, Sell as-is or Add to collection to send this set on'];
         btns.push('<button type="button" class="reset-btn sort-quick-btn sort-send-btn" disabled title="' + why[1] + '">' + why[0] + '</button>');
@@ -12702,6 +12708,34 @@
     return bits.length ? " — " + bits.join(", ") : "";
   }
 
+  // Makes a combined group real: the figs / manual / box move between the cards for good, each copy
+  // keeps the route the combine gave it, and the group is broken up so every card stands on its own.
+  // What was paid for each set is left alone (the split shown for a group was only a calculation).
+  function sortApplyTrade(comboId) {
+    var group = sortComboGroups().filter(function (g) { return g.id === comboId; })[0];
+    if (!group) return;
+    var r = sortComboResult(group);
+    var lines = r.moves.map(function (mv) { return "• " + sortComboMoveText(r, mv); });
+    r.items.forEach(function (it) { lines.push("• " + sortSetLabel(it.entry) + " → " + SORT_ROUTE_NAME[it.clone.decision]); });
+    if (!window.confirm("Apply this trade?\n\n" + lines.join("\n")
+      + "\n\nThe figs, manual and box really move between these cards, each copy keeps the route shown, and the group is broken up. What you paid for each set isn’t changed.")) return;
+    r.items.forEach(function (it) {
+      var e = it.entry, c = it.clone;
+      (c.figs || []).forEach(function (cf, i) {
+        var ef = (e.figs || [])[i];
+        if (!ef) return;
+        ef.have = cf.have; ef.cond = cf.cond;
+        if (cf.variant) ef.variant = cf.variant;
+      });
+      e.manual = c.manual; e.box = c.box;
+      e.decision = c.decision; e.combo = ""; e.comboLead = false;
+      if (e === r.target && c._from && c._from.length) e.tradedFrom = c._from.slice(); // for the listing's remarks
+    });
+    saveSortList();
+    renderSortList();
+    renderSortOutputs();
+  }
+
   function sortComboMoveText(r, mv) {
     var n = mv.figs.reduce(function (s, f) { return s + f.qty; }, 0), bits = [];
     if (n) bits.push(n + " fig" + (n === 1 ? "" : "s") + " (" + mv.figs.map(function (f) { return f.itemNo + (f.qty > 1 ? " x" + f.qty : ""); }).join(", ") + ")");
@@ -12835,7 +12869,7 @@
         plan.hold.push({ label: label, name: e.name || "", missing: missing });
       } else if (e.decision === "asis") {
         // Sold with the figs it has: ready now, no figs to buy or pull.
-        if (e.status === "ready") plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.now.net, listPrice: a.now.net, complete: false, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: a.parts.missingCount, from: e._from });
+        if (e.status === "ready") plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.now.net, listPrice: a.now.net, complete: false, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: a.parts.missingCount, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
         else plan.waiting++;
       } else if (e.decision === "set") {
         // Selling complete includes the manual: one to buy per copy without one.
@@ -12885,7 +12919,7 @@
           }
         });
         if (!incomplete && e.status === "ready") {
-          plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.complete.net + a.parts.missingBuy + a.parts.manualCost, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: e._from });
+          plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.complete.net + a.parts.missingBuy + a.parts.manualCost, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
         } else {
           plan.waiting++;
         }
@@ -13053,6 +13087,7 @@
           + r.members.filter(function (m) { return m !== r.target; }).map(function (m) {
             return '<button type="button" class="reset-btn sort-out-btn" data-act="combo-lead" data-id="' + escapeHtml(m.id) + '">Make ' + escapeHtml(sortSetLabel(m)) + ' the complete one</button> ';
           }).join("")
+          + '<button type="button" class="reset-btn sort-out-btn sort-tint-orange sort-combo-apply" data-combo="' + escapeHtml(r.group.id) + '">Apply this trade</button> '
           + '<button type="button" class="reset-btn sort-out-btn sort-combo-break" data-combo="' + escapeHtml(r.group.id) + '">Break up</button></div>';
       }).join("");
     }
@@ -13376,7 +13411,7 @@
       value: asis ? a.now.net : a.complete.net,
       listPrice: asis ? a.now.net : a.complete.net + a.parts.missingBuy + a.parts.manualCost,
       complete: asis ? false : sortNum(src.completeness) >= 100,
-      desc: sortSetDescription(src), paid: a.paidKnown ? a.paid : null, asis: asis ? missing : 0, from: src._from,
+      desc: sortSetDescription(src), paid: a.paidKnown ? a.paid : null, asis: asis ? missing : 0, from: (src._from && src._from.length) ? src._from : src.tradedFrom,
     };
   }
 
@@ -13972,6 +14007,7 @@
         });
         return;
       }
+      if (t.classList.contains("sort-combo-apply")) { sortApplyTrade(t.getAttribute("data-combo")); return; }
       if (t.classList.contains("sort-combo-break")) {
         var cid = t.getAttribute("data-combo");
         sortList.forEach(function (x) { if (x.combo === cid) { x.decision = ""; x.combo = ""; x.comboLead = false; } });
@@ -14025,6 +14061,7 @@
         if (ke && ke.decision === "keep") sortMoveToCollectionList([ke]);
         return;
       }
+      if (act === "combo-apply") { sortApplyTrade(t.getAttribute("data-combo")); return; }
       if (act === "figgot") {
         var ge = sortFindEntry(t.getAttribute("data-id"));
         var gf = ge && (ge.figs || []).filter(function (f) { return f.itemNo === t.getAttribute("data-fig"); })[0];

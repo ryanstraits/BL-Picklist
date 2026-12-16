@@ -899,6 +899,14 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Apply this trade (Jan 15, 2027)** — a combined group was only a calculation: the other copies stayed as they were
+  and the master could only be sent from the bottom list. Now the group has an **Apply this trade** button (on the
+  card, replacing the old disabled one, and in the bottom *Combined sets* row beside *Break up*). It asks first, listing
+  each move and each copy's route, then makes it real: figs (and their condition / version), the manual and the box
+  actually move between the saved sets, every copy gets the route the combine gave it (Sell complete / Sell as-is /
+  Part out), and the group is broken up — so each card is ordinary again and the master can **Send to Add Inventory**
+  from its own card. What was paid for each set is left alone. The master keeps a `tradedFrom` note, so its listing's
+  remarks still say "(figs/manual from 75192-1_SW)".
 - **The send button follows the decision (Jan 14, 2027)** — on a Sort card the last button in the action row now
   depends on what you've decided: **Sell complete** (once every fig is in hand) or **Sell as-is** → green **Send to
   Add Inventory…**; **Add to collection** → purple **Add to Collection…**, which moves the set to the Collect page
