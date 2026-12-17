@@ -1170,6 +1170,7 @@
     color: var(--text);
   }
   .wanted-manual-fields { margin-top: 10px; }
+  .wanted-manual-for { margin-top: 10px; }
   .wanted-manual-name-preview { margin-top: 10px; }
   .wanted-manual-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .label-prep-canvas {
@@ -9635,6 +9636,9 @@
         + '<div class="inventory-field"><label>Qty</label><input type="number" min="1" id="wantedManualQtyInput" value="' + draft.quantity + '"></div>'
         + '</div>'
         + '<div class="item-name wanted-manual-name-preview">' + escapeHtml(namePreviewText) + '</div>'
+        // Optional: which set / fig this piece is for — it becomes the line's "From:" on this page and its remark in the XML.
+        + '<div class="inventory-field wanted-manual-for"><label>For <span class="field-hint">(optional — which set / fig, e.g. 75333 sw1220 legs)</span></label>'
+        + '<input type="text" id="wantedManualForInput" autocomplete="off" maxlength="80" value="' + escapeHtml(draft.forText || "") + '"></div>'
         + '<div class="wanted-manual-actions">'
         + '<button type="button" class="reset-btn" id="wantedManualConfirmBtn"' + (draft.nameLoading ? ' disabled' : '') + '>+ Add to wanted list</button>'
         + '<button type="button" class="reset-btn" id="wantedManualCancelBtn">Cancel</button>'
@@ -9723,6 +9727,7 @@
           colorId: colorInput ? (parseInt(colorInput.value, 10) || 0) : ((wantedManualDraft && wantedManualDraft.colorId) || 0),
           quantity: qtyInput ? Math.max(1, parseInt(qtyInput.value, 10) || 1) : ((wantedManualDraft && wantedManualDraft.quantity) || 1),
           name: (wantedManualDraft && wantedManualDraft.name) || "",
+          forText: (wantedManualDraft && wantedManualDraft.forText) || "",
         };
         renderWantedListResults(colorsMap);
         if (itemNo !== prevItemNo || type !== prevType) lookupManualItemName(itemNo, type);
@@ -9746,6 +9751,9 @@
       });
     }
 
+    var manualForInput = document.getElementById("wantedManualForInput");
+    if (manualForInput) manualForInput.addEventListener("input", function () { if (wantedManualDraft) wantedManualDraft.forText = manualForInput.value; });
+
     var manualConfirmBtn = document.getElementById("wantedManualConfirmBtn");
     if (manualConfirmBtn) {
       manualConfirmBtn.addEventListener("click", function () {
@@ -9759,15 +9767,17 @@
         var typeSelect = document.getElementById("wantedManualTypeSelect");
         var colorInput = document.getElementById("wantedManualColorInput");
         var qtyInput = document.getElementById("wantedManualQtyInput");
-        // No sourceLabel — a manual add has no "lot" it came from, same
-        // reasoning as dropping the imported-file label above.
+        // A manual add has no "lot" it came from, so no source — unless you said what it's for, which
+        // becomes "Piece for <that>" (the Want page shows it as "From:", the XML as the remark).
+        var forInput = document.getElementById("wantedManualForInput");
+        var forText = forInput ? forInput.value.trim() : "";
         addToWantedListBank({
           type: typeSelect.value,
           itemNo: itemNo,
           colorId: parseInt(colorInput.value, 10) || 0,
           name: wantedManualDraft.name || "",
           quantity: Math.max(1, parseInt(qtyInput.value, 10) || 1),
-        });
+        }, forText ? "Piece for " + forText : undefined);
         wantedManualDraft = null;
         renderWantedListResults(colorsMap);
       });
@@ -13652,7 +13662,7 @@
     Object.keys(wantedListBank || {}).forEach(function (k) {
       var w = wantedListBank[k];
       if (!w || !(w.quantity > 0)) return;
-      var rec = { left: w.quantity, sources: w.sources || [] };
+      var rec = { left: w.quantity, sources: (w.sources || []).filter(function (x) { return !/^Piece for /.test(x); }) };
       if (w.type === "MINIFIG") (pool[w.itemNo] = pool[w.itemNo] || []).push(rec);
       else if (w.type === "INSTRUCTION") (manualPool[w.itemNo] = manualPool[w.itemNo] || []).push(rec);
       else if (w.type === "PART") (partPool[w.itemNo + ":" + (w.colorId || 0)] = partPool[w.itemNo + ":" + (w.colorId || 0)] || []).push(rec);
