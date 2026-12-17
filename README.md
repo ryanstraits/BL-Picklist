@@ -906,7 +906,7 @@ Token Secret as sensitive as an API key that can move money.
   emailed list.
 - **"For" note on hand-added Wanted lines (Jan 24, 2027)** — for the odd piece you add to complete a fig (a leg piece, a
   head), the Want page's add-by-number form has an optional **For** box: type which set / fig it's for (e.g. `75333
-  sw1220 legs`). The line then shows **From: Piece for 75333 sw1220 legs**, and that text is the line's REMARKS in the
+  sw1220 legs`). The line then shows it as a **Piece for 75333 sw1220 legs** chip, and that text is the line's REMARKS in the
   exported / emailed list. Wanting the same part for two figs keeps both notes. Nothing else on the Sort page changed
   (these notes are ignored by **Match to Wanted list**, so one loose piece never makes a set's brick icon look covered).
 - **"Check these off in the sets" now follows the Wanted / on-order marks (Jan 23, 2027)** — besides ticking the matched
