@@ -1171,6 +1171,11 @@
   }
   .wanted-manual-fields { margin-top: 10px; }
   .wanted-manual-for { margin-top: 10px; }
+  .wanted-bank-for { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+  .wanted-for-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--onlist); color: var(--onlist); border-radius: 6px; padding: 1px 2px 1px 8px; font-size: 11.5px; font-weight: 600; }
+  .wanted-for-x { border: 0; background: none; color: inherit; cursor: pointer; font-size: 11px; padding: 2px 5px; }
+  .wanted-bank-for-input { flex: 1 1 90px; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 9px; font-family: inherit; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+  .reset-btn.wanted-bank-for-add { flex: none; height: 30px; padding: 0 12px; font-size: 12.5px; }
   .wanted-manual-name-preview { margin-top: 10px; }
   .wanted-manual-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .label-prep-canvas {
@@ -9862,7 +9867,10 @@
   function wantedListBankRowHtml(key, entry, colorsMap) {
     var pseudoItem = { type: entry.type, itemNo: entry.itemNo, colorId: entry.colorId, newOrUsed: "N" };
     var colorName = entry.colorId ? (colorsMap[entry.colorId] || null) : null;
-    var sources = realSources(entry);
+    var allSources = realSources(entry);
+    var sources = allSources.filter(function (x) { return !/^Piece for /.test(x); });
+    var forNotes = allSources.filter(function (x) { return /^Piece for /.test(x); });
+    var k = escapeHtml(key);
     return '<div class="item-row wanted-bank-row">'
       + '<div class="item-thumb">' + thumbHtml(pseudoItem) + '<span class="qty-chip">' + entry.quantity + '</span></div>'
       + '<div class="item-body">'
@@ -9873,6 +9881,14 @@
       + '<div class="item-name">' + escapeHtml(entry.name || "") + '</div>'
       + (isRealColorName(colorName) ? '<div class="item-color">' + escapeHtml(colorName) + '</div>' : '')
       + (sources.length ? '<div class="item-color">From: ' + escapeHtml(sources.join(", ")) + '</div>' : '')
+      // which set / fig a hand-added piece is for: chips you can remove, and a box to add another
+      + '<div class="wanted-bank-for">'
+      + forNotes.map(function (n) {
+          return '<span class="wanted-for-chip">' + escapeHtml(n) + '<button type="button" class="wanted-for-x" data-key="' + k + '" data-src="' + escapeHtml(n) + '" aria-label="Remove this note">✕</button></span>';
+        }).join("")
+      + '<input type="text" class="wanted-bank-for-input" data-key="' + k + '" maxlength="80" placeholder="' + (forNotes.length ? 'Also for…' : 'For (set / fig)…') + '" autocomplete="off">'
+      + '<button type="button" class="reset-btn sort-tint-green wanted-bank-for-add" data-key="' + k + '">Add</button>'
+      + '</div>'
       + '<label class="wanted-bank-qty-field"><span>Qty</span><input type="number" class="wanted-bank-qty-input" data-key="' + escapeHtml(key) + '" min="1" value="' + entry.quantity + '"></label>'
       + '</div>'
       + '<div class="inventory-row-actions">'
@@ -9948,6 +9964,32 @@
     wantedListView.querySelectorAll(".delete-row-btn").forEach(function (el) {
       el.addEventListener("click", function () {
         removeFromWantedListBank(el.getAttribute("data-key"));
+        renderWantedListResults(colorsMap);
+      });
+    });
+    var addForNote = function (key) {
+      var box = wantedListView.querySelector('.wanted-bank-for-input[data-key="' + key + '"]');
+      var entry = wantedListBank[key];
+      var text = box ? box.value.trim() : "";
+      if (!entry || !text) return;
+      var label = "Piece for " + text;
+      if (!entry.sources) entry.sources = [];
+      if (entry.sources.indexOf(label) === -1) entry.sources.push(label);
+      pushWantedBankState();
+      renderWantedListResults(colorsMap);
+    };
+    wantedListView.querySelectorAll(".wanted-bank-for-add").forEach(function (el) {
+      el.addEventListener("click", function () { addForNote(el.getAttribute("data-key")); });
+    });
+    wantedListView.querySelectorAll(".wanted-bank-for-input").forEach(function (el) {
+      el.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); addForNote(el.getAttribute("data-key")); } });
+    });
+    wantedListView.querySelectorAll(".wanted-for-x").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var entry = wantedListBank[el.getAttribute("data-key")];
+        if (!entry || !entry.sources) return;
+        entry.sources = entry.sources.filter(function (x) { return x !== el.getAttribute("data-src"); });
+        pushWantedBankState();
         renderWantedListResults(colorsMap);
       });
     });

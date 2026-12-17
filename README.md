@@ -899,6 +899,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **"For" notes on lines already on the Wanted list (Jan 25, 2027)** — every line on the Want page now has a small **For
+  (set / fig)…** box and **Add** button (Enter works too), so a part that's already on the list — added from Lookup, an
+  import, anywhere — can be tagged with what it's for. Each note shows as a removable chip (✕) next to the line's
+  existing **From:**; the same part can carry several (one per fig); the notes are the line's REMARKS in the exported /
+  emailed list.
 - **"For" note on hand-added Wanted lines (Jan 24, 2027)** — for the odd piece you add to complete a fig (a leg piece, a
   head), the Want page's add-by-number form has an optional **For** box: type which set / fig it's for (e.g. `75333
   sw1220 legs`). The line then shows **From: Piece for 75333 sw1220 legs**, and that text is the line's REMARKS in the
