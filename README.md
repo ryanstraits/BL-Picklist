@@ -899,6 +899,9 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Original sets on the Collect page (Jan 18, 2027)** — an opened Collect card has an **Original** box beside Review
+  and WIP for a set you've had since childhood. Ticked, the card gets a blue tint (and the box a blue outline); it's
+  saved on the set (`original`) and only shows on the Collect page — a set moved back to Sort loses the tint.
 - **Parts get the Wanted / on-order markers too (Jan 17, 2027)** — what the parts picker's **Add N missing to Wanted
   list** sends is now tracked like figs and manuals. The brick icon on the card is grey, **muted yellow** once the
   pieces still missing (from the picker's last totals) are on the Wanted list, and **white with a dot** once the list is

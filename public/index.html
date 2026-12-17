@@ -796,6 +796,10 @@
   .sort-card .item-line1.icons-below .item-line1-right { grid-column: 2; grid-row: 1; }
   .sort-dim { opacity: .55; }
   .sort-card.needs-review { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  /* Collection sets you've had since childhood: a blue tint */
+  .sort-card.is-original { background-color: color-mix(in srgb, var(--sky) 14%, var(--surface)); }
+  .sort-card-actions > .sort-orig-btn.on { border-color: var(--sky); color: var(--sky); }
+  .sort-orig-btn input { accent-color: var(--sky); }
   .sort-card.is-wip { border-color: var(--info); box-shadow: 0 0 0 1px var(--info); }
   .sort-card.needs-review.is-wip { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--info); }
   .sort-list-header .sort-filter-row { grid-column: 1 / -1; display: flex; gap: 8px; }
@@ -12490,7 +12494,7 @@
         + '<div class="sort-math">' + sortMathHtml(e) + '</div>'
         + '</div>';
     }
-    return '<div class="item-row sort-card' + (sortIsCompact(e) ? ' compact' : '') + (e.review ? ' needs-review' : '') + (e.wip ? ' is-wip' : '') + '" data-id="' + escapeHtml(e.id) + '">'
+    return '<div class="item-row sort-card' + (sortIsCompact(e) ? ' compact' : '') + (e.review ? ' needs-review' : '') + (e.wip ? ' is-wip' : '') + (e.collected && e.original ? ' is-original' : '') + '" data-id="' + escapeHtml(e.id) + '">'
       + '<div class="item-thumb">' + thumbHtml({ type: "SET", itemNo: e.setNo, colorId: 0, newOrUsed: "U" }) + '</div>'
       + '<div class="item-body sort-head-body">' + sortHeadBodyHtml(e) + '</div>'
       + body
@@ -12498,6 +12502,7 @@
       + (failed ? '' : '<button type="button" class="reset-btn ' + (expanded ? 'sort-save-btn' : 'sort-edit-btn') + '" data-act="toggle" data-id="' + escapeHtml(e.id) + '">' + (expanded ? "Save" : "Edit") + '</button>')
       + (failed ? '' : '<label class="reset-btn sort-review-btn' + (e.review ? ' on' : '') + '"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Review</label>')
       + (failed ? '' : '<label class="reset-btn sort-review-btn sort-wip-btn' + (e.wip ? ' on' : '') + '"><input type="checkbox" data-sortf="wip"' + (e.wip ? ' checked' : '') + '> WIP</label>')
+      + (failed || !e.collected ? '' : '<label class="reset-btn sort-review-btn sort-orig-btn' + (e.original ? ' on' : '') + '" title="A set you\u2019ve had since childhood"><input type="checkbox" data-sortf="original"' + (e.original ? ' checked' : '') + '> Original</label>')
       + (failed ? '' : e.collected
         ? '<button type="button" class="reset-btn sort-tosort-btn" data-act="tosort" data-id="' + escapeHtml(e.id) + '">Move to Sort</button>'
         : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
@@ -14357,6 +14362,15 @@
       var e = card && sortFindEntry(card.getAttribute("data-id"));
       if (!e) return;
       var field = el.getAttribute("data-sortf");
+      if (field === "original") {
+        // A set from your childhood: the card gets a blue tint.
+        e.original = !!el.checked;
+        card.classList.toggle("is-original", e.original);
+        var ob = el.closest(".sort-review-btn");
+        if (ob) ob.classList.toggle("on", e.original);
+        saveSortList();
+        return;
+      }
       if (field === "review" || field === "wip") {
         // Bookmarks, nothing more: Review (come back to it) has a yellow border, WIP (a set
         // you're sorting through right now) a blue one.
