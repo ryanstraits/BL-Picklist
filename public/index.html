@@ -997,6 +997,13 @@
   .sort-out-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .sort-out-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
   .sort-settings { margin-top: 12px; }
+  .sort-figmatch-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .sort-figmatch-thumbs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .sort-figmini { width: 46px; text-align: center; font-size: 10px; color: var(--text-secondary); }
+  .sort-figmini .item-thumb { width: 40px; height: 40px; margin: 0 auto 2px; }
+  .sort-figmini .mono { display: block; word-break: break-all; }
+  .reset-btn.sort-fig-goto { flex: none; height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; box-sizing: border-box; white-space: nowrap; }
+  .sort-card.sort-flash { box-shadow: 0 0 0 2px var(--accent); transition: box-shadow .3s; }
   .sort-fig-textarea { width: 100%; box-sizing: border-box; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
   .sort-flag-inline { color: var(--text-secondary); font-size: 12px; font-weight: 400; }
   .sort-fig-taken { color: var(--success); font-weight: 600; }
@@ -14032,7 +14039,15 @@
       return sortOutRow('<span class="mono">' + escapeHtml(sortSetLabel(x.entry)) + '</span> ' + escapeHtml(x.entry.name || '') + ' <span class="sort-flag-inline">· ' + (dec ? escapeHtml(dec.label) : 'undecided') + '</span>',
         x.after === 0 ? 'completes it' : (x.after + ' still missing'),
         x.got.map(function (g) { return '<span class="mono">' + escapeHtml(g.itemNo) + '</span>' + (g.qty > 1 ? ' ×' + g.qty : '') + ' ' + escapeHtml(g.name); }).join(', ')
-        + ' · was missing ' + x.before + routeLine);
+        + ' · was missing ' + x.before + routeLine
+        // the figs that matched, as small pictures, and a jump to the set's card in the list below
+        + '<div class="sort-figmatch-foot"><div class="sort-figmatch-thumbs">'
+        + x.got.map(function (g) {
+            var th = g.fig && g.itemNo === g.fig.itemNo ? sortFigThumb(g.fig) : sortFigThumb({ itemNo: g.itemNo });
+            return '<span class="sort-figmini" title="' + escapeHtml(g.itemNo + (g.name ? ' ' + g.name : '')) + '"><span class="item-thumb">' + th
+              + (g.qty > 1 ? '<span class="qty-chip multi">' + g.qty + '</span>' : '') + '</span><span class="mono">' + escapeHtml(g.itemNo) + '</span></span>';
+          }).join('')
+        + '</div><button type="button" class="reset-btn sort-fig-goto" data-act="jumpset" data-id="' + escapeHtml(x.entry.id) + '">Go to set ↓</button></div>');
     }).join('');
     if (!m.sets.length) html += '<div class="sort-out-sub">None of those figs are missing from your sets.</div>';
     if (m.spare.length) {
@@ -14056,7 +14071,18 @@
 
   function renderSortFigMatchResult() {
     var el = document.getElementById("sortFigMatchResult");
-    if (el) el.innerHTML = sortFigMatchResultHtml();
+    if (el) { el.innerHTML = sortFigMatchResultHtml(); wireThumbLinks(el); }
+  }
+
+  // Scrolls to a set's card in the list below (just under the sticky header) and flashes it.
+  function sortGoToCard(id) {
+    var card = sortListView.querySelector('.sort-card[data-id="' + id + '"]');
+    if (!card) { window.alert("That set isn’t showing in the list — clear the Review / WIP filter at the top first."); return; }
+    var header = document.querySelector("header.topbar");
+    var h = header ? header.getBoundingClientRect().height : 0;
+    window.scrollTo({ top: Math.max(0, card.getBoundingClientRect().top + window.scrollY - h - 10), behavior: "smooth" });
+    card.classList.add("sort-flash");
+    setTimeout(function () { card.classList.remove("sort-flash"); }, 1800);
   }
 
   function handleSortFigApply() {
@@ -14208,6 +14234,7 @@
         goToSetFigLookup();
         return;
       }
+      if (act === "jumpset") { sortGoToCard(t.getAttribute("data-id")); return; }
       if (act === "figinv") {
         // Open this fig in Manage Inventory, with a button there to come back.
         sortReturnScrollY = window.scrollY;

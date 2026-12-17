@@ -899,6 +899,10 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Fig check results: pictures and Go to set (Jan 21, 2027)** — in the Sort page's "Check a fig list against missing
+  figs" results, each set row now shows small pictures of the figs that matched (with a ×N chip for more than one,
+  like the opened card's tiles) and a **Go to set ↓** button that scrolls to that set's card in the list below, just
+  under the sticky header, and flashes it. If the card is hidden by the Review / WIP filter it says so.
 - **Lookup spacing evened out (Jan 20, 2027)** — the Lookup page had mismatched gaps (4px between the Set / Minifig
   toggles and the search row, 10px above the toggles). It now follows the Sort page's rhythm: 12px between blocks, 10px
   between the toggles and the search row, nothing doubled up (the back button and results follow the same 12px).
