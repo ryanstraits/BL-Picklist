@@ -892,6 +892,8 @@
   .sort-readonly { font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-secondary); }
   .reset-btn.sort-pp-finish { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; background: var(--success-bg); border: 1px solid var(--success); color: var(--success); font-weight: 600; }
   .reset-btn.sort-pp-finish:disabled { opacity: .65; cursor: default; }
+  .sort-pp-tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 6px; font-size: 10.5px; font-weight: 600; line-height: 16px; border: 1px solid var(--onlist); color: var(--onlist); }
+  .sort-pp-tag.ordered { border-color: var(--text); color: var(--text); }
   .sort-pp-more { display: block; width: 100%; margin-top: 10px; box-sizing: border-box; }
   /* One vertical rhythm for the Sort page: 12px between the page's blocks, 10px between
      blocks inside a panel or a card, nothing doubled up. */
@@ -9858,24 +9860,36 @@
     document.getElementById("wantedBankExportBtn").addEventListener("click", downloadWantedListBankXml);
     document.getElementById("wantedBankSubmittedBtn").addEventListener("click", function () {
       ensureSortLoaded().then(function () {
-        var figsN = 0, manN = 0, setsN = 0;
+        var figsN = 0, manN = 0, partsN = 0, setsN = 0;
         (sortList || []).forEach(function (se) {
           var hit = false;
           Object.keys(se.figsWanted || {}).forEach(function (k) {
             var was = (se.figsOrdered || {})[k] || 0, now = se.figsWanted[k];
             if (now > was) { if (!se.figsOrdered) se.figsOrdered = {}; se.figsOrdered[k] = now; figsN += now - was; hit = true; }
           });
+          Object.keys(se.partsWanted || {}).forEach(function (k) {
+            var was = (se.partsOrdered || {})[k] || 0, now = se.partsWanted[k];
+            if (now > was) { if (!se.partsOrdered) se.partsOrdered = {}; se.partsOrdered[k] = now; partsN += now - was; hit = true; }
+          });
           if (se.manualWanted && !se.manualOrdered) { se.manualOrdered = true; manN++; hit = true; }
           if (hit) setsN++;
         });
         var note = document.getElementById("wantedBankSubmittedNote");
-        if (!figsN && !manN) { if (note) note.textContent = "Nothing new to mark — no figs or manuals from the Sort page are waiting on this list."; return; }
+        if (!figsN && !manN && !partsN) { if (note) note.textContent = "Nothing new to mark — no figs, parts or manuals from the Sort page are waiting on this list."; return; }
         saveSortList();
-        if (note) note.textContent = "✓ Marked " + figsN + " fig" + (figsN === 1 ? "" : "s") + (manN ? " and " + manN + " manual" + (manN === 1 ? "" : "s") : "") + " across " + setsN + " set" + (setsN === 1 ? "" : "s") + " as on order. They show white on the Sort page.";
+        var bits = [];
+        if (figsN) bits.push(figsN + " fig" + (figsN === 1 ? "" : "s"));
+        if (partsN) bits.push(partsN + " part piece" + (partsN === 1 ? "" : "s"));
+        if (manN) bits.push(manN + " manual" + (manN === 1 ? "" : "s"));
+        if (note) note.textContent = "✓ Marked " + bits.join(", ").replace(/, ([^,]*)$/, " and $1") + " across " + setsN + " set" + (setsN === 1 ? "" : "s") + " as on order. They show white on the Sort page.";
       });
     });
     document.getElementById("wantedBankClearBtn").addEventListener("click", function () {
-      var pendingMarks = (sortList || []).some(function (se) { return se.manualWanted ? !se.manualOrdered : Object.keys(se.figsWanted || {}).some(function (k) { return se.figsWanted[k] > ((se.figsOrdered || {})[k] || 0); }); });
+      var pendingMarks = (sortList || []).some(function (se) {
+        return (se.manualWanted && !se.manualOrdered)
+          || Object.keys(se.figsWanted || {}).some(function (k) { return se.figsWanted[k] > ((se.figsOrdered || {})[k] || 0); })
+          || Object.keys(se.partsWanted || {}).some(function (k) { return se.partsWanted[k] > ((se.partsOrdered || {})[k] || 0); });
+      });
       if (!window.confirm("Clear all " + rows.length + " item" + (rows.length === 1 ? "" : "s") + " from your wanted list?"
         + (pendingMarks ? "\n\nSets on the Sort page will still show some figs as on the Wanted list (yellow). Tap Mark as submitted first if you've uploaded the list." : ""))) return;
       wantedListBank = {};
@@ -10930,6 +10944,17 @@
       + (started ? 'Continue the parts check ›' : 'Open the parts picker ›') + '</button></div>';
   }
 
+  // "On Wanted list" / "On order" on a lot that's still missing pieces and has been put on the list.
+  function sortPartsTagHtml(e, p, found) {
+    var miss = p.qty - found;
+    if (miss <= 0) return '';
+    var sent = Math.min(miss, (e.partsWanted || {})[p.key] || 0);
+    if (!sent) return '';
+    var ord = Math.min(sent, (e.partsOrdered || {})[p.key] || 0);
+    return ord >= miss ? ' <span class="sort-pp-tag ordered">On order</span>'
+      : ' <span class="sort-pp-tag wanted">' + (sent >= miss ? 'On Wanted list' : sent + ' on Wanted list') + '</span>';
+  }
+
   function sortPartsRowHtml(e, p) {
     var n = Math.min((e.parts || {})[p.key] || 0, p.qty), done = n >= p.qty;
     var color = colorsMap && p.colorId ? (colorsMap[p.colorId] || ('Color ' + p.colorId)) : (p.colorId ? 'Color ' + p.colorId : '');
@@ -10945,7 +10970,7 @@
       + '<button type="button" class="sort-pp-main" data-act="pp-inc" data-key="' + k + '">'
       + '<span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: p.itemNo, colorId: p.colorId, newOrUsed: "U" }) + '</span>'
       + '<span class="sort-pp-text"><span class="sort-pp-name">' + escapeHtml(p.name) + '</span>'
-      + '<span class="sort-pp-sub"><span class="mono">' + escapeHtml(p.itemNo) + '</span>' + (color ? ' · ' + escapeHtml(color) : '') + '</span>'
+      + '<span class="sort-pp-sub"><span class="mono">' + escapeHtml(p.itemNo) + '</span>' + (color ? ' · ' + escapeHtml(color) : '') + sortPartsTagHtml(e, p, n) + '</span>'
       + (p.qty > 1 ? itemProgressRowHtml({ n: n, of: p.qty }) : '') + '</span>'
       + '</button>'
       + '<div class="sort-pp-side">' + side + '</div>'
@@ -11169,6 +11194,8 @@
       });
       saveSortList();
       sortPartsProgressUi(e, parts);
+      renderSortPartsView();
+      var noteW2 = document.getElementById("ppNote"); if (noteW2) noteW = noteW2;
       if (noteW) noteW.textContent = "✓ Added " + mw.addPieces + " piece" + (mw.addPieces === 1 ? "" : "s") + " (" + mw.toAdd.length + " lot" + (mw.toAdd.length === 1 ? "" : "s") + ") to the Wanted list.";
       return;
     }
@@ -11776,7 +11803,19 @@
     return out;
   }
   function sortHasWantedMarks(x) {
-    return !!(x.manualWanted || x.manualOrdered || Object.keys(x.figsWanted || {}).length || Object.keys(x.figsOrdered || {}).length);
+    return !!(x.manualWanted || x.manualOrdered || Object.keys(x.figsWanted || {}).length || Object.keys(x.figsOrdered || {}).length
+      || Object.keys(x.partsWanted || {}).length || Object.keys(x.partsOrdered || {}).length);
+  }
+  // The parts check's brick icon: are the pieces still missing covered by what went on the Wanted list from the picker,
+  // and was that list submitted? (From the last picker visit's totals; no parts list needed.)
+  function sortPartsWantState(x) {
+    var sum = function (o) { return Object.keys(o || {}).reduce(function (n, k) { return n + (o[k] || 0); }, 0); };
+    var info = x.partsInfo, w = sum(x.partsWanted), o = sum(x.partsOrdered);
+    var missing = info ? Math.max(0, info.pieces - info.found) : 0;
+    var out = { state: "", wanted: w, ordered: o, missing: missing };
+    if (!w || (info && missing <= 0)) return out;
+    if (!info || w >= missing) out.state = o >= (info ? missing : w) ? "ordered" : "wanted";
+    return out;
   }
 
   function sortMissingFigsFor(x) {
@@ -11921,8 +11960,10 @@
     var out = '<span class="sort-icons">'
       + '<span class="sort-ic' + (hasBox ? ' on' : '') + '" title="' + (hasBox ? 'Box included (' + sortNum(e.box) + '/10)' : 'No box') + '" aria-label="' + (hasBox ? 'Box included' : 'No box') + '">' + SORT_ICON_SVG.box + '</span>'
       + '<span class="sort-ic' + (hasManual ? ' on' : '') + mState + '" title="' + (hasManual ? 'Manual included (' + sortNum(e.manual) + '/10)' : src.manualOrdered ? 'Manual on order' : src.manualWanted ? 'Manual is on your Wanted list' : 'No manual') + '" aria-label="' + (hasManual ? 'Manual included' : 'No manual') + '">' + SORT_ICON_SVG.manual + '</span>';
-    var pinfo = src.partsInfo, partsDone = !!(pinfo && pinfo.pct >= 100);
-    out += '<span class="sort-ic' + (partsDone ? ' on' : '') + '" title="' + (pinfo ? 'Parts checked: ' + pinfo.pct + '%' : 'Parts not checked yet') + '" aria-label="' + (pinfo ? 'Parts checked ' + pinfo.pct + ' percent' : 'Parts not checked') + '">' + SORT_ICON_SVG.brick + '</span>';
+    var pinfo = src.partsInfo, partsDone = !!(pinfo && pinfo.pct >= 100), pw = sortPartsWantState(src);
+    var ptip = (pinfo ? 'Parts checked: ' + pinfo.pct + '%' : 'Parts not checked yet')
+      + (!partsDone && pw.state === 'ordered' ? ' · missing parts on order' : !partsDone && pw.state === 'wanted' ? ' · missing parts on your Wanted list' : (!partsDone && pw.wanted && pw.missing ? ' · ' + Math.min(pw.wanted, pw.missing) + ' of ' + pw.missing + ' missing pieces on your Wanted list' : ''));
+    out += '<span class="sort-ic' + (partsDone ? ' on' : pw.state ? ' ' + pw.state : '') + '" title="' + ptip + '" aria-label="' + (pinfo ? 'Parts checked ' + pinfo.pct + ' percent' : 'Parts not checked') + '">' + SORT_ICON_SVG.brick + '</span>';
     if (c.need > 0) {
       var shown = Math.min(c.need, SORT_ICON_MAX_FIGS), fs = sortFigStatusCounts(src);
       var tip = c.have + ' of ' + c.need + ' figs' + (fs.ordered ? ' · ' + fs.ordered + ' on order' : '') + (fs.wanted ? ' · ' + fs.wanted + ' on your Wanted list' : '');
@@ -13569,13 +13610,14 @@
   // already marked on a card are taken off first. Returns what would be marked.
   function sortWantedMatches() {
     var pool = {}; // itemNo -> [{left, sources}]
-    var manualPool = {};
+    var manualPool = {}, partPool = {};
     Object.keys(wantedListBank || {}).forEach(function (k) {
       var w = wantedListBank[k];
       if (!w || !(w.quantity > 0)) return;
       var rec = { left: w.quantity, sources: w.sources || [] };
       if (w.type === "MINIFIG") (pool[w.itemNo] = pool[w.itemNo] || []).push(rec);
       else if (w.type === "INSTRUCTION") (manualPool[w.itemNo] = manualPool[w.itemNo] || []).push(rec);
+      else if (w.type === "PART") (partPool[w.itemNo + ":" + (w.colorId || 0)] = partPool[w.itemNo + ":" + (w.colorId || 0)] || []).push(rec);
     });
     var entries = (sortList || []).slice();
     // what the cards already account for comes off the pools first
@@ -13585,13 +13627,17 @@
         (pool[k] || []).forEach(function (r) { var t = Math.min(left, r.left); r.left -= t; left -= t; });
       });
       if (e.manualWanted) { var r0 = (manualPool[e.setNo] || [])[0]; if (r0 && r0.left > 0) r0.left--; }
+      Object.keys(e.partsWanted || {}).forEach(function (k) {
+        var left = e.partsWanted[k];
+        (partPool[k] || []).forEach(function (r) { var t = Math.min(left, r.left); r.left -= t; left -= t; });
+      });
     });
     var eligible = function (r, e) {
       var named = r.sources.filter(function (x) { return x && x !== "Sort List" && !/^Imported:/.test(x); });
       if (!named.length) return true; // from the Sort page / imported: could be any set here
       return named.some(function (x) { return x.indexOf(e.setNo) !== -1 || x.indexOf(sortSetLabel(e)) !== -1; });
     };
-    var out = { figs: 0, manuals: 0, sets: {}, marks: [] };
+    var out = { figs: 0, manuals: 0, parts: 0, sets: {}, marks: [] };
     entries.forEach(function (e) {
       (e.figs || []).forEach(function (f) {
         var qty = f.qty || 1, miss = qty - sortClamp(f.have || 0, 0, qty);
@@ -13605,6 +13651,18 @@
           r.left -= t; need -= t;
           out.figs += t; out.sets[e.id] = true;
           out.marks.push({ e: e, itemNo: tf.itemNo, qty: t });
+        });
+      });
+      // Parts lines count only when their source names the set (there's no parts list to check them against here).
+      Object.keys(partPool).forEach(function (k) {
+        if ((e.partsWanted || {})[k]) return; // this set already recorded its own share of that lot
+        partPool[k].forEach(function (r) {
+          if (r.left <= 0) return;
+          var named = r.sources.some(function (x) { return x && (x.indexOf(e.setNo) !== -1 || x.indexOf(sortSetLabel(e)) !== -1); });
+          if (!named) return;
+          out.parts += r.left; out.sets[e.id] = true;
+          out.marks.push({ e: e, part: k, qty: r.left });
+          r.left = 0;
         });
       });
       if (sortNum(e.manual) === 0 && !e.manualWanted) {
@@ -13627,10 +13685,15 @@
         return;
       }
       var sets = Object.keys(m.sets).length;
-      if (!window.confirm("Found " + m.figs + " fig" + (m.figs === 1 ? "" : "s") + (m.manuals ? " and " + m.manuals + " manual" + (m.manuals === 1 ? "" : "s") : "")
+      var foundBits = [];
+      if (m.figs) foundBits.push(m.figs + " fig" + (m.figs === 1 ? "" : "s"));
+      if (m.parts) foundBits.push(m.parts + " part piece" + (m.parts === 1 ? "" : "s"));
+      if (m.manuals) foundBits.push(m.manuals + " manual" + (m.manuals === 1 ? "" : "s"));
+      if (!window.confirm("Found " + foundBits.join(", ").replace(/, ([^,]*)$/, " and $1")
         + " on your Wanted list that match " + sets + " set" + (sets === 1 ? "" : "s") + " here. Mark them as on the Wanted list (yellow)?")) return;
       m.marks.forEach(function (k) {
         if (k.manual) k.e.manualWanted = true;
+        else if (k.part) { if (!k.e.partsWanted) k.e.partsWanted = {}; k.e.partsWanted[k.part] = (k.e.partsWanted[k.part] || 0) + k.qty; }
         else { if (!k.e.figsWanted) k.e.figsWanted = {}; k.e.figsWanted[k.itemNo] = (k.e.figsWanted[k.itemNo] || 0) + k.qty; }
       });
       saveSortList();
@@ -14165,8 +14228,8 @@
       if (act === "wantclear") {
         var ce = sortFindEntry(t.getAttribute("data-id"));
         if (!ce) return;
-        if (!window.confirm("Clear the Wanted / on-order marks for " + sortSetLabel(ce) + "? Its figs and manual go back to grey, and the bottom lists count them again. (Nothing is removed from the Wanted List page.)")) return;
-        delete ce.figsWanted; delete ce.figsOrdered; delete ce.manualWanted; delete ce.manualOrdered;
+        if (!window.confirm("Clear the Wanted / on-order marks for " + sortSetLabel(ce) + "? Its figs, parts and manual go back to grey, and the bottom lists count them again. (Nothing is removed from the Wanted List page.)")) return;
+        delete ce.figsWanted; delete ce.figsOrdered; delete ce.manualWanted; delete ce.manualOrdered; delete ce.partsWanted; delete ce.partsOrdered;
         saveSortList();
         patchSortCard(ce.id, true);
         renderSortOutputs();

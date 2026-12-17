@@ -899,6 +899,15 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Parts get the Wanted / on-order markers too (Jan 17, 2027)** — what the parts picker's **Add N missing to Wanted
+  list** sends is now tracked like figs and manuals. The brick icon on the card is grey, **muted yellow** once the
+  pieces still missing (from the picker's last totals) are on the Wanted list, and **white with a dot** once the list is
+  marked as submitted; a partly covered set stays grey with a tooltip ("3 of 12 missing pieces on your Wanted
+  list"), and a plain white brick still means every part is found. In the picker, a lot that's still missing pieces
+  and is on the list carries a small **On Wanted list** / **On order** tag. **Mark as submitted** (Want page),
+  **Clear Wanted / on-order marks** (card) and **Clear all**'s warning all include parts, and **Match to Wanted list**
+  picks up PART lines whose source names the set (there's no parts list to check them against, so a line only counts
+  for a set it names, and a set that already recorded its own share of that lot is skipped).
 - **Figs from part-outs: repeat sends and removing the sets (Jan 16, 2027)** — **Send figs to Add Inventory…** (bottom
   of the Sort page) used to skip any fig number already waiting in Add Inventory. Each fig row now remembers which
   part-out sets its pieces came from, so sending again only adds what's new: another set parted out, or another
