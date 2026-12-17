@@ -900,11 +900,12 @@ Token Secret as sensitive as an API key that can move money.
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
 - **Fig check: a one-line summary to copy (Jan 22, 2027)** — the results of "Check a fig list against missing figs"
-  now open with a summary line and a green **Copy** button, for pasting into an eBay watchlist note, e.g. *$90.00 value;
-  1 fig for set 75001, 2 figs for set 75002 included, plus 1 fig not needed for my sets (1 fig unpriced)*. The value is
-  every pasted fig at its used value (the sold average, or the lowest listing if there's no sale) × quantity, priced
-  from any set on your list that has that fig; figs the app has no price for are counted as unpriced rather than
-  guessed. "Copy" puts exactly that line on the clipboard and says **Copied ✓**.
+  open with a summary line and a green **Copy** button, sized for an eBay watchlist note (250 characters max), e.g.
+  *$45.19 value; 2 figs for set 75333, 1 fig for set 75202 included*. The value is the **Used total** a scan page
+  (BrickBuddy etc.) prints in the pasted text; if the paste has none it's every pasted fig at its used value from your
+  sets' prices, and the small line under the summary says which. With nothing needed by a set it reads *$12.50 value;
+  no figs for sets*. Figs no set needs aren't mentioned. A very long list is cut to fit with "+N more sets", and the
+  summary shows its length (e.g. 118/250 characters). **Copy** puts exactly that line on the clipboard.
 - **Fig check results: pictures and Go to set (Jan 21, 2027)** — in the Sort page's "Check a fig list against missing
   figs" results, each set row now shows small pictures of the figs that matched (with a ×N chip for more than one,
   like the opened card's tiles) and a **Go to set ↓** button that scrolls to that set's card in the list below, just
