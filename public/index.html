@@ -1522,6 +1522,19 @@
      lighter, less primary-looking action than "Look up", since it's
      resetting the search rather than submitting it. */
   .set-fig-lookup-btn.clear { background: none; border-color: var(--accent); color: var(--accent); }
+  /* ---- The Sort page's look, carried to Lookup and Manage: a bolder search box, green-tinted
+     go / add buttons, red-tinted Clear, calmer toggles. ---- */
+  #setFigLookupInput, #manageInventorySearchInput { border: 1.5px solid var(--text-secondary); height: 42px; box-sizing: border-box; font-size: 14px; padding: 0 12px; }
+  #setFigLookupInput:focus, #manageInventorySearchInput:focus { outline: none; border-color: var(--text); }
+  .set-fig-lookup-btn { height: 42px; padding: 0 18px; font-size: 14px; background: color-mix(in srgb, var(--success) 16%, transparent); border: 1px solid var(--success); color: var(--success); }
+  .set-fig-lookup-btn.clear { background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: var(--danger); color: var(--danger); }
+  .set-fig-type-btn, .set-fig-subview-btn { border: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; padding: 0 12px; height: 34px; }
+  .set-fig-type-btn.active, .set-fig-subview-btn.active { background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid var(--accent); color: var(--accent); }
+  .manage-clear-btn { height: 42px; box-sizing: border-box; background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: var(--danger); color: var(--danger); font-weight: 600; }
+  .reset-btn.manage-add-btn.manage-add-wide { display: block; width: auto; margin: 0 0 0 auto; height: 30px; padding: 0 14px; font-size: 12.5px; font-weight: 600;
+    background: color-mix(in srgb, var(--success) 16%, transparent); border: 1px solid var(--success); color: var(--success); }
+  .sale-area-collapsed-btn { box-sizing: border-box; width: 100%; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; text-align: left; font-size: 12.5px; font-weight: 600; }
+  .sort-tally-grid > div.sort-tally-cell { border: 1px solid var(--border); background: var(--surface-alt); padding: 10px 12px; border-radius: 8px; }
   .set-fig-match-row .item-stock-count { margin-top: 4px; }
   /* Own tint rather than reusing .item-row.picked — that class also
      strikes through the name and dims the thumbnail (right for a picked-
@@ -14068,7 +14081,7 @@
           ? 'The sets you’re keeping. Track what you paid, what each is worth now, and which figs you have.'
           : 'Enter what you paid and each set’s condition, check off the figs you have, and see the best route.') + '</div>'
         + '<div class="wanted-manual-add"><div class="wanted-manual-itemno-row">'
-        + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Add a set to your collection, e.g. 75192' : 'Add a set by number, e.g. 75192') + '" autocomplete="off">'
+        + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Add to collection, e.g. 75192' : 'Add a set by number, e.g. 75192') + '" autocomplete="off">'
         + '<button type="button" class="reset-btn sort-tint-green" id="sortAddBtn">Add</button>'
         + '</div></div>'
         + sortFigMatchPanelHtml()

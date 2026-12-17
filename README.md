@@ -899,6 +899,13 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Sort page look carried to Collect, Lookup and Manage (Jan 19, 2027)** — Collect already shares the Sort page's add
+  box and bars; its summary figures are now bordered tiles like Sort's, and its add box placeholder is shorter. **Lookup**:
+  a bolder 42px search box, a green-tinted **Look up** button (red-tinted while it reads **Clear**), and calmer Set /
+  Minifig (and Minifigs / Parts) toggles — plain outlines with a soft amber tint on the selected one instead of the solid
+  amber fill. **Manage**: the same bolder search box, a red-tinted **Clear**, **Bulk Sale** as a thin bar, and the
+  **+ Add to inventory** button is now a small (30px) green-tinted button at the top right instead of a full-width
+  amber bar.
 - **Original sets on the Collect page (Jan 18, 2027)** — an opened Collect card has an **Original** box beside Review
   and WIP for a set you've had since childhood. Ticked, the card gets a blue tint (and the box a blue outline); it's
   saved on the set (`original`) and only shows on the Collect page — a set moved back to Sort loses the tint.
