@@ -997,6 +997,9 @@
   .sort-out-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .sort-out-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
   .sort-settings { margin-top: 12px; }
+  .sort-figsum { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); }
+  .sort-figsum-text { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+  .reset-btn.sort-figsum-btn { flex: none; height: 32px; padding: 0 14px; font-size: 12.5px; }
   .sort-figmatch-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 8px; }
   .sort-figmatch-thumbs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
   .sort-figmini { width: 46px; text-align: center; font-size: 10px; color: var(--text-secondary); }
@@ -14017,6 +14020,34 @@
     return { sets: sets, matched: matched, asked: asked, spare: spare, missingAll: missingAll };
   }
 
+  // One line to paste into an eBay watchlist note: what the pasted figs are worth (each at its used
+  // value — priced from any set on your list that has it) and how many go to which set.
+  var sortFigSummaryText = "";
+  function sortFigSummary(items, m) {
+    var price = {};
+    (sortList || []).forEach(function (e) {
+      (e.figs || []).forEach(function (f) {
+        sortFigVariants(f).forEach(function (v) {
+          var no = String(v.itemNo).toLowerCase(), val = sortFigUnitValue(v);
+          if (val > 0 && !(price[no] > 0)) price[no] = val;
+        });
+      });
+    });
+    var total = 0, unpriced = 0, pieces = 0;
+    items.forEach(function (i) {
+      pieces += i.qty;
+      var pr = price[String(i.itemNo).toLowerCase()];
+      if (pr > 0) total += pr * i.qty; else unpriced += i.qty;
+    });
+    var plural = function (n) { return n + " fig" + (n === 1 ? "" : "s"); };
+    var parts = m.sets.map(function (x) { return plural(x.count) + " for set " + x.entry.setNo.replace(/-1$/, ""); });
+    var spare = m.spare.reduce(function (n, r) { return n + r.qty; }, 0);
+    var text = sortMoney(total) + " value; " + (parts.length ? parts.join(", ") + " included" : plural(pieces) + " included")
+      + (spare && parts.length ? ", plus " + plural(spare) + " not needed for my sets" : "")
+      + (unpriced ? " (" + plural(unpriced) + " unpriced)" : "");
+    return text;
+  }
+
   function sortFigMatchResultHtml() {
     var note = sortFigListNote ? '<div class="sort-flag sort-good">' + escapeHtml(sortFigListNote) + '</div>' : '';
     var items = sortParseFigList(sortFigListText);
@@ -14024,7 +14055,11 @@
       return note + (sortFigListText.trim() ? '<div class="sort-flag">No fig numbers found in that — they look like sw0927 or hp123.</div>' : '');
     }
     var m = sortFigMatch(items);
-    var html = note + '<div class="sort-out-sub"><b>' + m.matched + ' of the ' + m.missingAll + ' missing fig' + (m.missingAll === 1 ? '' : 's') + '</b> on your sets ' + (m.matched === 1 ? 'is' : 'are') + ' in your list of ' + m.asked + '.</div>';
+    sortFigSummaryText = sortFigSummary(items, m);
+    var html = note
+      + '<div class="sort-figsum"><div class="sort-figsum-text">' + escapeHtml(sortFigSummaryText) + '</div>'
+      + '<button type="button" class="reset-btn sort-tint-green sort-figsum-btn" id="sortFigCopyBtn">Copy</button></div>'
+      + '<div class="sort-out-sub"><b>' + m.matched + ' of the ' + m.missingAll + ' missing fig' + (m.missingAll === 1 ? '' : 's') + '</b> on your sets ' + (m.matched === 1 ? 'is' : 'are') + ' in your list of ' + m.asked + '.</div>';
     var flips = m.sets.filter(function (x) { return x.route && x.route.from !== x.route.to; });
     if (flips.length) html += '<div class="sort-out-sub"><b>' + flips.length + ' set' + (flips.length === 1 ? '' : 's') + ' would change best route</b> with these figs.</div>';
     html += m.sets.map(function (x) {
@@ -14208,6 +14243,13 @@
         sortList.forEach(function (x) { if (x.combo === cid) { x.decision = ""; x.combo = ""; x.comboLead = false; } });
         saveSortList();
         renderSortList();
+        return;
+      }
+      if (t.id === "sortFigCopyBtn") {
+        copyToClipboard(sortFigSummaryText).then(function () {
+          t.textContent = "Copied ✓";
+          setTimeout(function () { t.textContent = "Copy"; }, 1600);
+        }).catch(function () { t.textContent = "Couldn’t copy"; setTimeout(function () { t.textContent = "Copy"; }, 1800); });
         return;
       }
       if (t.id === "sortSyncWantedBtn") { handleSortSyncWanted(); return; }

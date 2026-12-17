@@ -899,6 +899,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Fig check: a one-line summary to copy (Jan 22, 2027)** — the results of "Check a fig list against missing figs"
+  now open with a summary line and a green **Copy** button, for pasting into an eBay watchlist note, e.g. *$90.00 value;
+  1 fig for set 75001, 2 figs for set 75002 included, plus 1 fig not needed for my sets (1 fig unpriced)*. The value is
+  every pasted fig at its used value (the sold average, or the lowest listing if there's no sale) × quantity, priced
+  from any set on your list that has that fig; figs the app has no price for are counted as unpriced rather than
+  guessed. "Copy" puts exactly that line on the clipboard and says **Copied ✓**.
 - **Fig check results: pictures and Go to set (Jan 21, 2027)** — in the Sort page's "Check a fig list against missing
   figs" results, each set row now shows small pictures of the figs that matched (with a ×N chip for more than one,
   like the opened card's tiles) and a **Go to set ↓** button that scrolls to that set's card in the list below, just
