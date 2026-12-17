@@ -899,6 +899,13 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **"Check these off in the sets" now follows the Wanted / on-order marks (Jan 23, 2027)** — besides ticking the matched
+  figs off in each set, the button now clears those pieces' *on the Wanted list* / *on order* marks on the sets (so they
+  don't linger or hide a fig from the bottom Figs to buy list if you untick it later), and — if any were marked — asks
+  a second question: **take them off the Wanted list too?** OK lowers or removes the matching Wanted-list lines (so the
+  next export doesn't ask BrickLink for figs you now own); Cancel leaves the Wanted list alone. The note says which
+  happened. (Figs that were on the Wanted list before the Sort page tracked it need **Match to Wanted list** first so the
+  sets know about them.)
 - **Fig check: a one-line summary to copy (Jan 22, 2027)** — the results of "Check a fig list against missing figs"
   open with a summary line and a green **Copy** button, sized for an eBay watchlist note (250 characters max), e.g.
   *$45.19 value; 2 figs for set 75333, 1 fig for set 75202 included*. The value is the **Used total** a scan page

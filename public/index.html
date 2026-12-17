@@ -14127,11 +14127,52 @@
     setTimeout(function () { card.classList.remove("sort-flash"); }, 1800);
   }
 
+  // The figs about to be ticked off that a set had marked as on the Wanted list / on order: how many
+  // pieces of each come off that mark (and, if you agree, off the Wanted list itself).
+  function sortFigWantedAdjustments(m) {
+    var out = [], used = {};
+    m.sets.forEach(function (x) {
+      var e = x.entry;
+      x.got.forEach(function (g) {
+        var left = g.qty;
+        var tgt = sortFigBuyTarget(g.fig, sortFigUnit(g.fig)).fig.itemNo;
+        var keys = [tgt].concat(sortFigVariants(g.fig).map(function (v) { return v.itemNo; }).filter(function (k) { return k !== tgt; }));
+        keys.forEach(function (k) {
+          if (left <= 0) return;
+          var tag = e.id + "|" + k, sent = ((e.figsWanted || {})[k] || 0) - (used[tag] || 0);
+          var take = Math.min(left, Math.max(0, sent));
+          if (take <= 0) return;
+          used[tag] = (used[tag] || 0) + take; left -= take;
+          out.push({ e: e, itemNo: k, take: take });
+        });
+      });
+    });
+    return out;
+  }
+
   function handleSortFigApply() {
     var m = sortFigMatch(sortParseFigList(sortFigListText));
     if (!m.sets.length) return;
+    var adj = sortFigWantedAdjustments(m);
     var done = m.sets.filter(function (x) { return x.after === 0; }).length;
     if (!window.confirm("Check off " + m.matched + " fig" + (m.matched === 1 ? "" : "s") + " in " + m.sets.length + " set" + (m.sets.length === 1 ? "" : "s") + (done ? " (" + done + " would be complete)" : "") + "?\nOnly do this for figs you actually have — decisions stay as they are.")) return;
+    // Some of these were on the Wanted list / on order for these sets: the marks come off, and — if you say so — the Wanted list too.
+    var adjPieces = adj.reduce(function (n, a) { return n + a.take; }, 0), offList = 0;
+    var alsoList = adjPieces > 0 && window.confirm(adjPieces + " of these " + (adjPieces === 1 ? "was" : "were") + " on your Wanted list for these sets.\n\nTake " + (adjPieces === 1 ? "it" : "them") + " off the Wanted list too?\n(OK = yes, Cancel = leave the Wanted list as it is.)");
+    adj.forEach(function (a) {
+      var e = a.e;
+      e.figsWanted[a.itemNo] -= a.take;
+      if (e.figsWanted[a.itemNo] <= 0) delete e.figsWanted[a.itemNo];
+      if (e.figsOrdered && e.figsOrdered[a.itemNo] !== undefined) {
+        e.figsOrdered[a.itemNo] = Math.min(e.figsOrdered[a.itemNo], e.figsWanted[a.itemNo] || 0);
+        if (e.figsOrdered[a.itemNo] <= 0) delete e.figsOrdered[a.itemNo];
+      }
+      if (alsoList) {
+        var key = wantedListBankKey("MINIFIG", a.itemNo, 0), w = wantedListBank[key];
+        if (w) { var t = Math.min(a.take, w.quantity || 0); w.quantity -= t; offList += t; if (w.quantity <= 0) delete wantedListBank[key]; }
+      }
+    });
+    if (alsoList && offList) { updateWantedListBadge(); pushWantedBankState(); }
     m.sets.forEach(function (x) {
       x.got.forEach(function (g) {
         var f = g.fig;
@@ -14141,7 +14182,8 @@
       });
     });
     saveSortList();
-    sortFigListNote = "Checked off " + m.matched + " fig" + (m.matched === 1 ? "" : "s") + " in " + m.sets.length + " set" + (m.sets.length === 1 ? "" : "s") + ".";
+    sortFigListNote = "Checked off " + m.matched + " fig" + (m.matched === 1 ? "" : "s") + " in " + m.sets.length + " set" + (m.sets.length === 1 ? "" : "s")
+      + (adjPieces ? "; " + (alsoList ? offList + " taken off your Wanted list, " : "Wanted list left as it was, ") + "their on-list marks cleared" : "") + ".";
     sortFigListText = "";
     var ta = document.getElementById("sortFigListText");
     if (ta) ta.value = "";
