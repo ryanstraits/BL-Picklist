@@ -1174,6 +1174,8 @@
   .wanted-bank-for { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
   .wanted-for-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--onlist); color: var(--onlist); border-radius: 6px; padding: 1px 2px 1px 8px; font-size: 11.5px; font-weight: 600; }
   .wanted-for-x { border: 0; background: none; color: inherit; cursor: pointer; font-size: 11px; padding: 2px 5px; }
+  .wanted-bank-for-set, #wantedManualForSet { flex: 1 1 100%; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 6px; font-family: inherit; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+  #wantedManualForSet { display: block; width: 100%; margin-bottom: 6px; }
   .wanted-bank-for-input { flex: 1 1 90px; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 9px; font-family: inherit; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
   .reset-btn.wanted-bank-for-add { flex: none; height: 30px; padding: 0 12px; font-size: 12.5px; }
   .wanted-manual-name-preview { margin-top: 10px; }
@@ -9617,6 +9619,32 @@
   // wantedManualDraft) to ask for type/color/qty before it actually lands
   // in the bank, since a bare item number alone isn't enough to place a
   // real BrickLink order with.
+  // The sets on the Sort list as a dropdown for the "For" notes (so a set is picked, not typed). The Sort list is
+  // loaded on demand; the first draw without it asks for it and redraws once it's in.
+  var wantedForRedrawn = false;
+  function wantedForSetOptionsHtml(selected) {
+    if (!sortList) {
+      if (!wantedForRedrawn) {
+        wantedForRedrawn = true;
+        ensureSortLoaded().then(function () { if (currentView === "wanted-list") renderWantedListView(); }).catch(function () { /* just no list */ });
+      }
+      return '<option value="">Set…</option>';
+    }
+    var sets = sortList.filter(function (e) { return !e.collected; }).slice().sort(function (a, b) {
+      return String(a.setNo).localeCompare(String(b.setNo), undefined, { numeric: true });
+    });
+    return '<option value="">Set…</option>' + sets.map(function (e) {
+      var short = String(e.setNo).replace(/-1$/, ""), name = decodeHtmlEntities(e.name || "");
+      var miss = sortMissingOf(e);
+      return '<option value="' + escapeHtml(short) + '"' + (selected === short ? ' selected' : '') + '>' + escapeHtml(short + (name ? " · " + (name.length > 26 ? name.slice(0, 25) + "…" : name) : "") + (miss > 0 ? " (" + miss + " missing)" : "")) + '</option>';
+    }).join("");
+  }
+  // "Piece for 75333 sw1220 legs" from a picked set and/or typed detail.
+  function wantedForLabel(setShort, text) {
+    var body = [setShort, (text || "").trim()].filter(Boolean).join(" ");
+    return body ? "Piece for " + body : "";
+  }
+
   function wantedManualAddHtml(colorsMap) {
     var draft = wantedManualDraft;
     var html = '<div class="wanted-manual-add">'
@@ -9642,8 +9670,9 @@
         + '</div>'
         + '<div class="item-name wanted-manual-name-preview">' + escapeHtml(namePreviewText) + '</div>'
         // Optional: which set / fig this piece is for — it becomes the line's "From:" on this page and its remark in the XML.
-        + '<div class="inventory-field wanted-manual-for"><label>For <span class="field-hint">(optional — which set / fig, e.g. 75333 sw1220 legs)</span></label>'
-        + '<input type="text" id="wantedManualForInput" autocomplete="off" maxlength="80" value="' + escapeHtml(draft.forText || "") + '"></div>'
+        + '<div class="inventory-field wanted-manual-for"><label>For <span class="field-hint">(optional — which set, and which fig / piece)</span></label>'
+        + '<select id="wantedManualForSet">' + wantedForSetOptionsHtml(draft.forSet || "") + '</select>'
+        + '<input type="text" id="wantedManualForInput" autocomplete="off" maxlength="80" placeholder="fig / piece, e.g. sw1220 legs" value="' + escapeHtml(draft.forText || "") + '"></div>'
         + '<div class="wanted-manual-actions">'
         + '<button type="button" class="reset-btn" id="wantedManualConfirmBtn"' + (draft.nameLoading ? ' disabled' : '') + '>+ Add to wanted list</button>'
         + '<button type="button" class="reset-btn" id="wantedManualCancelBtn">Cancel</button>'
@@ -9733,6 +9762,7 @@
           quantity: qtyInput ? Math.max(1, parseInt(qtyInput.value, 10) || 1) : ((wantedManualDraft && wantedManualDraft.quantity) || 1),
           name: (wantedManualDraft && wantedManualDraft.name) || "",
           forText: (wantedManualDraft && wantedManualDraft.forText) || "",
+          forSet: (wantedManualDraft && wantedManualDraft.forSet) || "",
         };
         renderWantedListResults(colorsMap);
         if (itemNo !== prevItemNo || type !== prevType) lookupManualItemName(itemNo, type);
@@ -9758,6 +9788,8 @@
 
     var manualForInput = document.getElementById("wantedManualForInput");
     if (manualForInput) manualForInput.addEventListener("input", function () { if (wantedManualDraft) wantedManualDraft.forText = manualForInput.value; });
+    var manualForSet = document.getElementById("wantedManualForSet");
+    if (manualForSet) manualForSet.addEventListener("change", function () { if (wantedManualDraft) wantedManualDraft.forSet = manualForSet.value; });
 
     var manualConfirmBtn = document.getElementById("wantedManualConfirmBtn");
     if (manualConfirmBtn) {
@@ -9774,15 +9806,15 @@
         var qtyInput = document.getElementById("wantedManualQtyInput");
         // A manual add has no "lot" it came from, so no source — unless you said what it's for, which
         // becomes "Piece for <that>" (the Want page shows it as "From:", the XML as the remark).
-        var forInput = document.getElementById("wantedManualForInput");
-        var forText = forInput ? forInput.value.trim() : "";
+        var forInput = document.getElementById("wantedManualForInput"), forSetSel = document.getElementById("wantedManualForSet");
+        var forLabel = wantedForLabel(forSetSel ? forSetSel.value : "", forInput ? forInput.value : "");
         addToWantedListBank({
           type: typeSelect.value,
           itemNo: itemNo,
           colorId: parseInt(colorInput.value, 10) || 0,
           name: wantedManualDraft.name || "",
           quantity: Math.max(1, parseInt(qtyInput.value, 10) || 1),
-        }, forText ? "Piece for " + forText : undefined);
+        }, forLabel || undefined);
         wantedManualDraft = null;
         renderWantedListResults(colorsMap);
       });
@@ -9886,7 +9918,8 @@
       + forNotes.map(function (n) {
           return '<span class="wanted-for-chip">' + escapeHtml(n) + '<button type="button" class="wanted-for-x" data-key="' + k + '" data-src="' + escapeHtml(n) + '" aria-label="Remove this note">✕</button></span>';
         }).join("")
-      + '<input type="text" class="wanted-bank-for-input" data-key="' + k + '" maxlength="80" placeholder="' + (forNotes.length ? 'Also for…' : 'For (set / fig)…') + '" autocomplete="off">'
+      + '<select class="wanted-bank-for-set" data-key="' + k + '" aria-label="Which set">' + wantedForSetOptionsHtml("") + '</select>'
+      + '<input type="text" class="wanted-bank-for-input" data-key="' + k + '" maxlength="80" placeholder="fig / piece" autocomplete="off">'
       + '<button type="button" class="reset-btn sort-tint-green wanted-bank-for-add" data-key="' + k + '">Add</button>'
       + '</div>'
       + '<label class="wanted-bank-qty-field"><span>Qty</span><input type="number" class="wanted-bank-qty-input" data-key="' + escapeHtml(key) + '" min="1" value="' + entry.quantity + '"></label>'
@@ -9969,10 +10002,10 @@
     });
     var addForNote = function (key) {
       var box = wantedListView.querySelector('.wanted-bank-for-input[data-key="' + key + '"]');
+      var sel = wantedListView.querySelector('.wanted-bank-for-set[data-key="' + key + '"]');
       var entry = wantedListBank[key];
-      var text = box ? box.value.trim() : "";
-      if (!entry || !text) return;
-      var label = "Piece for " + text;
+      var label = wantedForLabel(sel ? sel.value : "", box ? box.value : "");
+      if (!entry || !label) return;
       if (!entry.sources) entry.sources = [];
       if (entry.sources.indexOf(label) === -1) entry.sources.push(label);
       pushWantedBankState();

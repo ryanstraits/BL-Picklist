@@ -899,6 +899,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Pick the set from a dropdown (Jan 26, 2027)** — the "For" notes (on every Wanted line, and in the add-by-number
+  form) now start with a **Set…** dropdown of the sets on your Sort list (not the Collect page), in number order, each
+  with how many figs it's still missing — e.g. `75333 · Obi-Wan Kenobi's Jedi Sta… (1 missing)`. Pick a set, optionally
+  type the fig / piece (`sw1220 legs`), and Add: the note is `Piece for 75333 sw1220 legs`. A set alone is enough, and
+  typing without picking a set still works. (If the Sort list hasn't loaded yet, the Want page loads it and redraws.)
 - **"For" notes on lines already on the Wanted list (Jan 25, 2027)** — every line on the Want page now has a small **For
   (set / fig)…** box and **Add** button (Enter works too), so a part that's already on the list — added from Lookup, an
   import, anywhere — can be tagged with what it's for. Each note shows as a removable chip (✕) next to the line's
