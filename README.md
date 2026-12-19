@@ -777,10 +777,11 @@ Token Secret as sensitive as an API key that can move money.
   notes, Look up set and Remove all show once the card is opened. The dropdown's **Set number** option lists sets lowest number first
   (numerically, so 9999 comes before 10179), copies of one set in copy order. The ranking dropdown's **Quick turn** ranks sets by their **QT Score**, 0–100,
   highest first (value only breaks ties): completeness 25, share of figs on hand
-  25, fewer pieces 20 (log scale, 50 pieces = full marks, 3,000 = none; the count
+  25, assembly 10 (unassembled = all 10, fully built = 0, half marks if not rated),
+  fewer pieces 15 (log scale, 50 pieces = full marks, 3,000 = none; the count
   is the sum of the set's parts from `item-subsets`, falling back to weight ÷
   0.55 g for sets not refreshed since that was added), manual 10 (Ryan doesn't
-  sell sets without one, so none costs all 10), quality 10, box 5 and demand 5
+  sell sets without one, so none costs all 10), quality 8, box 4 and demand 3
   (recent sales of the set). The score shows on each card as "QT Score N" while
   that ranking is selected, and the edit view breaks it down point by point (a
   set whose figs haven't loaded gets neutral, not full, figs marks). A tally card at the top of the page totals the Sell complete and Sell as-is sets (count and value each),
@@ -899,6 +900,13 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Assembly rating and quick turn (Jan 27, 2027)** — each Sort set has an **Assembly** field in its Edit view, on the same
+  0–10 scale as Box / Manual / Quality: **0 = unassembled** (in its bags), **10 = fully built**, anything between for a
+  partly built set; blank = not rated yet (not shown on Collect cards). It feeds the **QT Score**: assembly is worth 10 points
+  (unassembled = 10, built = 0, not rated = 5), so an unassembled complete set turns quickest. To make room the other
+  weights came down a little (pieces 20→15, quality 10→8, box 5→4, demand 5→3; total still 100). The rating shows on the
+  card's QT line (`Manual 5/10 · 120 pcs · 3/10 built`) and as its own line in the point-by-point breakdown under
+  "How it's figured". Existing sets are not rated, so they get the neutral 5 until you set them.
 - **Pick the set from a dropdown (Jan 26, 2027)** — the "For" notes (on every Wanted line, and in the add-by-number
   form) now start with a **Set…** dropdown of the sets on your Sort list (not the Collect page), in number order, each
   with how many figs it's still missing — e.g. `75333 · Obi-Wan Kenobi's Jedi Sta… (1 missing)`. Pick a set, optionally
