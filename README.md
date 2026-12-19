@@ -900,6 +900,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Sliders for the 0–10 ratings (Jan 28, 2027)** — in a set's Edit view, **Quality**, **Assembly**, **Box** and **Manual**
+  are sliders with tick marks from 0 to 10 (bigger ticks at 0, 5 and 10) and the value written beside them, updating as you drag
+  (Box / Manual read "none" at 0; Assembly reads "unassembled" / "n/10 built" / "built"). Assembly starts as *not rated*:
+  tap the slider (even without moving it) to rate it, and a small **clear** link puts it back to not rated. The number
+  boxes they replaced are gone; Collect cards get the same sliders minus Assembly.
 - **Assembly rating and quick turn (Jan 27, 2027)** — each Sort set has an **Assembly** field in its Edit view, on the same
   0–10 scale as Box / Manual / Quality: **0 = unassembled** (in its bags), **10 = fully built**, anything between for a
   partly built set; blank = not rated yet (not shown on Collect cards). It feeds the **QT Score**: assembly is worth 10 points

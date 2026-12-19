@@ -893,6 +893,23 @@
   .sort-pp-check.on svg { opacity: 1; }
   .sort-pp-all { border: 0; border-top: 1px solid var(--border); background: none; color: var(--text-secondary); font-family: inherit; font-size: 11px; font-weight: 600; padding: 5px 0; cursor: pointer; border-radius: 0 0 8px 0; }
   .sort-pp-all:active { background: var(--surface-alt); }
+  .sort-sliders { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+  .sort-slider-head { display: flex; align-items: baseline; gap: 8px; font-size: 11.5px; letter-spacing: .02em; text-transform: uppercase; color: var(--text-secondary); }
+  .sort-slider-head span { flex: 1; }
+  .sort-slider-val { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text); }
+  .sort-slider-clear.is-off { display: none; }
+  .sort-slider-clear { border: 0; background: none; padding: 0 2px; font-family: inherit; font-size: 11.5px; color: var(--text-secondary); text-decoration: underline; text-transform: none; cursor: pointer; }
+  .sort-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 4px 0 0; padding: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
+  .sort-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .sort-range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--border); }
+  .sort-range::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .sort-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--accent); background: var(--surface); }
+  .sort-range-unset::-webkit-slider-thumb { border-color: var(--text-secondary); opacity: .6; }
+  .sort-range-unset::-moz-range-thumb { border-color: var(--text-secondary); opacity: .6; }
+  .sort-slider-ticks { display: flex; justify-content: space-between; align-items: flex-start; padding: 0 10px; margin-top: 0; }
+  .sort-slider-ticks i { width: 2px; height: 7px; border-radius: 1px; background: var(--text-secondary); opacity: .8; }
+  .sort-slider-ticks i.major { height: 12px; background: var(--text); opacity: .9; }
+  .sort-slider-nums { display: flex; justify-content: space-between; padding: 0 6px; font-size: 10.5px; color: var(--text-secondary); }
   .sort-readonly { font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-secondary); }
   .reset-btn.sort-pp-finish { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; background: var(--success-bg); border: 1px solid var(--success); color: var(--success); font-weight: 600; }
   .reset-btn.sort-pp-finish:disabled { opacity: .65; cursor: default; }
@@ -12593,6 +12610,34 @@
     return e.status === "ready" ? '<div class="manage-inventory-hint">BrickLink lists no minifigs for this set.</div>' : '';
   }
 
+  // A 0–10 rating as a slider with tick marks (and its value written out beside it).
+  function sortSliderText(field, v) {
+    if (v === null) return "not rated";
+    if (field === "assembly") return v === 0 ? "unassembled" : v === 10 ? "built" : v + "/10 built";
+    if ((field === "box" || field === "manual") && v === 0) return "none";
+    return v + "/10";
+  }
+  // Brings a slider's readout (and its "clear" link) in step with where it is now.
+  function sortSliderSync(el) {
+    var val = el.parentNode.querySelector(".sort-slider-val");
+    if (val) val.textContent = sortSliderText(el.getAttribute("data-sortf"), parseInt(el.value, 10));
+    el.classList.remove("sort-range-unset");
+    var clr = el.parentNode.querySelector(".sort-slider-clear");
+    if (clr) clr.classList.remove("is-off");
+  }
+  function sortSliderField(label, field, value, clearable, id) {
+    var unset = value === null || value === undefined || value === "";
+    var v = unset ? 0 : sortClamp(Math.round(sortNum(value)), 0, 10), ticks = "";
+    for (var i = 0; i <= 10; i++) ticks += '<i' + (i % 5 === 0 ? ' class="major"' : '') + '></i>';
+    return '<div class="sort-slider">'
+      + '<div class="sort-slider-head"><span>' + label + '</span><b class="sort-slider-val">' + sortSliderText(field, unset ? null : v) + '</b>'
+      + (clearable ? '<button type="button" class="sort-slider-clear' + (unset ? ' is-off' : '') + '" data-act="slider-clear" data-id="' + escapeHtml(id || "") + '" data-field="' + field + '">clear</button>' : '') + '</div>'
+      + '<input type="range" class="sort-range' + (unset ? ' sort-range-unset' : '') + '" min="0" max="10" step="1" value="' + v + '" data-sortf="' + field + '" aria-label="' + label + '">'
+      + '<div class="sort-slider-ticks">' + ticks + '</div>'
+      + '<div class="sort-slider-nums"><span>0</span><span>5</span><span>10</span></div>'
+      + '</div>';
+  }
+
   function sortNumberField(label, field, value, min, max, step) {
     return '<div class="inventory-field"><label>' + label + '</label><input type="number" inputmode="decimal" min="' + min + '" max="' + max + '" step="' + step + '" data-sortf="' + field + '" value="' + escapeHtml(value === null || value === undefined ? "" : value) + '"></div>';
   }
@@ -12617,10 +12662,12 @@
         + '<div class="inventory-field"><label>Theme code</label><input type="text" maxlength="2" autocapitalize="characters" autocomplete="off" list="sortThemeCodes" data-sortf="theme" value="' + escapeHtml(e.theme || "") + '"></div>'
         + sortNumberField("Paid ($)", "paid", e.paid, 0, 100000, "0.01")
         + '<div class="inventory-field"><label>Completeness (from the parts check)</label><div class="sort-readonly">' + sortCompletenessInfo(e).overall + '%</div></div>'
-        + sortNumberField("Quality (0–10)", "quality", e.quality, 0, 10, "1")
-        + (e.collected ? '' : sortNumberField("Assembly (0 = unassembled, 10 = built)", "assembly", e.assembly, 0, 10, "1"))
-        + sortNumberField("Box (0–10, 0 = none)", "box", e.box, 0, 10, "1")
-        + sortNumberField("Manual (0–10, 0 = none)", "manual", e.manual, 0, 10, "1")
+        + '</div>'
+        + '<div class="sort-sliders">'
+        + sortSliderField("Quality", "quality", e.quality)
+        + (e.collected ? '' : sortSliderField("Assembly (0 = unassembled, 10 = built)", "assembly", e.assembly, true, e.id))
+        + sortSliderField("Box (0 = none)", "box", e.box)
+        + sortSliderField("Manual (0 = none)", "manual", e.manual)
         + '</div>'
         + '<div class="sort-flag sort-cat-hint">' + sortCategoryHintText(e) + '</div>'
         + '<div class="sort-figs">' + sortFigsHtml(e) + '</div>'
@@ -14449,6 +14496,21 @@
         return;
       }
       if (act === "combo-apply") { sortApplyTrade(t.getAttribute("data-combo")); return; }
+      if (act === "slider-clear") {
+        var sce = sortFindEntry(t.getAttribute("data-id"));
+        if (!sce || t.getAttribute("data-field") !== "assembly") return;
+        sce.assembly = null;
+        saveSortList();
+        // put the slider back to "not rated" in place, then refresh the card's numbers
+        var box = t.closest(".sort-slider"), rg = box && box.querySelector(".sort-range");
+        if (rg) {
+          rg.value = "0"; rg.classList.add("sort-range-unset");
+          box.querySelector(".sort-slider-val").textContent = sortSliderText("assembly", null);
+          t.classList.add("is-off");
+        }
+        patchSortCard(sce.id);
+        return;
+      }
       if (act === "figgot") {
         var ge = sortFindEntry(t.getAttribute("data-id"));
         var gf = ge && (ge.figs || []).filter(function (f) { return f.itemNo === t.getAttribute("data-fig"); })[0];
@@ -14566,6 +14628,15 @@
     });
     sortListView.addEventListener("input", function (ev) {
       if (ev.target.id === "sortFigListText") sortFigListText = ev.target.value;
+      if (ev.target.classList && ev.target.classList.contains("sort-range")) sortSliderSync(ev.target);
+    });
+    // An unrated slider already sits at 0, so a tap that doesn't move it still counts as choosing 0.
+    sortListView.addEventListener("pointerup", function (ev) {
+      var el = ev.target;
+      if (el.classList && el.classList.contains("sort-range-unset")) {
+        sortSliderSync(el);
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
     });
     sortListView.addEventListener("change", function (ev) {
       if (ev.target.id !== "sortFigListFile") return;
