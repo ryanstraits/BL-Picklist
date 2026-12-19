@@ -900,6 +900,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Search shares the add box (Jan 29, 2027)** — the box at the top of the Sort and Collect pages now also searches the list as
+  you type: set number (`75192`), the full ID (`75192-1_SW`), name, theme code, category, or a fig number / name, with
+  several words narrowing together (`ge garage`). The count reads "3 of 110 sets", a **Clear search ✕** button (or
+  Escape) restores the list, and with no match it says so (a number with no match hints at **Add**). **Add** works as
+  before — and empties the box; Enter adds only when what's typed is a set number, and Add on words explains that it
+  needs a number. It works together with the Review / WIP filters.
 - **Sliders for the 0–10 ratings (Jan 28, 2027)** — in a set's Edit view, **Quality**, **Assembly**, **Box** and **Manual**
   are sliders with tick marks from 0 to 10 (bigger ticks at 0, 5 and 10) and the value written beside them, updating as you drag
   (Box / Manual read "none" at 0; Assembly reads "unassembled" / "n/10 built" / "built"). Assembly starts as *not rated*:

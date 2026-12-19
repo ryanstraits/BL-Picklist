@@ -10373,7 +10373,16 @@
     if (savedFilter === "review" || savedFilter === "wip") sortCardFilter = savedFilter;
     else if (savedFilter === null && window.localStorage.getItem("sortReviewOnly") === "1") sortCardFilter = "review";
   } catch (err) { /* just off */ }
-  function sortPassesFilter(x) { return !sortCardFilter || !!x[sortCardFilter]; }
+  // The add box doubles as a search: what's typed there narrows the list (set number, ID like 75192-1_SW,
+  // name, theme code, or a fig number / name); the Add button still adds it.
+  var sortSearch = "", sortSearchTimer = null;
+  function sortMatchesSearch(x) {
+    if (!sortSearch) return true;
+    var hay = [x.setNo, sortEntryId(x), sortSetLabel(x), decodeHtmlEntities(x.name || ""), x.theme || "", x.categoryPath ? decodeHtmlEntities(x.categoryPath) : ""]
+      .concat((x.figs || []).map(function (f) { return f.itemNo + " " + decodeHtmlEntities(f.name || ""); })).join(" ").toLowerCase();
+    return sortSearch.toLowerCase().split(/\s+/).every(function (t) { return !t || hay.indexOf(t) !== -1; });
+  }
+  function sortPassesFilter(x) { return (!sortCardFilter || !!x[sortCardFilter]) && sortMatchesSearch(x); }
   var sortExpanded = {}; // id -> true (open for editing)
   var sortOpen = {};     // id -> true (full card view; the default is a short one)
   var sortSaveTimer = null;
@@ -13916,7 +13925,8 @@
   function sortCountText() {
     var list = sortScope();
     var n = list.filter(function (x) { return x.review; }).length, w = list.filter(function (x) { return x.wip; }).length;
-    return list.length + ' set' + (list.length === 1 ? '' : 's') + (n ? ' · ' + n + ' Review' : '') + (w ? ' · ' + w + ' WIP' : '');
+    var shown = sortSearch ? list.filter(sortMatchesSearch).length : list.length;
+    return (sortSearch ? shown + ' of ' + list.length : list.length) + ' set' + (list.length === 1 ? '' : 's') + (n ? ' · ' + n + ' Review' : '') + (w ? ' · ' + w + ' WIP' : '');
   }
   // The "Only Review (N)" / "Only WIP (N)" buttons — one for each flag that has cards (or is
   // the active filter).
@@ -13980,11 +13990,14 @@
         : '')
       + sortFilterRowHtml()
       + '<span class="sort-list-count">' + sortCountText() + '</span>'
+      + (sortSearch ? '<button type="button" class="reset-btn sort-search-clear" id="sortSearchClearBtn">Clear search ✕</button>' : '')
       + '<select class="manage-inventory-sort-select" id="sortRankSelect">'
       + SORT_RANKS.filter(function (r) { return sortMode !== "collect" || (r.key !== "quick" && r.key !== "decision"); }).map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortEffectiveRank() ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" || r.key === "decision" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
       + '</select>'
       + '</div>'
-      + (shownList.length ? shownList.map(sortCardHtml).join("") : '<div class="set-fig-lookup-intro">No cards are marked ' + (sortCardFilter === "wip" ? 'WIP' : 'Review') + '.</div>');
+      + (shownList.length ? shownList.map(sortCardHtml).join("")
+        : sortSearch ? '<div class="set-fig-lookup-intro">No sets match “' + escapeHtml(sortSearch) + '”' + (/^\d{3,7}(-\d+)?$/.test(sortSearch) ? ' — tap Add to add it as a new set.' : '.') + '</div>'
+        : '<div class="set-fig-lookup-intro">No cards are marked ' + (sortCardFilter === "wip" ? 'WIP' : 'Review') + '.</div>');
     wireThumbLinks(wrap);
     fitSortIcons(wrap);
     updateSortRefreshAllBtn();
@@ -14339,6 +14352,7 @@
   }
 
   function renderSortView() {
+    sortSearch = "";
     sortListView.innerHTML = '<div class="state-block">Loading…</div>';
     ensureSortLoaded().then(function () {
       if (currentView !== "sort-list") return;
@@ -14347,7 +14361,7 @@
           ? 'The sets you’re keeping. Track what you paid, what each is worth now, and which figs you have.'
           : 'Enter what you paid and each set’s condition, check off the figs you have, and see the best route.') + '</div>'
         + '<div class="wanted-manual-add"><div class="wanted-manual-itemno-row">'
-        + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Add to collection, e.g. 75192' : 'Add a set by number, e.g. 75192') + '" autocomplete="off">'
+        + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Search, or add by number…' : 'Search your sets, or add by number…') + '" autocomplete="off">'
         + '<button type="button" class="reset-btn sort-tint-green" id="sortAddBtn">Add</button>'
         + '</div></div>'
         + sortFigMatchPanelHtml()
@@ -14389,7 +14403,10 @@
     var input = document.getElementById("sortAddInput");
     if (!input || !input.value.trim()) return;
     var raw = input.value;
+    // The box also searches: words aren't a set to add.
+    if (!/\d{3,}/.test(raw)) { window.alert("Add needs a set number, like 75192. What you've typed is just narrowing the list — tap ✕ Clear search to see everything."); return; }
     input.value = "";
+    if (sortSearch) { sortSearch = ""; renderSortList(); }
     addToSortList(raw, null, sortMode === "collect").catch(function (err) {
       window.alert("Couldn’t add it: " + err.message);
     });
@@ -14446,6 +14463,12 @@
           t.textContent = "Copied ✓";
           setTimeout(function () { t.textContent = "Copy"; }, 1600);
         }).catch(function () { t.textContent = "Couldn’t copy"; setTimeout(function () { t.textContent = "Copy"; }, 1800); });
+        return;
+      }
+      if (t.id === "sortSearchClearBtn") {
+        sortSearch = "";
+        var sb = document.getElementById("sortAddInput"); if (sb) sb.value = "";
+        renderSortList();
         return;
       }
       if (t.id === "sortSyncWantedBtn") { handleSortSyncWanted(); return; }
@@ -14628,6 +14651,11 @@
     });
     sortListView.addEventListener("input", function (ev) {
       if (ev.target.id === "sortFigListText") sortFigListText = ev.target.value;
+      if (ev.target.id === "sortAddInput") {
+        sortSearch = ev.target.value.trim();
+        clearTimeout(sortSearchTimer);
+        sortSearchTimer = setTimeout(renderSortList, 120);
+      }
       if (ev.target.classList && ev.target.classList.contains("sort-range")) sortSliderSync(ev.target);
     });
     // An unrated slider already sits at 0, so a tap that doesn't move it still counts as choosing 0.
@@ -14654,7 +14682,11 @@
       ev.target.value = "";
     });
     sortListView.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter" && ev.target.id === "sortAddInput") { ev.preventDefault(); handleSortAdd(); }
+      if (ev.key === "Enter" && ev.target.id === "sortAddInput") {
+        ev.preventDefault();
+        if (/^\s*\d{3,7}(-\d+)?\s*$/.test(ev.target.value)) handleSortAdd(); // a set number: add it; words just search
+      }
+      if (ev.key === "Escape" && ev.target.id === "sortAddInput") { ev.target.value = ""; sortSearch = ""; renderSortList(); }
     });
     sortListView.addEventListener("change", function (ev) {
       var el = ev.target;
