@@ -999,7 +999,7 @@ Token Secret as sensitive as an API key that can move money.
 - **Opened card: compact action row + "Got it" ticks (Jan 13, 2027)** — the buttons that had piled up under the figs
   (add figs / manual to Wanted, clear marks, send to Add Inventory) are one wrapping row of small 28px buttons
   (`+ 2 figs to Wanted`, `+ Manual to Wanted`, `Clear marks`, `Send to Add Inventory…`) — two short lines on a phone
-  instead of four tall ones. Each tile in **Figs needed** has a small green ✓ on its corner: tap it when a fig
+  instead of four tall ones. Each tile in **Figs needed** has a small green ✓ on its bottom-right corner (the ×N count badge keeps the top-left): tap it when a fig
   arrives to mark one piece in hand (a 2-piece lot takes two taps); the fig turns plain white and the ✓ goes away
   once the lot is complete — no need to open Edit.
 - **Match to Wanted list (Jan 12, 2027)** — figs and manuals that were already on the Wanted list before the Sort page
