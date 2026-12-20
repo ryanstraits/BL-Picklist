@@ -900,6 +900,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Want page controls tidied (Dec 2026)** — the Want page now reads top to bottom as: Import file / Paste, the add-by-number
+  box (the same bolder 42px box and green-tinted **Add** as the Sort page — Add Inventory's add box matches too), one
+  toolbar row with the count on the left and a **Sort:** dropdown on the right, then the actions as an even 2×2 grid —
+  **Export XML** / **Email list**, **Mark as submitted** (green) / **Clear all** (red) — all 38px, with the
+  "uploaded the list?" hint as a small line underneath.
 - **Import / Paste buttons (Dec 2026)** — the Want page and the Add Inventory upload screen drop the file picker, the
   "Or paste CSV / XML" box and their intro text for two buttons, **Import file** and **Paste**, above the add-by-number
   box. Each drops down its own panel (the file chooser, or a text box with its Add / Load button) and tapping the

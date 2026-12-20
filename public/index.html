@@ -1666,8 +1666,21 @@
      right under the lookup form, not another card, so it read as too
      snug against it at the default spacing. */
   .set-fig-header-card { border-color: var(--accent); border-width: 1.5px; margin-top: 16px; }
-  .wanted-bank-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .wanted-bank-email-link { text-decoration: none; display: inline-flex; align-items: center; }
+  /* The Want page's controls: one rhythm (10px), equal 38–42px rows, a 2×2 grid of actions. */
+  .wanted-bank-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .wanted-bank-actions .reset-btn { height: 38px; padding: 0 10px; font-size: 13px; font-weight: 600; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-decoration: none; color: var(--text); }
+  .wanted-bank-actions .reset-btn.sort-tint-green { color: var(--success); }
+  .wanted-bank-actions .reset-btn.sort-tint-red { color: var(--danger); }
+  .wanted-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
+  .wanted-toolbar .wanted-count { flex: 1; min-width: 0; }
+  .wanted-toolbar select { flex: none; width: 52%; height: 34px; }
+  #view-wanted-list .manage-inventory-hint { margin-top: 10px; font-size: 12px; }
+  #view-wanted-list .set-fig-lookup-intro { margin: 0; }
+  #view-wanted-list .import-row { margin-top: 12px; }
+  #view-wanted-list .wanted-manual-add { margin-top: 10px; }
+  #wantedManualItemNoInput, #inventoryManualItemNoInput { border: 1.5px solid var(--text-secondary); height: 42px; box-sizing: border-box; font-size: 14px; padding: 0 12px; }
+  #wantedManualItemNoInput:focus, #inventoryManualItemNoInput:focus { outline: none; border-color: var(--text); }
+  #wantedManualAddBtn, #inventoryManualAddBtn { height: 42px; padding: 0 18px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--success) 16%, transparent); border: 1px solid var(--success); color: var(--success); }
   .wanted-bank-clear-btn { color: var(--danger); border-color: var(--danger); }
   .wanted-bank-qty-field {
     display: flex;
@@ -10053,15 +10066,15 @@
     wantedListView.innerHTML = ''
       + '<div class="set-fig-lookup-intro">Everything added from Set/Fig Lookup — or imported — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
       + wantedBankImportHtml(colorsMap)
-      + '<div class="inventory-summary-row"><span>' + rows.length + ' part' + (rows.length === 1 ? '' : 's') + '/figs · ' + totalQty + ' total pieces</span></div>'
-      + '<div class="wanted-sort-row"><label for="wantedSortSelect">Sort</label><select class="manage-inventory-sort-select" id="wantedSortSelect">'
-      + WANTED_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (wantedSortKey === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("")
+      + '<div class="wanted-toolbar"><span class="wanted-count">' + rows.length + ' part' + (rows.length === 1 ? '' : 's') + '/figs · ' + totalQty + ' pieces</span>'
+      + '<select class="manage-inventory-sort-select" id="wantedSortSelect" aria-label="Sort the list">'
+      + WANTED_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (wantedSortKey === o[0] ? ' selected' : '') + '>' + 'Sort: ' + o[1] + '</option>'; }).join("")
       + '</select></div>'
       + '<div class="wanted-bank-actions">'
-      + '<button type="button" class="reset-btn" id="wantedBankExportBtn">Export wanted list XML</button>'
+      + '<button type="button" class="reset-btn" id="wantedBankExportBtn">Export XML</button>'
       + '<a class="reset-btn wanted-bank-email-link" id="wantedBankEmailLink" href="' + escapeHtml(wantedListBankEmailHref()) + '">Email list</a>'
       + '<button type="button" class="reset-btn sort-tint-green" id="wantedBankSubmittedBtn">Mark as submitted</button>'
-      + '<button type="button" class="reset-btn wanted-bank-clear-btn" id="wantedBankClearBtn">Clear all</button>'
+      + '<button type="button" class="reset-btn sort-tint-red" id="wantedBankClearBtn">Clear all</button>'
       + '</div>'
       + '<div class="manage-inventory-hint" id="wantedBankSubmittedNote">Uploaded the list to BrickLink? Tap <b>Mark as submitted</b> so the Sort page shows those figs and manuals as on order.</div>'
       + rows.map(function (r) { return wantedListBankRowHtml(r.key, r.entry, colorsMap); }).join("");
