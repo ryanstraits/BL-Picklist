@@ -1188,6 +1188,8 @@
   }
   .wanted-manual-fields { margin-top: 10px; }
   .wanted-manual-for { margin-top: 10px; }
+  .wanted-sort-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
+  .wanted-sort-row select { flex: 1; min-width: 0; }
   .wanted-bank-for { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
   .wanted-for-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--onlist); color: var(--onlist); border-radius: 6px; padding: 1px 2px 1px 8px; font-size: 11.5px; font-weight: 600; }
   .wanted-for-x { border: 0; background: none; color: inherit; cursor: pointer; font-size: 11px; padding: 2px 5px; }
@@ -9386,12 +9388,14 @@
     var existing = wantedListBank[key];
     if (existing) {
       existing.quantity += entry.quantity;
+      existing.addedAt = Date.now(); // added to again: counts as newly added for "Newest added"
       if (sourceLabel && existing.sources.indexOf(sourceLabel) === -1) existing.sources.push(sourceLabel);
     } else {
       wantedListBank[key] = {
         type: entry.type, itemNo: entry.itemNo, colorId: entry.colorId || 0,
         name: entry.name || "", quantity: entry.quantity,
         sources: sourceLabel ? [sourceLabel] : [],
+        addedAt: Date.now(),
       };
     }
     updateWantedListBadge();
@@ -9428,6 +9432,36 @@
 
   function wantedListBankEntries() {
     return Object.keys(wantedListBank).map(function (k) { return { key: k, entry: wantedListBank[k] }; });
+  }
+
+  // How the Want page orders its lines. "Newest added" uses when each line was last added to (lines from before
+  // that was recorded count as oldest, in the order they were added).
+  var WANTED_SORTS = [
+    ["newest", "Newest added"], ["oldest", "Oldest added"], ["part", "Part number"], ["type", "Type"],
+    ["color", "Color"], ["name", "Name (A–Z)"], ["qty", "Quantity (most first)"], ["source", "For set / source"],
+  ];
+  var wantedSortKey = "newest";
+  try { var savedWs = window.localStorage.getItem("wantedSort"); if (WANTED_SORTS.some(function (o) { return o[0] === savedWs; })) wantedSortKey = savedWs; } catch (err) { /* default */ }
+  function wantedSortedEntries(rows, colorsMap) {
+    var order = {}, typeOrder = MANUAL_ADD_TYPE_OPTIONS.map(function (o) { return o[0]; });
+    rows.forEach(function (r, i) { order[r.key] = i; });
+    var num = function (a, b) { return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" }); };
+    var byPart = function (x, y) { return num(x.entry.itemNo, y.entry.itemNo) || ((x.entry.colorId || 0) - (y.entry.colorId || 0)); };
+    var colorName = function (r) { return (colorsMap && r.entry.colorId && colorsMap[r.entry.colorId]) || ""; };
+    var src = function (r) { return realSources(r.entry).filter(function (x) { return !/^Piece for /.test(x); })[0] || (realSources(r.entry)[0] || ""); };
+    // text compare with blanks last
+    var textLast = function (a, b) { return ((a === "") - (b === "")) || num(a, b); };
+    var cmp = {
+      newest: function (x, y) { return ((y.entry.addedAt || 0) - (x.entry.addedAt || 0)) || (order[y.key] - order[x.key]); },
+      oldest: function (x, y) { return ((x.entry.addedAt || 0) - (y.entry.addedAt || 0)) || (order[x.key] - order[y.key]); },
+      part: byPart,
+      type: function (x, y) { return (typeOrder.indexOf(x.entry.type) - typeOrder.indexOf(y.entry.type)) || byPart(x, y); },
+      color: function (x, y) { return textLast(colorName(x), colorName(y)) || byPart(x, y); },
+      name: function (x, y) { return textLast(x.entry.name || "", y.entry.name || "") || byPart(x, y); },
+      qty: function (x, y) { return ((y.entry.quantity || 0) - (x.entry.quantity || 0)) || byPart(x, y); },
+      source: function (x, y) { return textLast(src(x), src(y)) || byPart(x, y); },
+    };
+    return rows.slice().sort(cmp[wantedSortKey] || cmp.newest);
   }
 
   // Durability, same story and same backend as picks/order-actions (see
@@ -9474,6 +9508,7 @@
           name: ea.name || eb.name || "",
           quantity: Math.max(ea.quantity, eb.quantity),
           sources: sources,
+          addedAt: Math.max(ea.addedAt || 0, eb.addedAt || 0) || undefined,
         };
       } else {
         merged[k] = ea || eb;
@@ -9971,11 +10006,15 @@
       wireWantedBankImport(colorsMap);
       return;
     }
+    rows = wantedSortedEntries(rows, colorsMap);
     var totalQty = rows.reduce(function (sum, r) { return sum + r.entry.quantity; }, 0);
     wantedListView.innerHTML = ''
       + '<div class="set-fig-lookup-intro">Everything added from Set/Fig Lookup — or imported below — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
       + wantedBankImportHtml(colorsMap)
       + '<div class="inventory-summary-row"><span>' + rows.length + ' part' + (rows.length === 1 ? '' : 's') + '/figs · ' + totalQty + ' total pieces</span></div>'
+      + '<div class="wanted-sort-row"><label for="wantedSortSelect">Sort</label><select class="manage-inventory-sort-select" id="wantedSortSelect">'
+      + WANTED_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (wantedSortKey === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("")
+      + '</select></div>'
       + '<div class="wanted-bank-actions">'
       + '<button type="button" class="reset-btn" id="wantedBankExportBtn">Export wanted list XML</button>'
       + '<a class="reset-btn wanted-bank-email-link" id="wantedBankEmailLink" href="' + escapeHtml(wantedListBankEmailHref()) + '">Email list</a>'
@@ -9987,6 +10026,11 @@
 
     wireWantedBankImport(colorsMap);
     document.getElementById("wantedBankExportBtn").addEventListener("click", downloadWantedListBankXml);
+    document.getElementById("wantedSortSelect").addEventListener("change", function (ev) {
+      wantedSortKey = ev.target.value;
+      try { window.localStorage.setItem("wantedSort", wantedSortKey); } catch (err) { /* not remembered */ }
+      renderWantedListResults(colorsMap);
+    });
     document.getElementById("wantedBankSubmittedBtn").addEventListener("click", function () {
       ensureSortLoaded().then(function () {
         var figsN = 0, manN = 0, partsN = 0, setsN = 0;

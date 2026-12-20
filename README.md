@@ -900,6 +900,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Sorting the Wanted list (Dec 2026)** — a **Sort** dropdown above the Want page's lines: **Newest added** (the default),
+  **Oldest added**, **Part number** (numeric, so 3001 comes before 75192), **Type** (parts, then minifigs, sets, …, each by
+  number), **Color**, **Name (A–Z)**, **Quantity (most first)** and **For set / source** (lines grouped by what they came
+  from — a set label or note; lines with none last). Each line now records when it was last added to (`addedAt`; adding
+  more of a part moves it back to the top of Newest); lines from before that count as oldest, in the order they were added.
+  The choice is remembered on this device. The exported / emailed list keeps its own order.
 - **Paste CSV / XML on the Wanted list (Dec 2026)** — the Want page's import area (the one with the file picker) now has the
   same **Or paste CSV / XML instead** box as Add Inventory: paste a BrickScan CSV export or a BrickLink wanted-list XML, tap
   **Add pasted list**, and it merges into the list exactly like a file would (same-part lines add their quantities).
