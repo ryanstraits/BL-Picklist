@@ -1188,6 +1188,13 @@
   }
   .wanted-manual-fields { margin-top: 10px; }
   .wanted-manual-for { margin-top: 10px; }
+  .import-row { display: flex; gap: 8px; margin-top: 10px; }
+  .reset-btn.import-btn { flex: 1; height: 38px; font-size: 13px; font-weight: 600; color: var(--text); }
+  .reset-btn.import-btn.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); color: var(--accent); }
+  .import-panel { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); }
+  .import-panel.hidden { display: none; }
+  .import-hint { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 8px; }
+  .import-panel .sort-fig-textarea { margin: 0; }
   .wanted-sort-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
   .wanted-sort-row select { flex: 1; min-width: 0; }
   .wanted-bank-for { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
@@ -5411,6 +5418,36 @@
   var inventoryManualDraft = null;
   var inventoryManualLookupSeq = 0;
 
+  // "Import" and "Paste" buttons that each drop down their own panel (Wanted list and Add Inventory share this).
+  // `open` is "", "file" or "paste"; the panels are always in the page and the buttons just show / hide them.
+  function importPasteHtml(o) {
+    return '<div class="import-row">'
+      + '<button type="button" class="reset-btn import-btn' + (o.open === "file" ? ' on' : '') + '" data-imp="file" aria-expanded="' + (o.open === "file") + '">Import file</button>'
+      + '<button type="button" class="reset-btn import-btn' + (o.open === "paste" ? ' on' : '') + '" data-imp="paste" aria-expanded="' + (o.open === "paste") + '">Paste</button>'
+      + '</div>'
+      + '<div class="import-panel' + (o.open === "file" ? '' : ' hidden') + '" data-imp-panel="file">'
+      + '<div class="import-hint">' + o.fileHint + '</div>' + o.fileInput + '</div>'
+      + '<div class="import-panel' + (o.open === "paste" ? '' : ' hidden') + '" data-imp-panel="paste">'
+      + '<div class="import-hint">' + o.pasteHint + '</div>'
+      + '<textarea id="' + o.pasteTextId + '" class="sort-fig-textarea" rows="6" placeholder="' + o.pastePlaceholder + '" autocomplete="off" spellcheck="false"></textarea>'
+      + '<div class="sort-out-actions"><button type="button" class="reset-btn sort-tint-green" id="' + o.pasteBtnId + '">' + o.pasteBtnLabel + '</button></div></div>';
+  }
+  function wireImportPaste(container) {
+    container.querySelectorAll(".import-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var mode = btn.getAttribute("data-imp"), wasOn = btn.classList.contains("on");
+        container.querySelectorAll(".import-btn").forEach(function (b) {
+          var on = !wasOn && b === btn;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-expanded", on ? "true" : "false");
+        });
+        container.querySelectorAll(".import-panel").forEach(function (pn) {
+          pn.classList.toggle("hidden", wasOn || pn.getAttribute("data-imp-panel") !== mode);
+        });
+      });
+    });
+  }
+
   // True while the Add Inventory screen was opened from the Sort page (so Back returns there).
   var inventoryCameFromSort = false;
   // The part-out sets behind the figs waiting in this screen (for the "remove from the Sort list" option).
@@ -5656,16 +5693,17 @@
     topbarProgressRow.classList.add("hidden");
     inventoryView.innerHTML = ""
       + inventoryBackHtml()
-      + '<div class="inventory-intro">Upload (or paste) a BrickScan CSV export or an inventory XML to review items before adding them to your BrickLink inventory. Nothing is sent to BrickLink until you approve it on the next screen.</div>'
-      + '<div class="inventory-upload">'
-      + '<input type="file" accept=".csv,.xml,text/csv,text/xml" class="inventory-file-input" id="inventoryFileInput">'
-      + '</div>'
-      + '<details class="sort-settings" id="inventoryPasteBox"' + (errorMessage ? ' open' : '') + '><summary>Or paste CSV / XML instead</summary>'
-      + '<textarea id="inventoryPasteText" class="sort-fig-textarea" rows="6" placeholder="Paste a BrickScan CSV export or a BrickLink inventory XML here" autocomplete="off" spellcheck="false"></textarea>'
-      + '<div class="sort-out-actions"><button type="button" class="reset-btn" id="inventoryPasteBtn">Load pasted text</button></div>'
-      + '</details>'
+      + importPasteHtml({
+          open: errorMessage ? "paste" : "",
+          fileHint: 'Choose a BrickScan CSV export or an inventory XML. You review everything on the next screen — nothing goes to BrickLink until you approve it.',
+          fileInput: '<input type="file" accept=".csv,.xml,text/csv,text/xml" class="inventory-file-input" id="inventoryFileInput">',
+          pasteHint: 'Paste a BrickScan CSV export or a BrickLink inventory XML. You review it on the next screen before anything goes to BrickLink.',
+          pasteTextId: "inventoryPasteText", pasteBtnId: "inventoryPasteBtn", pasteBtnLabel: "Load pasted text",
+          pastePlaceholder: "Paste a BrickScan CSV export or a BrickLink inventory XML here",
+        })
       + (errorMessage ? '<div class="state-block error">' + escapeHtml(errorMessage) + '</div>' : '')
       + inventoryManualAddHtml();
+    wireImportPaste(inventoryView);
     document.getElementById("inventoryFileInput").addEventListener("change", handleInventoryFileChange);
     document.getElementById("inventoryPasteBtn").addEventListener("click", function () {
       var text = document.getElementById("inventoryPasteText").value;
@@ -9603,6 +9641,7 @@
     var entries = [];
     try { entries = isXml ? parseWantedListXml(text) : parseWantedListCsv(text); } catch (err) { entries = []; }
     if (!entries.length) {
+      wantedImportOpen = fileName ? "file" : "paste";
       wantedBankImportError = "Couldn’t find any items in " + (fileName ? "“" + fileName + "”" : what) + " — check it’s a BrickScan CSV export or a wanted-list XML.";
       renderWantedListResults(colorsMap);
       return;
@@ -9619,6 +9658,7 @@
     file.text().then(function (text) {
       importWantedText(text, "that file", colorsMap, file.name);
     }).catch(function (err) {
+      wantedImportOpen = "file";
       wantedBankImportError = "Couldn’t read “" + file.name + "”: " + err.message;
       renderWantedListResults(colorsMap);
     });
@@ -9743,20 +9783,22 @@
   // (and now the manual add-by-number form below it) is how a list can
   // start in the first place, not just something to do once it already
   // has Set/Fig Lookup entries in it.
+  var wantedImportOpen = ""; // which import panel the last error belongs to ("file" / "paste" / "")
   function wantedBankImportHtml(colorsMap) {
-    return '<div class="inventory-upload wanted-bank-import">'
-      + '<div class="inventory-intro">Combine another list in: import a BrickScan CSV export or a wanted-list XML file and it merges into the list below.</div>'
-      + '<input type="file" accept=".csv,.xml,text/csv,text/xml" class="inventory-file-input" id="wantedBankImportInput">'
-      + '</div>'
-      + '<details class="sort-settings" id="wantedPasteBox"' + (wantedBankImportError ? ' open' : '') + '><summary>Or paste CSV / XML instead</summary>'
-      + '<textarea id="wantedPasteText" class="sort-fig-textarea" rows="6" placeholder="Paste a BrickScan CSV export or a BrickLink wanted-list XML here" autocomplete="off" spellcheck="false"></textarea>'
-      + '<div class="sort-out-actions"><button type="button" class="reset-btn sort-tint-green" id="wantedPasteBtn">Add pasted list</button></div>'
-      + '</details>'
+    return importPasteHtml({
+        open: wantedBankImportError ? wantedImportOpen : "",
+        fileHint: 'Choose a BrickScan CSV export or a wanted-list XML — it merges into the list below.',
+        fileInput: '<input type="file" accept=".csv,.xml,text/csv,text/xml" class="inventory-file-input" id="wantedBankImportInput">',
+        pasteHint: 'Paste a BrickScan CSV export or a wanted-list XML — it merges into the list below.',
+        pasteTextId: "wantedPasteText", pasteBtnId: "wantedPasteBtn", pasteBtnLabel: "Add pasted list",
+        pastePlaceholder: "Paste a BrickScan CSV export or a BrickLink wanted-list XML here",
+      })
       + (wantedBankImportError ? '<div class="state-block error">' + escapeHtml(wantedBankImportError) + '</div>' : '')
       + wantedManualAddHtml(colorsMap);
   }
 
   function wireWantedBankImport(colorsMap) {
+    wireImportPaste(wantedListView);
     var importInput = document.getElementById("wantedBankImportInput");
     if (importInput) {
       importInput.addEventListener("change", function (e) {
@@ -9769,7 +9811,7 @@
     var pasteBtn = document.getElementById("wantedPasteBtn");
     if (pasteBtn) pasteBtn.addEventListener("click", function () {
       var text = document.getElementById("wantedPasteText").value;
-      if (!text.trim()) { wantedBankImportError = "Paste some CSV or XML first."; renderWantedListResults(colorsMap); return; }
+      if (!text.trim()) { wantedBankImportError = "Paste some CSV or XML first."; wantedImportOpen = "paste"; renderWantedListResults(colorsMap); return; }
       importWantedText(text, "the pasted text", colorsMap);
     });
 
@@ -10009,7 +10051,7 @@
     rows = wantedSortedEntries(rows, colorsMap);
     var totalQty = rows.reduce(function (sum, r) { return sum + r.entry.quantity; }, 0);
     wantedListView.innerHTML = ''
-      + '<div class="set-fig-lookup-intro">Everything added from Set/Fig Lookup — or imported below — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
+      + '<div class="set-fig-lookup-intro">Everything added from Set/Fig Lookup — or imported — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
       + wantedBankImportHtml(colorsMap)
       + '<div class="inventory-summary-row"><span>' + rows.length + ' part' + (rows.length === 1 ? '' : 's') + '/figs · ' + totalQty + ' total pieces</span></div>'
       + '<div class="wanted-sort-row"><label for="wantedSortSelect">Sort</label><select class="manage-inventory-sort-select" id="wantedSortSelect">'

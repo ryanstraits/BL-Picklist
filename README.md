@@ -900,6 +900,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Import / Paste buttons (Dec 2026)** — the Want page and the Add Inventory upload screen drop the file picker, the
+  "Or paste CSV / XML" box and their intro text for two buttons, **Import file** and **Paste**, above the add-by-number
+  box. Each drops down its own panel (the file chooser, or a text box with its Add / Load button) and tapping the
+  other switches, tapping the same one closes it; a failed import re-opens the panel it came from with the error.
+  The one-line hint in each panel keeps the "nothing goes to BrickLink until you approve it" note.
 - **Sorting the Wanted list (Dec 2026)** — a **Sort** dropdown above the Want page's lines: **Newest added** (the default),
   **Oldest added**, **Part number** (numeric, so 3001 comes before 75192), **Type** (parts, then minifigs, sets, …, each by
   number), **Color**, **Name (A–Z)**, **Quantity (most first)** and **For set / source** (lines grouped by what they came
