@@ -9562,21 +9562,27 @@
   // Sniffs by extension first, content second (a renamed or extension-
   // less file still parses as whichever it actually is) — same forgiving
   // approach as csvTextToObjects not caring what the file was called.
+  // A file or pasted text, CSV (a BrickScan export) or XML (a wanted-list file), merged into the list.
+  function importWantedText(text, what, colorsMap, fileName) {
+    var isXml = /\.xml$/i.test(fileName || "") || /^\s*</.test(text);
+    var entries = [];
+    try { entries = isXml ? parseWantedListXml(text) : parseWantedListCsv(text); } catch (err) { entries = []; }
+    if (!entries.length) {
+      wantedBankImportError = "Couldn’t find any items in " + (fileName ? "“" + fileName + "”" : what) + " — check it’s a BrickScan CSV export or a wanted-list XML.";
+      renderWantedListResults(colorsMap);
+      return;
+    }
+    // No sourceLabel here (unlike a Set/Fig Lookup add) — every BrickScan
+    // export shares the same file name, so "Imported: <name>" told
+    // nothing a plain list of items didn't already say.
+    entries.forEach(function (e) { addToWantedListBank(e); });
+    wantedBankImportError = null;
+    renderWantedListResults(colorsMap);
+  }
+
   function handleWantedBankImportFile(file, colorsMap) {
     file.text().then(function (text) {
-      var isXml = /\.xml$/i.test(file.name) || /^\s*</.test(text);
-      var entries = isXml ? parseWantedListXml(text) : parseWantedListCsv(text);
-      if (!entries.length) {
-        wantedBankImportError = "Couldn’t find any items in “" + file.name + "” — check it’s a BrickScan CSV export or a wanted-list XML file.";
-        renderWantedListResults(colorsMap);
-        return;
-      }
-      // No sourceLabel here (unlike a Set/Fig Lookup add) — every BrickScan
-      // export shares the same file name, so "Imported: <name>" told
-      // nothing a plain list of items didn't already say.
-      entries.forEach(function (e) { addToWantedListBank(e); });
-      wantedBankImportError = null;
-      renderWantedListResults(colorsMap);
+      importWantedText(text, "that file", colorsMap, file.name);
     }).catch(function (err) {
       wantedBankImportError = "Couldn’t read “" + file.name + "”: " + err.message;
       renderWantedListResults(colorsMap);
@@ -9707,6 +9713,10 @@
       + '<div class="inventory-intro">Combine another list in: import a BrickScan CSV export or a wanted-list XML file and it merges into the list below.</div>'
       + '<input type="file" accept=".csv,.xml,text/csv,text/xml" class="inventory-file-input" id="wantedBankImportInput">'
       + '</div>'
+      + '<details class="sort-settings" id="wantedPasteBox"' + (wantedBankImportError ? ' open' : '') + '><summary>Or paste CSV / XML instead</summary>'
+      + '<textarea id="wantedPasteText" class="sort-fig-textarea" rows="6" placeholder="Paste a BrickScan CSV export or a BrickLink wanted-list XML here" autocomplete="off" spellcheck="false"></textarea>'
+      + '<div class="sort-out-actions"><button type="button" class="reset-btn sort-tint-green" id="wantedPasteBtn">Add pasted list</button></div>'
+      + '</details>'
       + (wantedBankImportError ? '<div class="state-block error">' + escapeHtml(wantedBankImportError) + '</div>' : '')
       + wantedManualAddHtml(colorsMap);
   }
@@ -9721,6 +9731,12 @@
         e.target.value = ""; // lets the same filename be picked again later
       });
     }
+    var pasteBtn = document.getElementById("wantedPasteBtn");
+    if (pasteBtn) pasteBtn.addEventListener("click", function () {
+      var text = document.getElementById("wantedPasteText").value;
+      if (!text.trim()) { wantedBankImportError = "Paste some CSV or XML first."; renderWantedListResults(colorsMap); return; }
+      importWantedText(text, "the pasted text", colorsMap);
+    });
 
     // Looks up a typed-in item's catalog name (same Get Item BrickLink
     // call item-subsets.js already makes for a set/fig's own header card)

@@ -900,6 +900,10 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Paste CSV / XML on the Wanted list (Dec 2026)** — the Want page's import area (the one with the file picker) now has the
+  same **Or paste CSV / XML instead** box as Add Inventory: paste a BrickScan CSV export or a BrickLink wanted-list XML, tap
+  **Add pasted list**, and it merges into the list exactly like a file would (same-part lines add their quantities).
+  Empty or unreadable pastes say so instead of failing silently. Both the file and the paste go through one shared routine.
 - **Search shares the add box (Jan 29, 2027)** — the box at the top of the Sort and Collect pages now also searches the list as
   you type: set number (`75192`), the full ID (`75192-1_SW`), name, theme code, category, or a fig number / name, with
   several words narrowing together (`ge garage`). The count reads "3 of 110 sets", a **Clear search ✕** button (or
