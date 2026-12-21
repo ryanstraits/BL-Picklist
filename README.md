@@ -903,8 +903,11 @@ Token Secret as sensitive as an API key that can move money.
 - **The Add Inventory list survives a reload (Dec 2026)** — what's waiting on the review screen (an imported or pasted list,
   hand-added lines, sets and figs sent over from Sort, with every price / qty / description edit) is saved as you go: on
   this device right away, and in the same store the Wanted list uses (`inventoryDraft` in `/api/pick-state`). Opening
-  the app again puts the list back on Add Inventory with a note ("Picked back up where you left off — 12 items restored
-  from your last session"); if the store has nothing, this device's copy is used. Rows BrickLink has accepted are
+  the app again — on this device or another — puts the list back on Add Inventory with a note ("Picked back up where you
+  left off — 12 items restored from your last session"). The shared copy wins when it can be read; this device's copy is
+  only the fallback when the store can't be reached or has never been written to from here, so a stale copy can't bring
+  back rows that another device has since sent to BrickLink. It loads when the app starts, so a device that's already
+  open picks the list up the next time it's reopened. Rows BrickLink has accepted are
   dropped from the saved copy the moment they're submitted, **Start over** clears it, and a row that had failed is
   restored ready to retry. The remote copy needs the `pick-state` function deployed with the new key; until then the
   on-device copy does the job.

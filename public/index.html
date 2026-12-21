@@ -5446,14 +5446,26 @@
       if (!inventoryDraftLoaded) return; // never overwrite what's saved before it has been read
       var rows = inventoryDraftRows();
       try { window.localStorage.setItem(INVENTORY_DRAFT_KEY, JSON.stringify(rows)); } catch (err) { /* private mode / full: the remote copy still works */ }
-      postJSON("/api/pick-state?key=" + INVENTORY_DRAFT_KEY, rows).catch(function () { /* offline: the next change catches it up */ });
+      postJSON("/api/pick-state?key=" + INVENTORY_DRAFT_KEY, rows).then(function () {
+        try { window.localStorage.setItem(INVENTORY_DRAFT_KEY + "Synced", "1"); } catch (err) { /* fine */ }
+      }).catch(function () { /* offline: the next change catches it up */ });
     }, 600);
   }
   function restoreInventoryDraft() {
     var local = [];
     try { local = JSON.parse(window.localStorage.getItem(INVENTORY_DRAFT_KEY) || "[]"); } catch (err) { local = []; }
+    var synced = false;
+    try { synced = window.localStorage.getItem(INVENTORY_DRAFT_KEY + "Synced") === "1"; } catch (err) { /* treat as not synced */ }
+    // The shared copy wins when it can be read. This device's copy is only the fallback when the store can't be
+    // reached, or has never been written to from here — otherwise an old copy here would bring back rows another
+    // device has since sent to BrickLink.
     return fetchJSON("/api/pick-state?key=" + INVENTORY_DRAFT_KEY)
-      .then(function (remote) { return Array.isArray(remote) && remote.length ? remote : local; })
+      .then(function (remote) {
+        if (!Array.isArray(remote)) return local;
+        if (remote.length) return remote;
+        if (local.length && synced) { try { window.localStorage.setItem(INVENTORY_DRAFT_KEY, "[]"); } catch (err) { /* fine */ } }
+        return synced ? [] : local;
+      })
       .catch(function () { return local; })
       .then(function (rows) {
         inventoryDraftLoaded = true;
