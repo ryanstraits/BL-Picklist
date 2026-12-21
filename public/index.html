@@ -5431,6 +5431,47 @@
   var inventoryManualDraft = null;
   var inventoryManualLookupSeq = 0;
 
+  // ---- Keeping the Add Inventory list across a reload ----
+  // What's waiting in the review list is saved (on this device at once, and in the same store the Wanted list uses) so
+  // leaving the app and coming back doesn't lose an import. Rows BrickLink has accepted aren't kept — they drop out
+  // of the saved copy as soon as they're submitted.
+  var INVENTORY_DRAFT_KEY = "inventoryDraft";
+  var inventoryDraftLoaded = false, inventoryDraftTimer = null, inventoryRestoredCount = 0;
+  function inventoryDraftRows() {
+    return (inventoryRows || []).filter(function (r) { return !(r.result && r.result.success); });
+  }
+  function saveInventoryDraft() {
+    clearTimeout(inventoryDraftTimer);
+    inventoryDraftTimer = setTimeout(function () {
+      if (!inventoryDraftLoaded) return; // never overwrite what's saved before it has been read
+      var rows = inventoryDraftRows();
+      try { window.localStorage.setItem(INVENTORY_DRAFT_KEY, JSON.stringify(rows)); } catch (err) { /* private mode / full: the remote copy still works */ }
+      postJSON("/api/pick-state?key=" + INVENTORY_DRAFT_KEY, rows).catch(function () { /* offline: the next change catches it up */ });
+    }, 600);
+  }
+  function restoreInventoryDraft() {
+    var local = [];
+    try { local = JSON.parse(window.localStorage.getItem(INVENTORY_DRAFT_KEY) || "[]"); } catch (err) { local = []; }
+    return fetchJSON("/api/pick-state?key=" + INVENTORY_DRAFT_KEY)
+      .then(function (remote) { return Array.isArray(remote) && remote.length ? remote : local; })
+      .catch(function () { return local; })
+      .then(function (rows) {
+        inventoryDraftLoaded = true;
+        if (!Array.isArray(rows) || !rows.length) return;
+        // fresh keys, so restored rows can never collide with ones made since launch
+        var back = rows.filter(function (r) { return r && r.itemNo; }).map(function (r) {
+          r.key = "inv-" + (inventoryRowCounter++);
+          if (r.result && !r.result.success) r.result = null; // an old failure: just try it again
+          r.include = r.include !== false;
+          return r;
+        });
+        if (!back.length) return;
+        inventoryRows = (inventoryRows || []).concat(back);
+        inventoryRestoredCount = back.length;
+        if (currentView === "inventory") renderInventoryView();
+      });
+  }
+
   // "Import" and "Paste" buttons that each drop down their own panel (Wanted list and Add Inventory share this).
   // `open` is "", "file" or "paste"; the panels are always in the page and the buttons just show / hide them.
   function importPasteHtml(o) {
@@ -6061,6 +6102,7 @@
       + inventoryBackHtml()
       + '<div class="inventory-intro">Review each item before it goes live on BrickLink. Uncheck anything you don’t want to add yet, edit price/qty/condition as needed, then submit.</div>'
       + figLogBannerHtml()
+      + (inventoryRestoredCount ? '<div class="inventory-row-result success">Picked back up where you left off — ' + inventoryRestoredCount + ' item' + (inventoryRestoredCount === 1 ? '' : 's') + ' restored from your last session.</div>' : '')
       + inventoryManualAddHtml()
       + '<div class="inventory-total-row"><span class="inventory-total-label">Total</span><span class="inventory-total-value mono" id="inventoryTotalValue">' + escapeHtml(inventoryTotalText()) + '</span></div>'
       + '<div class="inventory-summary-row">'
@@ -6078,6 +6120,8 @@
       + '</button>'
       + '<button type="button" class="inv-start-over-btn">Start over</button>'
       + '</div>';
+
+    saveInventoryDraft();
 
     // Mirrors the total + submit button into the sticky topbar so both
     // stay reachable while scrolling a long review list — the in-page
@@ -6220,6 +6264,8 @@
       btn.addEventListener("click", function () {
         if (!window.confirm("Discard this list and upload a different file?")) return;
         inventoryRows = null;
+        inventoryRestoredCount = 0;
+        saveInventoryDraft();
         inventoryPartSetsDone = {}; inventorySortNote = "";
         renderInventoryView();
       });
@@ -14988,6 +15034,9 @@
   manageInventoryView.addEventListener("click", function (ev) {
     if (ev.target.closest(".manage-add-btn")) { inventoryCameFromSort = false; goToInventory(); }
   });
+  // Any edit on the review screen (price, qty, description…) is saved, redrawn or not.
+  inventoryView.addEventListener("change", saveInventoryDraft);
+  inventoryView.addEventListener("input", saveInventoryDraft);
   // ← Back to Manage Inventory, on both Add Inventory screens
   inventoryView.addEventListener("click", function (ev) {
     if (ev.target.closest("#inventoryBackBtn")) {
@@ -15075,6 +15124,7 @@
     syncStateFromRemote();
     syncOrderActionsFromRemote();
     syncWantedBankFromRemote();
+    restoreInventoryDraft();
     ensureSortLoaded().catch(function () { /* the Sort page shows its own error */ });
     // A fresh launch (iOS dropped the page while it was in the background)
     // goes back to where Ryan was instead of the Orders list.

@@ -14,9 +14,10 @@ const DEFAULT_KEY = 'state';
 // Blobs-wiring dance per feature. 'sortList' (the Sort page's array of
 // sets being ranked) and 'sortSettings' (its editable rates/assumptions)
 // are the Sort page's two slots.
-const ALLOWED_KEYS = new Set(['state', 'actions', 'wantedListBank', 'activeSale', 'sortList', 'sortSettings']);
+// 'inventoryDraft' (an array) is the Add Inventory review list, kept so a reload doesn't lose an import.
+const ALLOWED_KEYS = new Set(['state', 'actions', 'wantedListBank', 'activeSale', 'sortList', 'sortSettings', 'inventoryDraft']);
 // Keys whose value is a JSON array rather than an object.
-const ARRAY_KEYS = new Set(['activeSale', 'sortList']);
+const ARRAY_KEYS = new Set(['activeSale', 'sortList', 'inventoryDraft']);
 
 // This project's functions use the classic AWS Lambda-compatible handler
 // signature (exports.handler = async (event) => {...}), not the newer

@@ -900,6 +900,14 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **The Add Inventory list survives a reload (Dec 2026)** — what's waiting on the review screen (an imported or pasted list,
+  hand-added lines, sets and figs sent over from Sort, with every price / qty / description edit) is saved as you go: on
+  this device right away, and in the same store the Wanted list uses (`inventoryDraft` in `/api/pick-state`). Opening
+  the app again puts the list back on Add Inventory with a note ("Picked back up where you left off — 12 items restored
+  from your last session"); if the store has nothing, this device's copy is used. Rows BrickLink has accepted are
+  dropped from the saved copy the moment they're submitted, **Start over** clears it, and a row that had failed is
+  restored ready to retry. The remote copy needs the `pick-state` function deployed with the new key; until then the
+  on-device copy does the job.
 - **Want page controls tidied (Dec 2026)** — the Want page now reads top to bottom as: Import file / Paste, the add-by-number
   box (the same bolder 42px box and green-tinted **Add** as the Sort page — Add Inventory's add box matches too), one
   toolbar row with the count on the left and a **Sort:** dropdown on the right, then the actions as an even 2×2 grid —
