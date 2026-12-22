@@ -43,3 +43,27 @@ branch and the commit hash above either way.)
 Note: pushing an actual git *tag* to this repo from a session returns a
 403 (branch refs work fine, so a branch was used for the marker instead)
 — worth knowing if this comes up again.
+
+## UI consistency (Ryan wants one look and feel across the whole app)
+
+Ryan has asked that new UI be built to match what already exists, and that older screens be brought in line when
+they're touched. Before adding a control, find the existing one that does the same job and reuse its class and look:
+
+- **Toggle checkboxes** (Review / WIP on Sort cards, Verified on Manage cards, Original on Collect cards): a
+  `reset-btn` *label* around the checkbox — bordered, 36px tall, 13px / 600 text; when on, the border and text take the
+  state's color (yellow Review, blue WIP and Verified, sky Original) and the checkbox's `accent-color` matches.
+- **Action buttons**: `reset-btn`, 36–38px tall in rows/grids (28px only in the compact action row under a card's
+  figs). Tint by meaning: **green** (`sort-tint-green`) for add / go / confirm, **red** (`sort-tint-red`) for clear /
+  delete, **blue** for verify, **purple** for collection, **orange** for combine. No bare text links for actions — use
+  block buttons (the summary jump links, Go to set, ↑ Summary, etc. are all buttons).
+- **Search / add boxes**: 42px tall, 1.5px `--text-secondary` border, 14px text, with the green-tinted Add button
+  beside it. Dropdowns that open a panel (Rates & assumptions, fig list check) are thin 32px bars.
+- **Spacing**: 12px between a page's blocks, 10px between elements inside a block; no doubled margins.
+- **Rows of controls** wrap as equal-size grids (e.g. the 2×2 actions on the Want page), not ragged flex lines.
+- **Colors** come from the CSS variables (`--info`, `--success`, `--danger`, `--accent`, `--purple`, `--sky`,
+  `--onlist`); don't hard-code colors, and keep light and dark themes working.
+- **Status language**: grey = not yet, yellow (`--onlist`) = on the Wanted list, white + dot = on order, blue outline
+  = verified / WIP.
+
+When a screen has its own odd one-off style, treat that as a bug to fix rather than a pattern to copy. After a UI
+change, take a screenshot at phone width (420px) to check it before pushing.

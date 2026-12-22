@@ -900,16 +900,17 @@
   .sort-slider-clear.is-off { display: none; }
   /* Manage Inventory: verified lots get a blue outline, like a picked line on the pick list. */
   .item-row.inventory-row.verified { border-color: var(--info); box-shadow: 0 0 0 1px var(--info); }
-  .verify-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
-  .verify-check.verify-row { display: flex; padding: 8px 0 6px; }
-  .verify-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--info); }
-  .item-row.inventory-row.verified .verify-check { color: var(--info); }
+  /* The checkbox toggle is the same one the Sort cards use for Review / WIP: a bordered 36px button-label, its border and
+     text taking the color when it's on (blue here, like WIP — it's the same blue as the card's outline). */
+  .reset-btn.verify-btn { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 36px; margin: 8px 0 6px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
+  .reset-btn.verify-btn.on { border-color: var(--info); color: var(--info); }
+  .verify-btn input { width: 16px; height: 16px; margin: 0; accent-color: var(--info); }
   .verify-bar { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
   .verify-bar .verify-count { flex: 1; min-width: 0; }
   .verify-bar .verify-count b { color: var(--text); }
   .verify-bar .verify-count .verify-n { color: var(--info); }
   .verify-bar .verify-of { font-size: 11.5px; }
-  .reset-btn.verify-all-btn, .reset-btn.verify-clear-btn { flex: none; height: 30px; padding: 0 12px; font-size: 12.5px; font-weight: 600; }
+  .reset-btn.verify-all-btn, .reset-btn.verify-clear-btn { flex: none; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600; box-sizing: border-box; }
   .reset-btn.verify-all-btn { background: color-mix(in srgb, var(--info) 16%, transparent); border-color: var(--info); color: var(--info); }
   .sort-slider-clear { border: 0; background: none; padding: 0 2px; font-family: inherit; font-size: 11.5px; color: var(--text-secondary); text-decoration: underline; text-transform: none; cursor: pointer; }
   .sort-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 4px 0 0; padding: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
@@ -7469,7 +7470,7 @@
       + (row.dateCreated ? '<div class="item-color">Listed ' + escapeHtml(formatDate(row.dateCreated)) + '</div>' : '')
       + (marked ? '<div class="delete-pending-note">Marked for deletion — submit to remove from BrickLink</div>' : '')
       // at the top of the card, so ticking a lot off doesn't mean scrolling past all its fields
-      + '<label class="verify-check verify-row"><input type="checkbox" class="verify-input" data-key="' + escapeHtml(row.key) + '"' + (manageIsVerified(row) ? ' checked' : '') + '> Verified</label>'
+      + '<label class="reset-btn verify-btn' + (manageIsVerified(row) ? ' on' : '') + '"><input type="checkbox" class="verify-input" data-key="' + escapeHtml(row.key) + '"' + (manageIsVerified(row) ? ' checked' : '') + '> Verified</label>'
       + '<div class="inventory-fields">'
       + '<div class="inventory-field"><label>Qty</label><input type="number" min="1" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="quantity" value="' + escapeHtml(row.quantity) + '"' + fieldsDisabled + '></div>'
       + '<div class="inventory-field"><label>Price</label><input type="text" inputmode="decimal" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="unitPrice" value="' + escapeHtml(row.unitPrice) + '"' + fieldsDisabled + '></div>'
@@ -7722,6 +7723,8 @@
         if (el.checked) manageVerified[manageVerifyId(row)] = true; else delete manageVerified[manageVerifyId(row)];
         var card = el.closest(".inventory-row");
         if (card) card.classList.toggle("verified", el.checked);
+        var vb = el.closest(".verify-btn");
+        if (vb) vb.classList.toggle("on", el.checked);
         updateManageVerifyBar();
         saveManageVerified();
       });
