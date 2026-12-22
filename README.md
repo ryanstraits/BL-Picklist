@@ -900,6 +900,13 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Verified lots on Manage Inventory (Dec 2026)** — for going through your inventory against the real thing: every lot card
+  has a **Verified** checkbox right under its name, and a ticked card gets a blue outline (like a picked line on the pick
+  list). Every page and sub-page — the types, a type's themes, a theme, All <type>, Recently Added and search results — has a
+  line at the top reading e.g. **12 verified · 30 to go (42 lots)** with **Verify all** and **Clear all** buttons that act on
+  just the lots on that page (each asks first and says how many it will change). Ticks are kept by BrickLink lot id: on this
+  device at once and in the shared store (`inventoryVerified` in `/api/pick-state`, shared copy wins when it can be read), so
+  they survive reloads — editing or refreshing a lot doesn't un-verify it, and lots that no longer exist are forgotten.
 - **More sorting on Manage Inventory (Dec 2026)** — (1) **Items** (inside a theme, "All <type>", Recently Added): the sort
   dropdown gains **Name (A–Z)**, **Name (Z–A)**, **Theme / category (A–Z)** (grouped by the same top-level category the theme
   tiles use, names within) and **Color (A–Z)** (no color last) beside Item #, Price, Quantity and Newest / Oldest — handy on the

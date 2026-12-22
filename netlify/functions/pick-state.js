@@ -15,7 +15,8 @@ const DEFAULT_KEY = 'state';
 // sets being ranked) and 'sortSettings' (its editable rates/assumptions)
 // are the Sort page's two slots.
 // 'inventoryDraft' (an array) is the Add Inventory review list, kept so a reload doesn't lose an import.
-const ALLOWED_KEYS = new Set(['state', 'actions', 'wantedListBank', 'activeSale', 'sortList', 'sortSettings', 'inventoryDraft']);
+const ALLOWED_KEYS = new Set(['state', 'actions', 'wantedListBank', 'activeSale', 'sortList', 'sortSettings', 'inventoryDraft', 'inventoryVerified']);
+// 'inventoryVerified' (an object: lot id -> true) is Manage Inventory's verified-lots ticks.
 // Keys whose value is a JSON array rather than an object.
 const ARRAY_KEYS = new Set(['activeSale', 'sortList', 'inventoryDraft']);
 

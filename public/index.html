@@ -898,6 +898,19 @@
   .sort-slider-head span { flex: 1; }
   .sort-slider-val { font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text); }
   .sort-slider-clear.is-off { display: none; }
+  /* Manage Inventory: verified lots get a blue outline, like a picked line on the pick list. */
+  .item-row.inventory-row.verified { border-color: var(--info); box-shadow: 0 0 0 1px var(--info); }
+  .verify-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+  .verify-check.verify-row { display: flex; padding: 8px 0 6px; }
+  .verify-check input { width: 22px; height: 22px; margin: 0; accent-color: var(--info); }
+  .item-row.inventory-row.verified .verify-check { color: var(--info); }
+  .verify-bar { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: var(--text-secondary); }
+  .verify-bar .verify-count { flex: 1; min-width: 0; }
+  .verify-bar .verify-count b { color: var(--text); }
+  .verify-bar .verify-count .verify-n { color: var(--info); }
+  .verify-bar .verify-of { font-size: 11.5px; }
+  .reset-btn.verify-all-btn, .reset-btn.verify-clear-btn { flex: none; height: 30px; padding: 0 12px; font-size: 12.5px; font-weight: 600; }
+  .reset-btn.verify-all-btn { background: color-mix(in srgb, var(--info) 16%, transparent); border-color: var(--info); color: var(--info); }
   .sort-slider-clear { border: 0; background: none; padding: 0 2px; font-family: inherit; font-size: 11.5px; color: var(--text-secondary); text-decoration: underline; text-transform: none; cursor: pointer; }
   .sort-range { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 4px 0 0; padding: 0; background: transparent; cursor: pointer; touch-action: pan-y; }
   .sort-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--border); }
@@ -6873,6 +6886,84 @@
     var tb = b.dateCreated ? new Date(b.dateCreated).getTime() : 0;
     return ta - tb;
   }
+  // ---- Verified lots ----
+  // A checkbox on every Manage Inventory card to tick off a lot once you've checked it against the real thing.
+  // Kept by BrickLink lot id so it survives reloads: on this device straight away and in the shared store
+  // (`inventoryVerified` in /api/pick-state). The shared copy wins when it can be read (same rule as the Add Inventory draft).
+  var MANAGE_VERIFIED_KEY = "inventoryVerified";
+  var manageVerified = {}, manageVerifiedLoaded = false, manageVerifiedTimer = null;
+  function manageVerifyId(row) { return String(row.inventoryId || row.key); }
+  function manageIsVerified(row) { return !!manageVerified[manageVerifyId(row)]; }
+  function saveManageVerified() {
+    clearTimeout(manageVerifiedTimer);
+    manageVerifiedTimer = setTimeout(function () {
+      if (!manageVerifiedLoaded) return;
+      if (manageInventoryRows && manageInventoryRows.length) { // forget lots that no longer exist
+        var present = {};
+        manageInventoryRows.forEach(function (r) { present[manageVerifyId(r)] = true; });
+        Object.keys(manageVerified).forEach(function (id) { if (!present[id]) delete manageVerified[id]; });
+      }
+      try { window.localStorage.setItem(MANAGE_VERIFIED_KEY, JSON.stringify(manageVerified)); } catch (err) { /* the shared copy still works */ }
+      postJSON("/api/pick-state?key=" + MANAGE_VERIFIED_KEY, manageVerified).then(function () {
+        try { window.localStorage.setItem(MANAGE_VERIFIED_KEY + "Synced", "1"); } catch (err) { /* fine */ }
+      }).catch(function () { /* offline: the next change catches it up */ });
+    }, 500);
+  }
+  function restoreManageVerified() {
+    var local = {};
+    try { local = JSON.parse(window.localStorage.getItem(MANAGE_VERIFIED_KEY) || "{}") || {}; } catch (err) { local = {}; }
+    var synced = false;
+    try { synced = window.localStorage.getItem(MANAGE_VERIFIED_KEY + "Synced") === "1"; } catch (err) { /* not synced */ }
+    var isMap = function (o) { return o && typeof o === "object" && !Array.isArray(o); };
+    return fetchJSON("/api/pick-state?key=" + MANAGE_VERIFIED_KEY)
+      .then(function (remote) {
+        if (!isMap(remote)) return local;
+        if (Object.keys(remote).length) return remote;
+        return synced ? {} : local; // an empty shared copy that this device has synced before means "cleared"
+      })
+      .catch(function () { return local; })
+      .then(function (map) {
+        manageVerifiedLoaded = true;
+        var merged = isMap(map) ? map : {};
+        Object.keys(manageVerified).forEach(function (id) { merged[id] = true; }); // ticks made before this finished loading
+        manageVerified = merged;
+        if (currentView === "manage-inventory") renderManageInventoryResults();
+      });
+  }
+  // The lots on the page being looked at: a search, Recently Added, a theme, a whole type, or everything.
+  function manageInventoryScopeRows() {
+    var q = manageInventorySearchQuery.trim();
+    if (q) return manageInventoryMatches(q);
+    if (manageInventoryBrowseRecent) return manageInventoryRecentRows(manageInventoryRecentDays);
+    if (manageInventoryBrowseType && manageInventoryBrowseCategory !== null) return manageInventoryCategoryRows(manageInventoryBrowseType, manageInventoryBrowseCategory);
+    if (manageInventoryBrowseType) return manageInventoryTypeRows(manageInventoryBrowseType);
+    return manageInventoryRows || [];
+  }
+  function manageScopeLabel() {
+    var q = manageInventorySearchQuery.trim();
+    if (q) return "the search “" + q + "”";
+    if (manageInventoryBrowseRecent) return "Recently Added";
+    if (manageInventoryBrowseType && manageInventoryBrowseCategory !== null) {
+      return manageInventoryBrowseType + " › " + (manageInventoryBrowseCategory === MANAGE_INVENTORY_ALL ? "All" : categoryDisplayNameById(manageInventoryBrowseCategory));
+    }
+    if (manageInventoryBrowseType) return "all " + manageInventoryBrowseType;
+    return "your whole inventory";
+  }
+  function manageVerifyCountsText(rows) {
+    var v = rows.filter(manageIsVerified).length;
+    return '<b class="verify-n">' + v + '</b> verified · <b>' + (rows.length - v) + '</b> to go <span class="verify-of">(' + rows.length + ' lot' + (rows.length === 1 ? '' : 's') + ')</span>';
+  }
+  function manageVerifyBarHtml(rows) {
+    if (!rows.length) return "";
+    return '<div class="verify-bar" id="manageVerifyBar"><span class="verify-count" id="manageVerifyCount">' + manageVerifyCountsText(rows) + '</span>'
+      + '<button type="button" class="reset-btn verify-all-btn" id="manageVerifyAllBtn">Verify all</button>'
+      + '<button type="button" class="reset-btn sort-tint-red verify-clear-btn" id="manageVerifyClearBtn">Clear all</button></div>';
+  }
+  function updateManageVerifyBar() {
+    var el = document.getElementById("manageVerifyCount");
+    if (el) el.innerHTML = manageVerifyCountsText(manageInventoryScopeRows());
+  }
+
   function manageText(a, b) { return String(a || "").localeCompare(String(b || ""), undefined, { numeric: true, sensitivity: "base" }); }
   function manageTextLast(a, b) { return ((!a) - (!b)) || manageText(a, b); } // blanks go last
   // The theme an item is listed under (the same top-level category the theme tiles group by).
@@ -7224,6 +7315,7 @@
       return hint
         + manageInventoryBreadcrumb()
         + manageInventoryStatsHtml(manageInventoryStats(recentRows))
+        + manageVerifyBarHtml(recentRows)
         // No entry point of its own here (Recently Added is a date
         // grouping, not a sale scope) — this only ever renders something
         // if a flow started on another screen is still in progress.
@@ -7255,6 +7347,7 @@
         : '';
       return hint
         + manageInventoryStatsHtml(manageInventoryStats(manageInventoryRows || []))
+        + manageVerifyBarHtml(manageInventoryRows || [])
         + saleAreaHtml('Discount a theme or category, or inventory that has sat unsold too long.',
           '<div class="manage-inventory-sort-row">'
           + '<button type="button" class="inv-start-over-btn" id="manageInventorySelectModeBtn">Select categories/themes…</button>'
@@ -7311,6 +7404,7 @@
       return hint
         + manageInventoryBreadcrumb()
         + manageInventoryStatsHtml(manageInventoryStats(typeRows))
+        + manageVerifyBarHtml(typeRows)
         + saleAreaHtml('', typeIdleBody)
         + '<div class="manage-inventory-hint">Browse ' + escapeHtml(manageInventoryBrowseType) + ' by theme/category.'
         + (manageInventoryBrowseType === 'PART' ? ' (Parts mostly don’t have a real theme — this is BrickLink’s physical category tree instead, e.g. Bricks, Plates.)' : '')
@@ -7326,6 +7420,7 @@
     return hint
       + manageInventoryBreadcrumb()
       + manageInventoryStatsHtml(manageInventoryStats(filtered))
+      + manageVerifyBarHtml(filtered)
       + saleAreaHtml('', filtered.length ? '<button type="button" class="inv-start-over-btn" id="manageInventoryStartSaleBtn">Put on sale</button>' : '')
       + '<div class="manage-inventory-sort-row">' + manageInventorySortSelectHtml() + '</div>'
       + capped.map(manageInventoryCardHtml).join("")
@@ -7362,7 +7457,7 @@
     var marked = row.markedForDelete;
     var fieldsDisabled = marked ? ' disabled' : '';
     return ""
-      + '<div class="item-row inventory-row' + (isManageInventoryRowDirty(row) ? ' row-dirty' : '') + (marked ? ' marked-for-delete' : '') + (row.stockRoomId ? ' in-stock-room' : '') + '" data-key="' + escapeHtml(row.key) + '">'
+      + '<div class="item-row inventory-row' + (manageIsVerified(row) ? ' verified' : '') + (isManageInventoryRowDirty(row) ? ' row-dirty' : '') + (marked ? ' marked-for-delete' : '') + (row.stockRoomId ? ' in-stock-room' : '') + '" data-key="' + escapeHtml(row.key) + '">'
       + '<div class="item-thumb">' + thumbHtml(row) + '<span class="qty-chip">' + row.quantity + '</span></div>'
       + '<div class="item-body">'
       + '<div class="item-line1">'
@@ -7373,6 +7468,8 @@
       + (isRealColorName(row.colorName) ? '<div class="item-color">' + escapeHtml(row.colorName) + '</div>' : '')
       + (row.dateCreated ? '<div class="item-color">Listed ' + escapeHtml(formatDate(row.dateCreated)) + '</div>' : '')
       + (marked ? '<div class="delete-pending-note">Marked for deletion — submit to remove from BrickLink</div>' : '')
+      // at the top of the card, so ticking a lot off doesn't mean scrolling past all its fields
+      + '<label class="verify-check verify-row"><input type="checkbox" class="verify-input" data-key="' + escapeHtml(row.key) + '"' + (manageIsVerified(row) ? ' checked' : '') + '> Verified</label>'
       + '<div class="inventory-fields">'
       + '<div class="inventory-field"><label>Qty</label><input type="number" min="1" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="quantity" value="' + escapeHtml(row.quantity) + '"' + fieldsDisabled + '></div>'
       + '<div class="inventory-field"><label>Price</label><input type="text" inputmode="decimal" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="unitPrice" value="' + escapeHtml(row.unitPrice) + '"' + fieldsDisabled + '></div>'
@@ -7467,6 +7564,7 @@
         + '</div>'
         + '</div>'
         + manageInventoryStatsHtml(manageInventoryStats(matches))
+        + manageVerifyBarHtml(matches)
         + saleAreaHtml('', matches.length ? '<button type="button" class="inv-start-over-btn" id="manageInventoryStartSaleBtn">Put on sale</button>' : '')
         + (matches.length > 1 ? '<div class="manage-inventory-sort-row">' + manageInventorySortSelectHtml(true) + '</div>' : '')
         + capped.map(manageInventoryCardHtml).join("")
@@ -7617,6 +7715,30 @@
         renderManageInventoryResults();
       });
     }
+    container.querySelectorAll(".verify-input").forEach(function (el) {
+      el.addEventListener("change", function () {
+        var row = (manageInventoryRows || []).filter(function (r) { return r.key === el.getAttribute("data-key"); })[0];
+        if (!row) return;
+        if (el.checked) manageVerified[manageVerifyId(row)] = true; else delete manageVerified[manageVerifyId(row)];
+        var card = el.closest(".inventory-row");
+        if (card) card.classList.toggle("verified", el.checked);
+        updateManageVerifyBar();
+        saveManageVerified();
+      });
+    });
+    var verifyAllBtn = document.getElementById("manageVerifyAllBtn"), verifyClearBtn = document.getElementById("manageVerifyClearBtn");
+    var verifyBulk = function (on) {
+      var rows = manageInventoryScopeRows();
+      var affected = rows.filter(function (r) { return manageIsVerified(r) !== on; }).length;
+      if (!affected) { window.alert(on ? "Everything here is already verified." : "Nothing here is verified yet."); return; }
+      if (!window.confirm((on ? "Mark " + affected + " lot" + (affected === 1 ? "" : "s") + " in " + manageScopeLabel() + " as verified?"
+        : "Clear the verified mark from " + affected + " lot" + (affected === 1 ? "" : "s") + " in " + manageScopeLabel() + "?"))) return;
+      rows.forEach(function (r) { if (on) manageVerified[manageVerifyId(r)] = true; else delete manageVerified[manageVerifyId(r)]; });
+      saveManageVerified();
+      renderManageInventoryResults();
+    };
+    if (verifyAllBtn) verifyAllBtn.addEventListener("click", function () { verifyBulk(true); });
+    if (verifyClearBtn) verifyClearBtn.addEventListener("click", function () { verifyBulk(false); });
     var searchSortEl = document.getElementById("manageSearchSortSelect");
     if (searchSortEl) {
       searchSortEl.addEventListener("change", function () {
@@ -15194,6 +15316,7 @@
     syncOrderActionsFromRemote();
     syncWantedBankFromRemote();
     restoreInventoryDraft();
+    restoreManageVerified();
     ensureSortLoaded().catch(function () { /* the Sort page shows its own error */ });
     // A fresh launch (iOS dropped the page while it was in the background)
     // goes back to where Ryan was instead of the Orders list.
