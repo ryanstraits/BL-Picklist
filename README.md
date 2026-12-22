@@ -900,6 +900,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **More sorting on Manage Inventory (Dec 2026)** — (1) **Items** (inside a theme, "All <type>", Recently Added): the sort
+  dropdown gains **Name (A–Z)**, **Name (Z–A)**, **Theme / category (A–Z)** (grouped by the same top-level category the theme
+  tiles use, names within) and **Color (A–Z)** (no color last) beside Item #, Price, Quantity and Newest / Oldest — handy on the
+  parts pages. (2) **Search results** get a sort too, starting at **Best match**. (3) The **type tiles** and the **theme /
+  category tiles** each have a **Sort:** dropdown — Most lots (the old order), A–Z, Most items, Total value, Avg price. The
+  tile and item choices are remembered on this device.
 - **The Add Inventory list survives a reload (Dec 2026)** — what's waiting on the review screen (an imported or pasted list,
   hand-added lines, sets and figs sent over from Sort, with every price / qty / description edit) is saved as you go: on
   this device right away, and in the same store the Wanted list uses (`inventoryDraft` in `/api/pick-state`). Opening
