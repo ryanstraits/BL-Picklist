@@ -5286,31 +5286,38 @@
       .sort(function (a, b) { return worst[b.c] - worst[a.c] || a.i - b.i; }).slice(0, 2)
       .map(function (x) { return x.c; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).join("");
   }
-  // Puts a new list of picks on the row. The sentence it wrote last (row.damageText) is swapped for the new one, leaving
-  // the rest of the description alone. If that sentence has been reworded by hand it is never touched again: new
-  // damage goes in front as its own sentence, and `false` comes back when something was removed that must be edited out by hand.
+  // How Ryan rounds off a damage note: one thing wrong, the rest is great; two, good; more than that, just the list.
+  function damageEnding(row, count) {
+    if (count > 2) return "";
+    return " Rest of the " + (row.type === "PART" ? "part" : "fig") + " is in " + (count === 1 ? "great" : "good") + " condition.";
+  }
+  // Puts a new list of picks on the row. What it wrote last (row.damageText) is swapped for the new wording, leaving the
+  // rest of the description alone. The standard "typical light playwear" line gives way to the damage (row.damageBase)
+  // and comes back if all of it is removed; an imported note stays, with just the damage sentence in front. If the wording
+  // has been changed by hand it is never touched again: new damage goes in front as its own sentence, and `false`
+  // comes back when something was removed that must be edited out by hand.
   function setRowDamage(row, list) {
     var before = row.damage || [], old = row.damageText || "", desc = row.description || "", clean = true;
     if (old && desc.indexOf(old) === -1) row.damageOwn = true;
     var same = function (a, b) { return a.piece === b.piece && a.side === b.side && a.type === b.type && a.sev === b.sev; };
     var missingFrom = function (from, other) { return from.filter(function (d) { return !other.some(function (o) { return same(o, d); }); }); };
-    var next = damageSentence(list);
     if (row.damageOwn) {
       clean = !missingFrom(before, list).length;
-      next = damageSentence(missingFrom(list, before));
-      if (next) desc = next + (desc ? " " + desc : "");
+      var added = damageSentence(missingFrom(list, before));
+      if (added) desc = added + (desc ? " " + desc : "");
       row.damageText = "";
     } else {
-      if (old) {
-        var at = desc.indexOf(old);
-        desc = desc.slice(0, at) + next + desc.slice(at + old.length);
-        if (!next) desc = desc.slice(0, at) + desc.slice(at).replace(/^ /, "");
-      } else if (next) desc = next + (desc ? " " + desc : "");
+      var usual = DEFAULT_DESCRIPTION_USED.replace(/ Fast shipping!$/, ""), at = old ? desc.indexOf(old) : -1, len = old.length;
+      if (at === -1 && !desc.trim()) { desc = " Fast shipping!"; at = 0; len = 0; row.damageBase = true; }
+      else if (at === -1 && desc.indexOf(usual) !== -1) { at = desc.indexOf(usual); len = usual.length; row.damageBase = true; }
+      else if (at === -1) { desc = " " + desc; at = 0; len = 0; row.damageBase = false; }
+      var next = list.length ? damageSentence(list) + (row.damageBase ? damageEnding(row, list.length) : "") : (row.damageBase ? usual : "");
+      desc = desc.slice(0, at) + next + (next ? desc.slice(at + len) : desc.slice(at + len).replace(/^ /, ""));
       row.damageText = next;
     }
     row.description = desc.trim();
     row.damage = list;
-    if (!list.length) { row.damageOwn = false; row.damageText = ""; }
+    if (!list.length) { row.damageOwn = false; row.damageText = ""; row.damageBase = false; }
     if (row.type === "MINIFIG") row.designation = damageDesignation(list) || guessFigDesignation(row.description);
     return clean;
   }
