@@ -901,13 +901,14 @@ Token Secret as sensitive as an API key that can move money.
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
 - **Damage picker on Add Inventory (Dec 2026)** — every **used** fig or part has a **Damage** bar. For a fig it opens the
-  fig's own **parts list** (`/api/item-subsets`, with pictures; arms and hands are choices inside the
-  torso, as BrickLink counts them in with it). Tap a part, then its damage: each tap goes light, moderate, heavy, off (a light crack is always worded "hairline crack"), with an optional side (front, back, top, left, right, bottom). If
+  fig's own **parts list** (`/api/item-subsets`, with pictures; arms and hands get their own rows
+  under the torso, as BrickLink counts them in with it). Tap a part, then its damage: each tap goes light, moderate, heavy, off (a light crack is always worded "hairline crack"), with an optional side (front, back, top, left, right, bottom). If
   the list can't be loaded a general one is used; a loose part goes straight to the damage choices. The damage replaces the
   standard "Typical light playwear…" line in the **Description**, ending "Rest of the fig is in great condition." for one item,
   "…good condition." for two, and nothing extra for three or more, always keeping "Fast shipping!". An imported note is kept,
   with the damage in front of it. A fig's **designation** is set from the two worst kinds of damage; the dropdown can still be
-  changed. Each pick also shows as a red chip that removes it. Wording changed by hand is left alone. Picks are saved with the
+  changed. Each pick also shows as a red chip that removes it,
+  with **Clear all** beside them and a **Clear** button inside each damaged part. Wording changed by hand is left alone. Picks are saved with the
   Add Inventory draft (`row.damage`); switching to New clears them.
 - **XML comments on import (Dec 2026)** — an XML item with only `REMARKS` now moves that text to **Description** and leaves
   Remarks blank, the same as a CSV. An item with both `DESCRIPTION` and `REMARKS` keeps each in its own field.

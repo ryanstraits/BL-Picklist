@@ -926,7 +926,7 @@
     display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; min-height: 44px; margin-top: 6px; padding: 5px 12px 5px 6px;
     border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--text); font-family: inherit; text-align: left; cursor: pointer;
   }
-  .damage-bar + .damage-part, .damage-hint + .damage-part { margin-top: 10px; }
+  .damage-bar + .damage-part, .damage-hint + .damage-part, .damage-list + .damage-part { margin-top: 10px; }
   .damage-part.has { border-color: var(--danger); }
   .damage-part.open { border-color: var(--info); }
   .damage-part .item-thumb { flex: none; width: 40px; height: 40px; }
@@ -939,7 +939,9 @@
   .damage-part.open::after { transform: rotate(90deg); }
   .damage-choices { margin: 10px 0 14px; }
   .damage-sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .damage-subs { margin-bottom: 10px; }
+  .damage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin-top: 10px; }
+  .damage-label { font-size: 13px; font-weight: 600; }
+  .reset-btn.damage-clear { height: 28px; margin: 0; padding: 0 12px; box-sizing: border-box; font-size: 12px; white-space: nowrap; }
   .damage-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
   .reset-btn.damage-chip { height: 36px; margin: 0; padding: 0 6px; box-sizing: border-box; font-size: 13px; font-weight: 600; color: var(--text); }
   .reset-btn.damage-chip.on { border-color: var(--info); color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
@@ -5243,7 +5245,7 @@
   // into the Description, and for a fig it also sets the designation. A pick is { part, piece, side, type, sev }: `part` is
   // the BrickLink part (number|color, blank for arms / hands / the general list), `piece` the word used for it.
   // `code` is the designation letter.
-  var DAMAGE_PIECES = ["hair", "helmet", "head", "torso", "cape", "legs", "accessory"]; // when the parts list can't be loaded
+  var DAMAGE_PIECES = ["hair", "helmet", "head", "torso", "arms", "hands", "cape", "legs", "accessory"]; // when the parts list can't be loaded
   var DAMAGE_SIDES = [["front", "Front"], ["back", "Back"], ["top", "Top"], ["left", "Left"], ["right", "Right"], ["bottom", "Bottom"]];
   var DAMAGE_SEVERITIES = [["1", "Light"], ["2", "Moderate"], ["3", "Heavy"]];
   var DAMAGE_TYPES = [
@@ -5258,9 +5260,9 @@
     { id: "yellow", label: "Yellowing", code: "Y", one: "yellowing on" },
     { id: "dirt", label: "Dirt", code: "Y", one: "dirt on" },
   ];
-  var damageUi = {}; // row key -> { open, spot (the part that's opened), sub (arms / hands, inside the torso), side, note }
+  var damageUi = {}; // row key -> { open, spot (the part that's opened), side, note }
   function damageUiFor(key) {
-    return damageUi[key] || (damageUi[key] = { open: false, spot: null, sub: "", side: "", note: false });
+    return damageUi[key] || (damageUi[key] = { open: false, spot: null, side: "", note: false });
   }
   // The everyday word for a BrickLink part name ("Torso SW Armor…" -> torso). Accessories go by their own name.
   function damagePieceWord(name) {
@@ -5274,8 +5276,8 @@
     return own ? own[0] : "accessory";
   }
   function damageSpotKey(spot) { return spot.part || spot.piece; }
-  // A fig's parts, top to bottom. BrickLink counts arms and hands in with the torso, so they're
-  // choices inside it (`subs`) unless the fig lists them separately.
+  // A fig's parts, top to bottom. BrickLink counts arms and hands in with the torso, so they
+  // get their own rows under it.
   function damageSpotsFrom(entries) {
     var order = ["hair", "helmet", "headgear", "hood", "crown", "mask", "cap", "hat", "head", "torso", "arms", "hands", "cape", "skirt", "legs"];
     var rank = function (x) { var i = order.indexOf(x.piece); return i === -1 ? order.length : i; };
@@ -5287,13 +5289,8 @@
       spots.push({ part: part, piece: damagePieceWord(en.name), itemNo: en.itemNo, colorId: en.colorId || 0, name: decodeHtmlEntities(en.name || "") });
     });
     var has = function (w) { return spots.some(function (x) { return x.piece === w; }); };
-    damageAddSubs(spots, has);
+    if (has("torso")) ["arms", "hands"].forEach(function (w) { if (!has(w)) spots.push({ part: "", piece: w }); });
     return spots.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return rank(a.x) - rank(b.x) || a.i - b.i; }).map(function (o) { return o.x; });
-  }
-  function damageAddSubs(spots, has) {
-    var torso = spots.filter(function (x) { return x.piece === "torso"; })[0];
-    if (torso) torso.subs = ["arms", "hands"].filter(function (w) { return !has(w); }).map(function (w) { return { part: "", piece: w }; });
-    return spots;
   }
   var damageParts = {}; // fig number -> { state: "loading" | "ready" | "failed", spots }
   function loadDamageParts(itemNo) {
@@ -5314,8 +5311,7 @@
   function damageSpots(row) {
     if (row.type !== "MINIFIG") return [{ part: "", piece: "" }];
     var got = damageParts[row.itemNo];
-    return got && got.state === "ready" ? got.spots
-      : damageAddSubs(DAMAGE_PIECES.map(function (w) { return { part: "", piece: w }; }), function () { return false; });
+    return got && got.state === "ready" ? got.spots : DAMAGE_PIECES.map(function (w) { return { part: "", piece: w }; });
   }
   // Picks made from the general list still count for the part of that name once the real list has loaded.
   function damageAt(d, spot) { return d.part && spot.part ? d.part === spot.part : (d.piece || "") === spot.piece; }
@@ -5408,23 +5404,19 @@
     var t = damageTypeById(d.type), place = damagePlace(d);
     return damageSevWord(d.type, d.sev) + " " + (t ? t.label.toLowerCase() : "") + (place ? " · " + place : "");
   }
-  function damageSubSpot(top, ui) {
-    return (top.subs || []).filter(function (x) { return x.piece === ui.sub; })[0] || top;
-  }
   // The choices for the opened part: each tap on a damage goes light, moderate, heavy, off.
-  function damageChoicesHtml(row, top, ui) {
-    var spot = damageSubSpot(top, ui), cap = function (w) { return w.charAt(0).toUpperCase() + w.slice(1); };
+  function damageChoicesHtml(row, spot, ui) {
     var here = (row.damage || []).filter(function (d) { return damageAt(d, spot) && d.side === ui.side; });
     return '<div class="damage-choices">'
-      + (top.subs && top.subs.length ? '<div class="damage-sides damage-subs">' + [top].concat(top.subs).map(function (x) {
-          var on = x === spot;
-          return '<button type="button" class="reset-btn damage-chip' + (on ? ' on' : '') + '" data-dmg="sub" data-val="' + x.piece + '" aria-pressed="' + on + '">' + cap(x.piece) + '</button>';
-        }).join("") + '</div>' : '')
       + '<div class="damage-sides">' + DAMAGE_SIDES.map(function (o) {
           var on = ui.side === o[0];
           return '<button type="button" class="reset-btn damage-chip' + (on ? ' on' : '') + '" data-dmg="side" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
         }).join("") + '</div>'
       + '<div class="damage-hint">Side is optional. Tap a damage again for moderate, heavy, then off.</div>'
+      + '<div class="damage-head"><span class="damage-label">Damage on ' + escapeHtml(damagePlace({ piece: spot.piece, side: ui.side }) || "this part") + '</span>'
+      + ((row.damage || []).some(function (d) { return damageAt(d, spot); })
+        ? '<button type="button" class="reset-btn sort-tint-red damage-clear" data-dmg="clear-spot">Clear ' + escapeHtml(spot.piece || "damage") + '</button>' : '')
+      + '</div>'
       + '<div class="damage-chips">' + DAMAGE_TYPES.map(function (t) {
           var d = here.filter(function (x) { return x.type === t.id; })[0];
           return '<button type="button" class="reset-btn damage-chip' + (d ? ' on' : '') + '" data-dmg="type" data-val="' + t.id + '" aria-pressed="' + !!d + '">'
@@ -5440,10 +5432,9 @@
         : (state === "failed" ? '<div class="damage-hint">Couldn’t load this fig’s parts, so here’s the general list.</div>' : '')
           + damageSpots(row).map(function (spot) {
             var key = damageSpotKey(spot), open = ui.spot === key;
-            var inSub = function (d) { return (spot.subs || []).some(function (x) { return damageAt(d, x); }); };
-            var found = list.filter(function (d) { return damageAt(d, spot) || inSub(d); }).map(function (d) {
-              var t = damageTypeById(d.type), where = inSub(d) ? damagePlace(d) : d.side;
-              return damageSevWord(d.type, d.sev).toLowerCase() + " " + (t ? t.label.toLowerCase() : "") + (where ? " (" + where + ")" : "");
+            var found = list.filter(function (d) { return damageAt(d, spot); }).map(function (d) {
+              var t = damageTypeById(d.type);
+              return damageSevWord(d.type, d.sev).toLowerCase() + " " + (t ? t.label.toLowerCase() : "") + (d.side ? " (" + d.side + ")" : "");
             }).join(", ");
             return '<button type="button" class="damage-part' + (open ? ' open' : '') + (found ? ' has' : '') + '" data-dmg="spot" data-val="' + escapeHtml(key) + '" aria-expanded="' + open + '">'
               + (spot.itemNo ? '<span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: spot.itemNo, colorId: spot.colorId, newOrUsed: "U" }) + '</span>' : '')
@@ -5454,12 +5445,12 @@
     } else if (ui.open) panel = damageChoicesHtml(row, damageSpots(row)[0], ui);
     return '<div class="damage-picker" data-key="' + escapeHtml(row.key) + '">'
       + '<button type="button" class="damage-bar' + (ui.open ? ' open' : '') + '" data-dmg="toggle" aria-expanded="' + ui.open + '">Damage' + (list.length ? ' (' + list.length + ')' : '') + '</button>'
-      + panel
       + (list.length ? '<div class="damage-list">' + list.map(function (d, i) {
           var label = damageItemLabel(d);
           return '<button type="button" class="reset-btn damage-item" data-dmg="remove" data-val="' + i + '" aria-label="Remove ' + escapeHtml(label) + '">' + escapeHtml(label) + ' <span aria-hidden="true">✕</span></button>';
-        }).join("") + '</div>' : '')
+        }).join("") + '<button type="button" class="reset-btn sort-tint-red damage-clear" data-dmg="clear-all">Clear all</button></div>' : '')
       + (ui.note ? '<div class="damage-hint damage-note">You’ve reworded some damage in the description, so update that wording by hand.</div>' : '')
+      + panel
       + '</div>';
   }
   // Redraws only this row's picker. Part pictures already on screen are carried over so they don't blink on every tap.
@@ -5480,18 +5471,18 @@
     var box = btn.closest(".damage-picker"), row = box && findInventoryRow(box.getAttribute("data-key"));
     if (!row || inventorySubmitting || !damageApplies(row)) return;
     var ui = damageUiFor(row.key), act = btn.getAttribute("data-dmg"), val = btn.getAttribute("data-val"), next = null;
-    var card = box.closest(".inventory-row");
+    var card = box.closest(".inventory-row"), wasAt = btn.getBoundingClientRect().top;
+    var spot = row.type === "MINIFIG" ? damageSpots(row).filter(function (x) { return damageSpotKey(x) === ui.spot; })[0] : damageSpots(row)[0];
     if (act === "toggle") {
       ui.open = !ui.open;
       if (ui.open && row.type === "MINIFIG") loadDamageParts(row.itemNo);
-    } else if (act === "spot") { ui.spot = ui.spot === val ? null : val; ui.sub = ""; ui.side = ""; }
-    else if (act === "sub") { ui.sub = val; ui.side = ""; }
+    } else if (act === "spot") { ui.spot = ui.spot === val ? null : val; ui.side = ""; }
     else if (act === "side") ui.side = ui.side === val ? "" : val;
     else if (act === "remove") next = (row.damage || []).filter(function (d, i) { return i !== Number(val); });
+    else if (act === "clear-all") next = [];
+    else if (act === "clear-spot" && spot) next = (row.damage || []).filter(function (d) { return !damageAt(d, spot); });
     else if (act === "type") {
-      var spot = row.type === "MINIFIG" ? damageSpots(row).filter(function (x) { return damageSpotKey(x) === ui.spot; })[0] : damageSpots(row)[0];
       if (!spot) return;
-      spot = damageSubSpot(spot, ui);
       damageCheckReworded(row);
       next = (row.damage || []).slice();
       var cur = next.filter(function (d) { return damageAt(d, spot) && d.side === ui.side && d.type === val; })[0];
@@ -5510,7 +5501,11 @@
     var again = fresh && Array.prototype.filter.call(fresh.querySelectorAll("[data-dmg]"), function (el) {
       return el.getAttribute("data-dmg") === act && el.getAttribute("data-val") === val;
     })[0];
-    if (again && act !== "remove") again.focus({ preventScroll: true });
+    if (again && act !== "remove") {
+      again.focus({ preventScroll: true });
+      // the chips above can wrap onto another line: keep what was tapped under the finger
+      window.scrollBy(0, again.getBoundingClientRect().top - wasAt);
+    }
   }
 
   function csvObjToInventoryRow(obj) {
