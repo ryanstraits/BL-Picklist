@@ -5321,6 +5321,8 @@
   function damageAt(d, spot) { return d.part && spot.part ? d.part === spot.part : (d.piece || "") === spot.piece; }
   function damageTypeById(id) { return DAMAGE_TYPES.filter(function (t) { return t.id === id; })[0]; }
   function damageLabel(list, id) { var hit = list.filter(function (x) { return x[0] === id; })[0]; return hit ? hit[1] : ""; }
+  // Ryan never lists a "light crack": a light one is a hairline crack.
+  function damageSevWord(type, sev) { return type === "crack" && sev === "1" ? "Hairline" : damageLabel(DAMAGE_SEVERITIES, sev); }
   // "torso", "back of torso", "left arm", "left side of torso" (a loose part has no piece: "the back", "the left side")
   function damagePlace(d) {
     var lr = d.side === "left" || d.side === "right";
@@ -5345,7 +5347,7 @@
       var places = g.places.filter(Boolean), where = damageJoin(places);
       if (g.t.loose) return { "1": "slightly", "2": "moderately", "3": "very" }[g.sev] + " loose " + (where ? where.replace(/^the /, "on the ") : "fit");
       var words = places.length > 1 && g.t.many ? g.t.many : g.t.one;
-      return damageLabel(DAMAGE_SEVERITIES, g.sev).toLowerCase() + " " + (where ? words + " " + where : words.replace(/ (in|on)$/, ""));
+      return damageSevWord(g.t.id, g.sev).toLowerCase() + " " + (where ? words + " " + where : words.replace(/ (in|on)$/, ""));
     }).join("; ");
     return text ? text.charAt(0).toUpperCase() + text.slice(1) + "." : "";
   }
@@ -5404,7 +5406,7 @@
   }
   function damageItemLabel(d) {
     var t = damageTypeById(d.type), place = damagePlace(d);
-    return damageLabel(DAMAGE_SEVERITIES, d.sev) + " " + (t ? t.label.toLowerCase() : "") + (place ? " · " + place : "");
+    return damageSevWord(d.type, d.sev) + " " + (t ? t.label.toLowerCase() : "") + (place ? " · " + place : "");
   }
   function damageSubSpot(top, ui) {
     return (top.subs || []).filter(function (x) { return x.piece === ui.sub; })[0] || top;
@@ -5426,7 +5428,7 @@
       + '<div class="damage-chips">' + DAMAGE_TYPES.map(function (t) {
           var d = here.filter(function (x) { return x.type === t.id; })[0];
           return '<button type="button" class="reset-btn damage-chip' + (d ? ' on' : '') + '" data-dmg="type" data-val="' + t.id + '" aria-pressed="' + !!d + '">'
-            + t.label + (d ? ' · ' + damageLabel(DAMAGE_SEVERITIES, d.sev).toLowerCase() : '') + '</button>';
+            + t.label + (d ? ' · ' + damageSevWord(d.type, d.sev).toLowerCase() : '') + '</button>';
         }).join("") + '</div></div>';
   }
   function damagePickerHtml(row) {
@@ -5441,7 +5443,7 @@
             var inSub = function (d) { return (spot.subs || []).some(function (x) { return damageAt(d, x); }); };
             var found = list.filter(function (d) { return damageAt(d, spot) || inSub(d); }).map(function (d) {
               var t = damageTypeById(d.type), where = inSub(d) ? damagePlace(d) : d.side;
-              return damageLabel(DAMAGE_SEVERITIES, d.sev).toLowerCase() + " " + (t ? t.label.toLowerCase() : "") + (where ? " (" + where + ")" : "");
+              return damageSevWord(d.type, d.sev).toLowerCase() + " " + (t ? t.label.toLowerCase() : "") + (where ? " (" + where + ")" : "");
             }).join(", ");
             return '<button type="button" class="damage-part' + (open ? ' open' : '') + (found ? ' has' : '') + '" data-dmg="spot" data-val="' + escapeHtml(key) + '" aria-expanded="' + open + '">'
               + (spot.itemNo ? '<span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: spot.itemNo, colorId: spot.colorId, newOrUsed: "U" }) + '</span>' : '')
