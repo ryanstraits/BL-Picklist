@@ -918,7 +918,7 @@ Token Secret as sensitive as an API key that can move money.
   e.g. `CD - bin 4`). Nothing changes before then, so the dropdown can be changed freely; a failed line keeps its remarks
   as typed for the retry.
 - **Verified lots on Manage Inventory (Dec 2026)** — for going through your inventory against the real thing: every lot card
-  has a **Verified** toggle right under its name (the same bordered button-label as Review / WIP on Sort cards), and a ticked card gets a blue outline (like a picked line on the pick
+  has a **Verified** toggle at the bottom left, opposite Delete (the same bordered button-label as Review / WIP on Sort cards), and a ticked card gets a blue outline (like a picked line on the pick
   list). Every page and sub-page — the types, a type's themes, a theme, All <type>, Recently Added and search results — has a
   line at the top reading e.g. **12 verified · 30 to go (42 lots)** with **Verify all** and **Clear all** buttons that act on
   just the lots on that page (each asks first and says how many it will change). Ticks are kept by BrickLink lot id: on this
