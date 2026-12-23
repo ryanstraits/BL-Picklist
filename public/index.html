@@ -910,6 +910,23 @@
   .verify-bar .verify-count b { color: var(--text); }
   .verify-bar .verify-count .verify-n { color: var(--info); }
   .verify-bar .verify-of { font-size: 11.5px; }
+  /* Damage picker on Add Inventory: a thin bar that opens tap-to-pick chips (on = blue, like the other toggles). */
+  .damage-picker { flex: 1 0 100%; grid-column: 1 / -1; min-width: 0; margin-top: 10px; }
+  .damage-bar {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; box-sizing: border-box; min-height: 32px; padding: 0 12px;
+    border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--text-secondary); font-family: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+  }
+  .damage-bar::after { content: "›"; font-size: 17px; line-height: 1; transition: transform .15s; }
+  .damage-bar.open::after { transform: rotate(90deg); }
+  .damage-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .reset-btn.damage-item { min-height: 28px; margin: 0; padding: 3px 10px; font-size: 12px; font-weight: 600; text-align: left; border-color: var(--danger); color: var(--danger); }
+  .damage-label { margin: 10px 0 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+  .damage-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .reset-btn.damage-chip { height: 36px; margin: 0; padding: 0 6px; box-sizing: border-box; font-size: 13px; font-weight: 600; color: var(--text); }
+  .damage-chips:has([data-dmg="side"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .reset-btn.damage-chip.on { border-color: var(--info); color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
+  .reset-btn.damage-add { display: block; width: 100%; height: 38px; margin: 12px 0 0; box-sizing: border-box; font-size: 13px; }
+  .reset-btn.damage-add:disabled { opacity: .55; cursor: default; }
   .reset-btn.verify-all-btn, .reset-btn.verify-clear-btn { flex: none; height: 36px; padding: 0 14px; font-size: 13px; font-weight: 600; box-sizing: border-box; }
   .reset-btn.verify-all-btn { background: color-mix(in srgb, var(--info) 16%, transparent); border-color: var(--info); color: var(--info); }
   .sort-slider-clear { border: 0; background: none; padding: 0 2px; font-family: inherit; font-size: 11.5px; color: var(--text-secondary); text-decoration: underline; text-transform: none; cursor: pointer; }
@@ -5205,6 +5222,165 @@
     return top.join("");
   }
 
+  // ---- Damage picker (Add Inventory, used figs and parts) ----
+  // Tap where, what and how bad; each pick is kept on the row (row.damage) and written into the Description, and for a
+  // fig it also sets the designation. `code` is the designation letter; words() is the phrase for the listing.
+  var DAMAGE_PIECES = [["head", "Head"], ["hair", "Hair"], ["helmet", "Helmet"], ["torso", "Torso"], ["arms", "Arms"], ["hands", "Hands"], ["legs", "Legs"], ["cape", "Cape"], ["accessory", "Accessory"]];
+  var DAMAGE_SIDES = [["front", "Front"], ["back", "Back"], ["left", "Left"], ["right", "Right"]];
+  var DAMAGE_SEVERITIES = [["1", "Light"], ["2", "Moderate"], ["3", "Heavy"]];
+  var DAMAGE_TYPES = [
+    { id: "crack", label: "Crack", code: "C", one: "crack in", many: "cracks in" },
+    { id: "scratch", label: "Scratches", code: "D", one: "scratches on" },
+    { id: "dent", label: "Dent", code: "D", one: "dent in", many: "dents in" },
+    { id: "print", label: "Print wear", code: "M", one: "print wear on" },
+    { id: "marks", label: "Marks", code: "M", one: "marks on" },
+    { id: "loose", label: "Loose", code: "J", loose: true },
+    { id: "fray", label: "Fraying", code: "F", one: "fraying on" },
+    { id: "tear", label: "Tear", code: "F", one: "tear in", many: "tears in" },
+    { id: "yellow", label: "Yellowing", code: "Y", one: "yellowing on" },
+    { id: "dirt", label: "Dirt", code: "Y", one: "dirt on" },
+  ];
+  var damageUi = {}; // row key -> { open, pieces, types, sev, side } — what's tapped but not added yet
+  function damageUiFor(key) {
+    return damageUi[key] || (damageUi[key] = { open: false, pieces: [], types: [], sev: "1", side: "" });
+  }
+  function damageTypeById(id) { return DAMAGE_TYPES.filter(function (t) { return t.id === id; })[0]; }
+  function damageLabel(list, id) { var hit = list.filter(function (x) { return x[0] === id; })[0]; return hit ? hit[1] : ""; }
+  // "torso", "back of torso", "left arm", "left side of torso" (a loose part has no piece: "the back", "the left side")
+  function damagePlace(d) {
+    var lr = d.side === "left" || d.side === "right";
+    if (!d.piece) return d.side ? "the " + d.side + (lr ? " side" : "") : "";
+    if (!d.side) return d.piece;
+    if (lr && /^(arms|hands|legs)$/.test(d.piece)) return d.side + " " + d.piece.slice(0, -1);
+    return d.side + (lr ? " side" : "") + " of " + d.piece;
+  }
+  function damageJoin(list) {
+    return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + (list.length > 2 ? "," : "") + " and " + list[list.length - 1];
+  }
+  // One sentence for a list of picks: the same damage at the same severity shares a phrase.
+  function damageSentence(list) {
+    var groups = [], byKey = {};
+    list.forEach(function (d) {
+      var k = d.type + "|" + d.sev;
+      if (!byKey[k]) { byKey[k] = { t: damageTypeById(d.type), sev: d.sev, places: [] }; groups.push(byKey[k]); }
+      byKey[k].places.push(damagePlace(d));
+    });
+    var text = groups.filter(function (g) { return g.t; }).map(function (g) {
+      var places = g.places.filter(Boolean), where = damageJoin(places);
+      if (g.t.loose) return { "1": "slightly", "2": "moderately", "3": "very" }[g.sev] + " loose " + (where ? where.replace(/^the /, "on the ") : "fit");
+      var words = places.length > 1 && g.t.many ? g.t.many : g.t.one;
+      return damageLabel(DAMAGE_SEVERITIES, g.sev).toLowerCase() + " " + (where ? words + " " + where : words.replace(/ (in|on)$/, ""));
+    }).join("; ");
+    return text ? text.charAt(0).toUpperCase() + text.slice(1) + "." : "";
+  }
+  // The two worst kinds of damage (ties: the one added first), in the fixed C/D/F/J/M/Y order.
+  function damageDesignation(list) {
+    var order = "CDFJMY", worst = {}, codes = [];
+    list.forEach(function (d) {
+      var t = damageTypeById(d.type);
+      if (!t) return;
+      if (!worst[t.code]) codes.push(t.code);
+      worst[t.code] = Math.max(worst[t.code] || 0, Number(d.sev) || 1);
+    });
+    return codes.map(function (c, i) { return { c: c, i: i }; })
+      .sort(function (a, b) { return worst[b.c] - worst[a.c] || a.i - b.i; }).slice(0, 2)
+      .map(function (x) { return x.c; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).join("");
+  }
+  // Puts a new list of picks on the row. The sentence it wrote last (row.damageText) is swapped for the new one, leaving
+  // the rest of the description alone. If that sentence has been reworded by hand it is never touched again: new
+  // damage goes in front as its own sentence, and `false` comes back when something was removed that must be edited out by hand.
+  function setRowDamage(row, list) {
+    var before = row.damage || [], old = row.damageText || "", desc = row.description || "", clean = true;
+    if (old && desc.indexOf(old) === -1) row.damageOwn = true;
+    var same = function (a, b) { return a.piece === b.piece && a.side === b.side && a.type === b.type && a.sev === b.sev; };
+    var missingFrom = function (from, other) { return from.filter(function (d) { return !other.some(function (o) { return same(o, d); }); }); };
+    var next = damageSentence(list);
+    if (row.damageOwn) {
+      clean = !missingFrom(before, list).length;
+      next = damageSentence(missingFrom(list, before));
+      if (next) desc = next + (desc ? " " + desc : "");
+      row.damageText = "";
+    } else {
+      if (old) {
+        var at = desc.indexOf(old);
+        desc = desc.slice(0, at) + next + desc.slice(at + old.length);
+        if (!next) desc = desc.slice(0, at) + desc.slice(at).replace(/^ /, "");
+      } else if (next) desc = next + (desc ? " " + desc : "");
+      row.damageText = next;
+    }
+    row.description = desc.trim();
+    row.damage = list;
+    if (!list.length) { row.damageOwn = false; row.damageText = ""; }
+    if (row.type === "MINIFIG") row.designation = damageDesignation(list) || guessFigDesignation(row.description);
+    return clean;
+  }
+  function damageApplies(row) {
+    return (row.type === "MINIFIG" || row.type === "PART") && row.newOrUsed === "U" && !(row.result && row.result.success);
+  }
+  function damagePickerHtml(row) {
+    if (!damageApplies(row)) return "";
+    var ui = damageUiFor(row.key), list = row.damage || [], fig = row.type === "MINIFIG";
+    var chips = function (group, options, isOn) {
+      return '<div class="damage-chips">' + options.map(function (o) {
+        var on = isOn(o[0]);
+        return '<button type="button" class="reset-btn damage-chip' + (on ? ' on' : '') + '" data-dmg="' + group + '" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
+      }).join("") + '</div>';
+    };
+    var ready = ui.types.length && (!fig || ui.pieces.length);
+    return '<div class="damage-picker" data-key="' + escapeHtml(row.key) + '">'
+      + '<button type="button" class="damage-bar' + (ui.open ? ' open' : '') + '" data-dmg="toggle" aria-expanded="' + ui.open + '">Damage' + (list.length ? ' (' + list.length + ')' : '') + '</button>'
+      + (list.length ? '<div class="damage-list">' + list.map(function (d, i) {
+          var t = damageTypeById(d.type), place = damagePlace(d);
+          var label = damageLabel(DAMAGE_SEVERITIES, d.sev) + " " + (t ? t.label.toLowerCase() : "") + (place ? " · " + place : "");
+          return '<button type="button" class="reset-btn damage-item" data-dmg="remove" data-val="' + i + '" aria-label="Remove ' + escapeHtml(label) + '">' + escapeHtml(label) + ' <span aria-hidden="true">✕</span></button>';
+        }).join("") + '</div>' : '')
+      + (ui.open ? '<div class="damage-panel">'
+        + (fig ? '<div class="damage-label">Where</div>' + chips("pieces", DAMAGE_PIECES, function (v) { return ui.pieces.indexOf(v) !== -1; }) : '')
+        + '<div class="damage-label">' + (fig ? 'Side' : 'Where') + ' <span class="field-hint">(optional)</span></div>' + chips("side", DAMAGE_SIDES, function (v) { return ui.side === v; })
+        + '<div class="damage-label">Damage</div>' + chips("types", DAMAGE_TYPES.map(function (t) { return [t.id, t.label]; }), function (v) { return ui.types.indexOf(v) !== -1; })
+        + '<div class="damage-label">How bad</div>' + chips("sev", DAMAGE_SEVERITIES, function (v) { return ui.sev === v; })
+        + '<button type="button" class="reset-btn sort-tint-green damage-add" data-dmg="add"' + (ready ? '' : ' disabled') + '>' + (ready ? 'Add damage' : fig ? 'Pick where and what' : 'Pick the damage') + '</button>'
+        + '</div>' : '')
+      + '</div>';
+  }
+  // Redraws only this row's picker, description and designation, so the page doesn't jump on every tap.
+  function handleDamageClick(btn) {
+    var box = btn.closest(".damage-picker"), row = box && findInventoryRow(box.getAttribute("data-key"));
+    if (!row || inventorySubmitting || !damageApplies(row)) return;
+    var ui = damageUiFor(row.key), act = btn.getAttribute("data-dmg"), val = btn.getAttribute("data-val"), changed = false, clean = true;
+    if (act === "toggle") ui.open = !ui.open;
+    else if (act === "pieces" || act === "types") {
+      var at = ui[act].indexOf(val);
+      if (at === -1) ui[act].push(val); else ui[act].splice(at, 1);
+    } else if (act === "sev") ui.sev = val;
+    else if (act === "side") ui.side = ui.side === val ? "" : val;
+    else if (act === "remove") {
+      clean = setRowDamage(row, (row.damage || []).filter(function (d, i) { return i !== Number(val); }));
+      changed = true;
+    } else if (act === "add") {
+      var list = (row.damage || []).slice();
+      ui.types.forEach(function (type) {
+        (row.type === "MINIFIG" ? ui.pieces : [""]).forEach(function (piece) {
+          var d = { piece: piece, side: ui.side, type: type, sev: ui.sev };
+          var dup = list.filter(function (x) { return x.piece === piece && x.side === ui.side && x.type === type; })[0];
+          if (dup) list[list.indexOf(dup)] = d; else list.push(d); // picking it again just changes how bad
+        });
+      });
+      clean = setRowDamage(row, list);
+      ui.pieces = []; ui.types = []; ui.side = ""; ui.sev = "1";
+      changed = true;
+    }
+    var card = box.closest(".inventory-row");
+    box.outerHTML = damagePickerHtml(row);
+    if (changed) {
+      var descEl = card.querySelector('[data-field="description"]'), desEl = card.querySelector('[data-field="designation"]');
+      if (descEl) descEl.value = row.description;
+      if (desEl) desEl.value = row.designation;
+      saveInventoryDraft();
+    }
+    if (!clean) window.alert("You’ve reworded the damage in the description, so check it and edit out anything that no longer applies.");
+  }
+
   function csvObjToInventoryRow(obj) {
     var newOrUsed = (obj.CONDITION || "").trim().toUpperCase() === "U" ? "U" : "N";
     var rawConditionNote = (obj.REMARKS || "").trim();
@@ -6117,6 +6293,7 @@
         + resultHtml
         + (row.removedFromSort ? '<div class="inventory-row-result success">Removed from your Sort list ✓</div>' : '')
         + '</div>'
+        + damagePickerHtml(row)
         + '<div class="inventory-price-guide-block">'
         + '<div class="price-guide-header-row">'
         + viewOnBricklinkLinkHtml(row)
@@ -6215,8 +6392,12 @@
         // price/remarks don't affect anything else shown.
         if (field === "colorId") {
           if (row.priceExpanded) fetchPriceGuide(row, renderInventoryReview); else renderInventoryReview();
-        } else if (field === "newOrUsed" && row.type === "MINIFIG") {
-          row.designation = row.newOrUsed === "U" ? guessFigDesignation(row.description) : "";
+        } else if (field === "newOrUsed" && (row.type === "MINIFIG" || row.type === "PART")) {
+          // damage only applies to used items; switching to New takes its sentence back out
+          if (row.newOrUsed !== "U" && row.damage && row.damage.length && !setRowDamage(row, [])) {
+            window.alert("You’ve reworded the damage in the description, so check it and edit out anything that no longer applies.");
+          }
+          if (row.type === "MINIFIG") row.designation = row.newOrUsed === "U" ? guessFigDesignation(row.description) : "";
           renderInventoryReview();
         } else if (field === "quantity" || field === "unitPrice") {
           // Keep the running total live without a full re-render, which
@@ -15250,6 +15431,10 @@
   // Any edit on the review screen (price, qty, description…) is saved, redrawn or not.
   inventoryView.addEventListener("change", saveInventoryDraft);
   inventoryView.addEventListener("input", saveInventoryDraft);
+  inventoryView.addEventListener("click", function (ev) {
+    var dmgBtn = ev.target.closest("[data-dmg]");
+    if (dmgBtn) handleDamageClick(dmgBtn);
+  });
   // ← Back to Manage Inventory, on both Add Inventory screens
   inventoryView.addEventListener("click", function (ev) {
     if (ev.target.closest("#inventoryBackBtn")) {
