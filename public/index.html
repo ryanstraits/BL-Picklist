@@ -939,6 +939,7 @@
   .damage-part.open::after { transform: rotate(90deg); }
   .damage-choices { margin: 10px 0 14px; }
   .damage-sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .damage-subs { margin-bottom: 10px; }
   .damage-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
   .reset-btn.damage-chip { height: 36px; margin: 0; padding: 0 6px; box-sizing: border-box; font-size: 13px; font-weight: 600; color: var(--text); }
   .reset-btn.damage-chip.on { border-color: var(--info); color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
@@ -5242,7 +5243,7 @@
   // into the Description, and for a fig it also sets the designation. A pick is { part, piece, side, type, sev }: `part` is
   // the BrickLink part (number|color, blank for arms / hands / the general list), `piece` the word used for it.
   // `code` is the designation letter.
-  var DAMAGE_PIECES = ["hair", "helmet", "head", "torso", "arms", "hands", "cape", "legs", "accessory"]; // when the parts list can't be loaded
+  var DAMAGE_PIECES = ["hair", "helmet", "head", "torso", "cape", "legs", "accessory"]; // when the parts list can't be loaded
   var DAMAGE_SIDES = [["front", "Front"], ["back", "Back"], ["top", "Top"], ["left", "Left"], ["right", "Right"], ["bottom", "Bottom"]];
   var DAMAGE_SEVERITIES = [["1", "Light"], ["2", "Moderate"], ["3", "Heavy"]];
   var DAMAGE_TYPES = [
@@ -5257,9 +5258,9 @@
     { id: "yellow", label: "Yellowing", code: "Y", one: "yellowing on" },
     { id: "dirt", label: "Dirt", code: "Y", one: "dirt on" },
   ];
-  var damageUi = {}; // row key -> { open, spot (the part that's opened), side, note }
+  var damageUi = {}; // row key -> { open, spot (the part that's opened), sub (arms / hands, inside the torso), side, note }
   function damageUiFor(key) {
-    return damageUi[key] || (damageUi[key] = { open: false, spot: null, side: "", note: false });
+    return damageUi[key] || (damageUi[key] = { open: false, spot: null, sub: "", side: "", note: false });
   }
   // The everyday word for a BrickLink part name ("Torso SW Armor…" -> torso). Accessories go by their own name.
   function damagePieceWord(name) {
@@ -5273,7 +5274,8 @@
     return own ? own[0] : "accessory";
   }
   function damageSpotKey(spot) { return spot.part || spot.piece; }
-  // A fig's parts, top to bottom. BrickLink counts arms and hands in with the torso, so they're added under it.
+  // A fig's parts, top to bottom. BrickLink counts arms and hands in with the torso, so they're
+  // choices inside it (`subs`) unless the fig lists them separately.
   function damageSpotsFrom(entries) {
     var order = ["hair", "helmet", "headgear", "hood", "crown", "mask", "cap", "hat", "head", "torso", "arms", "hands", "cape", "skirt", "legs"];
     var rank = function (x) { var i = order.indexOf(x.piece); return i === -1 ? order.length : i; };
@@ -5285,8 +5287,13 @@
       spots.push({ part: part, piece: damagePieceWord(en.name), itemNo: en.itemNo, colorId: en.colorId || 0, name: decodeHtmlEntities(en.name || "") });
     });
     var has = function (w) { return spots.some(function (x) { return x.piece === w; }); };
-    if (has("torso")) ["arms", "hands"].forEach(function (w) { if (!has(w)) spots.push({ part: "", piece: w }); });
+    damageAddSubs(spots, has);
     return spots.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) { return rank(a.x) - rank(b.x) || a.i - b.i; }).map(function (o) { return o.x; });
+  }
+  function damageAddSubs(spots, has) {
+    var torso = spots.filter(function (x) { return x.piece === "torso"; })[0];
+    if (torso) torso.subs = ["arms", "hands"].filter(function (w) { return !has(w); }).map(function (w) { return { part: "", piece: w }; });
+    return spots;
   }
   var damageParts = {}; // fig number -> { state: "loading" | "ready" | "failed", spots }
   function loadDamageParts(itemNo) {
@@ -5307,7 +5314,8 @@
   function damageSpots(row) {
     if (row.type !== "MINIFIG") return [{ part: "", piece: "" }];
     var got = damageParts[row.itemNo];
-    return got && got.state === "ready" ? got.spots : DAMAGE_PIECES.map(function (w) { return { part: "", piece: w }; });
+    return got && got.state === "ready" ? got.spots
+      : damageAddSubs(DAMAGE_PIECES.map(function (w) { return { part: "", piece: w }; }), function () { return false; });
   }
   // Picks made from the general list still count for the part of that name once the real list has loaded.
   function damageAt(d, spot) { return d.part && spot.part ? d.part === spot.part : (d.piece || "") === spot.piece; }
@@ -5398,10 +5406,18 @@
     var t = damageTypeById(d.type), place = damagePlace(d);
     return damageLabel(DAMAGE_SEVERITIES, d.sev) + " " + (t ? t.label.toLowerCase() : "") + (place ? " · " + place : "");
   }
+  function damageSubSpot(top, ui) {
+    return (top.subs || []).filter(function (x) { return x.piece === ui.sub; })[0] || top;
+  }
   // The choices for the opened part: each tap on a damage goes light, moderate, heavy, off.
-  function damageChoicesHtml(row, spot, ui) {
+  function damageChoicesHtml(row, top, ui) {
+    var spot = damageSubSpot(top, ui), cap = function (w) { return w.charAt(0).toUpperCase() + w.slice(1); };
     var here = (row.damage || []).filter(function (d) { return damageAt(d, spot) && d.side === ui.side; });
     return '<div class="damage-choices">'
+      + (top.subs && top.subs.length ? '<div class="damage-sides damage-subs">' + [top].concat(top.subs).map(function (x) {
+          var on = x === spot;
+          return '<button type="button" class="reset-btn damage-chip' + (on ? ' on' : '') + '" data-dmg="sub" data-val="' + x.piece + '" aria-pressed="' + on + '">' + cap(x.piece) + '</button>';
+        }).join("") + '</div>' : '')
       + '<div class="damage-sides">' + DAMAGE_SIDES.map(function (o) {
           var on = ui.side === o[0];
           return '<button type="button" class="reset-btn damage-chip' + (on ? ' on' : '') + '" data-dmg="side" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
@@ -5422,9 +5438,10 @@
         : (state === "failed" ? '<div class="damage-hint">Couldn’t load this fig’s parts, so here’s the general list.</div>' : '')
           + damageSpots(row).map(function (spot) {
             var key = damageSpotKey(spot), open = ui.spot === key;
-            var found = list.filter(function (d) { return damageAt(d, spot); }).map(function (d) {
-              var t = damageTypeById(d.type);
-              return damageLabel(DAMAGE_SEVERITIES, d.sev).toLowerCase() + " " + (t ? t.label.toLowerCase() : "") + (d.side ? " (" + d.side + ")" : "");
+            var inSub = function (d) { return (spot.subs || []).some(function (x) { return damageAt(d, x); }); };
+            var found = list.filter(function (d) { return damageAt(d, spot) || inSub(d); }).map(function (d) {
+              var t = damageTypeById(d.type), where = inSub(d) ? damagePlace(d) : d.side;
+              return damageLabel(DAMAGE_SEVERITIES, d.sev).toLowerCase() + " " + (t ? t.label.toLowerCase() : "") + (where ? " (" + where + ")" : "");
             }).join(", ");
             return '<button type="button" class="damage-part' + (open ? ' open' : '') + (found ? ' has' : '') + '" data-dmg="spot" data-val="' + escapeHtml(key) + '" aria-expanded="' + open + '">'
               + (spot.itemNo ? '<span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: spot.itemNo, colorId: spot.colorId, newOrUsed: "U" }) + '</span>' : '')
@@ -5465,12 +5482,14 @@
     if (act === "toggle") {
       ui.open = !ui.open;
       if (ui.open && row.type === "MINIFIG") loadDamageParts(row.itemNo);
-    } else if (act === "spot") { ui.spot = ui.spot === val ? null : val; ui.side = ""; }
+    } else if (act === "spot") { ui.spot = ui.spot === val ? null : val; ui.sub = ""; ui.side = ""; }
+    else if (act === "sub") { ui.sub = val; ui.side = ""; }
     else if (act === "side") ui.side = ui.side === val ? "" : val;
     else if (act === "remove") next = (row.damage || []).filter(function (d, i) { return i !== Number(val); });
     else if (act === "type") {
       var spot = row.type === "MINIFIG" ? damageSpots(row).filter(function (x) { return damageSpotKey(x) === ui.spot; })[0] : damageSpots(row)[0];
       if (!spot) return;
+      spot = damageSubSpot(spot, ui);
       damageCheckReworded(row);
       next = (row.damage || []).slice();
       var cur = next.filter(function (d) { return damageAt(d, spot) && d.side === ui.side && d.type === val; })[0];

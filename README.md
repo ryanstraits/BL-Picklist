@@ -901,8 +901,8 @@ Token Secret as sensitive as an API key that can move money.
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
 - **Damage picker on Add Inventory (Dec 2026)** — every **used** fig or part has a **Damage** bar. For a fig it opens the
-  fig's own **parts list** (`/api/item-subsets`, with pictures; arms and hands are added under the torso, as BrickLink counts
-  them in with it). Tap a part, then its damage: each tap goes light, moderate, heavy, off, with an optional side (front, back, top, left, right, bottom). If
+  fig's own **parts list** (`/api/item-subsets`, with pictures; arms and hands are choices inside the
+  torso, as BrickLink counts them in with it). Tap a part, then its damage: each tap goes light, moderate, heavy, off, with an optional side (front, back, top, left, right, bottom). If
   the list can't be loaded a general one is used; a loose part goes straight to the damage choices. The damage replaces the
   standard "Typical light playwear…" line in the **Description**, ending "Rest of the fig is in great condition." for one item,
   "…good condition." for two, and nothing extra for three or more, always keeping "Fast shipping!". An imported note is kept,
