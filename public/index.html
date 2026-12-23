@@ -5798,7 +5798,7 @@
 
   // CSV (a BrickScan export) or XML (BrickLink's inventory upload format: one
   // <ITEM> per lot, each field a child element named like the CSV's columns).
-  // In XML the public DESCRIPTION plays the part of the CSV's condition note.
+  // In XML the public DESCRIPTION plays the part of the CSV's condition note; REMARKS does if there's no DESCRIPTION.
   function inventoryObjsFromText(text) {
     if (/^\s*</.test(text)) {
       var doc = new DOMParser().parseFromString(text, "text/xml");
@@ -5807,7 +5807,9 @@
         var o = {};
         Array.prototype.forEach.call(item.children, function (c) { o[c.tagName.toUpperCase()] = c.textContent.trim(); });
         o._xml = true;
-        o._remarks = o.REMARKS || "";
+        // Comments brought in on REMARKS alone become the Description (as with a CSV) and aren't also kept
+        // as private remarks. With both fields filled in, each stays where it is.
+        o._remarks = o.DESCRIPTION ? (o.REMARKS || "") : "";
         o.REMARKS = o.DESCRIPTION || o.REMARKS || "";
         return o;
       }).filter(function (o) { return o.ITEMID; });

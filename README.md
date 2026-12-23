@@ -900,6 +900,8 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **XML comments on import (Dec 2026)** — an XML item with only `REMARKS` now moves that text to **Description** and leaves
+  Remarks blank, the same as a CSV. An item with both `DESCRIPTION` and `REMARKS` keeps each in its own field.
 - **Fig designations on Add Inventory (Dec 2026)** — (1) The guessed designation now ignores **"Includes …"** (also
   "including", "incl."): that's an extra item, not the fig's condition, so the phrase is skipped to the end of its sentence.
   (2) On **submit**, a used fig's selected designation is put into its BrickLink **Remarks** (before any remarks you typed,
