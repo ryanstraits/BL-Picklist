@@ -938,7 +938,7 @@
   .damage-part::after { content: "›"; font-size: 17px; line-height: 1; color: var(--text-secondary); transition: transform .15s; }
   .damage-part.open::after { transform: rotate(90deg); }
   .damage-choices { margin: 10px 0 14px; }
-  .damage-sides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .damage-sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .damage-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
   .reset-btn.damage-chip { height: 36px; margin: 0; padding: 0 6px; box-sizing: border-box; font-size: 13px; font-weight: 600; color: var(--text); }
   .reset-btn.damage-chip.on { border-color: var(--info); color: var(--info); background: color-mix(in srgb, var(--info) 16%, transparent); }
@@ -5243,7 +5243,7 @@
   // the BrickLink part (number|color, blank for arms / hands / the general list), `piece` the word used for it.
   // `code` is the designation letter.
   var DAMAGE_PIECES = ["hair", "helmet", "head", "torso", "arms", "hands", "cape", "legs", "accessory"]; // when the parts list can't be loaded
-  var DAMAGE_SIDES = [["front", "Front"], ["back", "Back"], ["left", "Left"], ["right", "Right"]];
+  var DAMAGE_SIDES = [["front", "Front"], ["back", "Back"], ["top", "Top"], ["left", "Left"], ["right", "Right"], ["bottom", "Bottom"]];
   var DAMAGE_SEVERITIES = [["1", "Light"], ["2", "Moderate"], ["3", "Heavy"]];
   var DAMAGE_TYPES = [
     { id: "crack", label: "Crack", code: "C", one: "crack in", many: "cracks in" },
