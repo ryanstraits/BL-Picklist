@@ -903,7 +903,7 @@
   /* The checkbox toggle is the same one the Sort cards use for Review / WIP: a bordered 36px button-label, its border and
      text taking the color when it's on (blue here, like WIP — it's the same blue as the card's outline). */
   .reset-btn.verify-btn { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 36px; margin: 0; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; }
-  /* bottom of a Manage card: Verified on the left, Delete on the right, same size */
+  /* bottom of a Manage card: Delete on the left, Verified on the right, same size */
   .inventory-row-actions.manage-row-actions { flex: 1 1 100%; justify-content: space-between; gap: 10px; margin-top: 10px; }
   .manage-row-actions .delete-row-btn { box-sizing: border-box; height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; }
   .reset-btn.verify-btn.on { border-color: var(--info); color: var(--info); }
@@ -7828,8 +7828,8 @@
       + renderPriceGuidePanel(row)
       + '</div>'
       + '<div class="inventory-row-actions manage-row-actions">'
-      + '<label class="reset-btn verify-btn' + (manageIsVerified(row) ? ' on' : '') + '"><input type="checkbox" class="verify-input" data-key="' + escapeHtml(row.key) + '"' + (manageIsVerified(row) ? ' checked' : '') + '> Verified</label>'
       + '<button type="button" class="delete-row-btn' + (marked ? ' marked' : '') + '" data-key="' + escapeHtml(row.key) + '">' + (marked ? 'Undo delete' : 'Delete') + '</button>'
+      + '<label class="reset-btn verify-btn' + (manageIsVerified(row) ? ' on' : '') + '"><input type="checkbox" class="verify-input" data-key="' + escapeHtml(row.key) + '"' + (manageIsVerified(row) ? ' checked' : '') + '> Verified</label>'
       + '</div>'
       + '</div>';
   }
