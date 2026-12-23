@@ -900,6 +900,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Fig designations on Add Inventory (Dec 2026)** — (1) The guessed designation now ignores **"Includes …"** (also
+  "including", "incl."): that's an extra item, not the fig's condition, so the phrase is skipped to the end of its sentence.
+  (2) On **submit**, a used fig's selected designation is put into its BrickLink **Remarks** (before any remarks you typed,
+  e.g. `CD - bin 4`). Nothing changes before then, so the dropdown can be changed freely; a failed line keeps its remarks
+  as typed for the retry.
 - **Verified lots on Manage Inventory (Dec 2026)** — for going through your inventory against the real thing: every lot card
   has a **Verified** toggle right under its name (the same bordered button-label as Review / WIP on Sort cards), and a ticked card gets a blue outline (like a picked line on the pick
   list). Every page and sub-page — the types, a type's themes, a theme, All <type>, Recently Added and search results — has a

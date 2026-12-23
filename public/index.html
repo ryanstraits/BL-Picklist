@@ -5176,8 +5176,11 @@
   // all, it falls back to TLP, his own stated default for Used. This is
   // a one-time guess at row-creation time, not a live re-suggestion as
   // the Description field is edited afterward.
+  // "Includes …" is him listing an extra item thrown in, not the fig's condition, so that phrase
+  // (up to the end of its sentence) is ignored: "includes a spare cracked helmet" isn't a C.
   function guessFigDesignation(description) {
-    var text = (description || "").toLowerCase();
+    var text = (description || "").toLowerCase()
+      .replace(/(\b(include|includes|including)\b|\bincluded:|\bincl\b\.?)[^.;!?\n]*/g, " ");
     if (/\bmint\b|like new|pristine|no (visible )?(wear|issues|defects)/.test(text)) return "LN";
 
     var DEFECT_PATTERNS = [
@@ -6091,7 +6094,7 @@
         // ride into the fig log email at submit time. Used figs only —
         // a New one just gets the standard description, nothing to log.
         + (row.type === "MINIFIG" && row.newOrUsed === "U"
-          ? '<div class="inventory-field"><label>Designation</label><select class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="designation"' + (locked ? ' disabled' : '') + '>'
+          ? '<div class="inventory-field"><label>Designation <span class="field-hint">(goes in Remarks)</span></label><select class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="designation"' + (locked ? ' disabled' : '') + '>'
             + FIG_DESIGNATION_OPTIONS.map(function (code) {
                 return '<option value="' + code + '"' + (row.designation === code ? ' selected' : '') + '>' + code + '</option>';
               }).join("")
@@ -6307,6 +6310,16 @@
     return inventoryRows.filter(function (r) { return r.key === key; })[0] || null;
   }
 
+  // What goes to BrickLink as the private Remarks. A used fig's designation is added here, at submit
+  // time only, so the dropdown can still be changed right up until then. It isn't repeated if the
+  // remarks already start with it.
+  function inventoryRemarksToSend(r) {
+    var remarks = (r.remarks || "").trim();
+    var code = r.type === "MINIFIG" && r.newOrUsed === "U" ? (r.designation || "") : "";
+    if (!code || remarks === code || remarks.indexOf(code + " - ") === 0) return r.remarks;
+    return remarks ? code + " - " + remarks : code;
+  }
+
   function handleInventorySubmit() {
     var toSubmit = inventoryRows.filter(function (r) { return r.include && !(r.result && r.result.success); });
     if (!toSubmit.length) return;
@@ -6333,12 +6346,14 @@
     inventorySubmitting = true;
     renderInventoryReview();
 
+    var sentRemarks = {};
+    toSubmit.forEach(function (r) { sentRemarks[r.key] = inventoryRemarksToSend(r); });
     postJSON("/api/inventory-create", {
       items: toSubmit.map(function (r) {
         return {
           key: r.key, type: r.type, itemNo: r.itemNo, colorId: r.colorId,
           quantity: r.quantity, newOrUsed: r.newOrUsed, unitPrice: r.unitPrice,
-          description: r.description, remarks: r.remarks, stockRoomId: r.stockRoomId,
+          description: r.description, remarks: sentRemarks[r.key], stockRoomId: r.stockRoomId,
           completeness: r.completeness,
         };
       }),
@@ -6354,6 +6369,8 @@
       res.results.forEach(function (result) {
         var row = findInventoryRow(result.key);
         if (row) row.result = result;
+        // Show what BrickLink now holds. A failed row keeps its remarks as typed, ready to retry.
+        if (row && result.success && sentRemarks[row.key] !== undefined) row.remarks = sentRemarks[row.key];
       });
       // Sets sent over from the Sort page leave its list once they're really in BrickLink (if asked).
       var gone = [];
