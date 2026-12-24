@@ -5390,8 +5390,12 @@
       .sort(function (a, b) { return worst[b.c] - worst[a.c] || a.i - b.i; }).slice(0, 2)
       .map(function (x) { return x.c; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); }).join("");
   }
-  // How Ryan rounds off a damage note: one thing wrong, the rest is great; two, good; more than that, just the list.
-  function damageEnding(row, count) {
+  // How Ryan rounds off a damage note: one piece of the fig damaged, the rest is great; two, good; more than that, just the
+  // list. It's pieces that count, however much is wrong with each. A loose part is one piece, so its damage is counted.
+  function damageEnding(row, list) {
+    var pieces = {};
+    list.forEach(function (d) { pieces[d.part || d.piece] = true; });
+    var count = row.type === "PART" ? damageGroups(list).length : Object.keys(pieces).length;
     if (count > 2) return "";
     return " Rest of the " + (row.type === "PART" ? "part" : "fig") + " is in " + (count === 1 ? "great" : "good") + " condition.";
   }
@@ -5417,7 +5421,7 @@
       if (at === -1 && !anyOwn && !desc.trim()) { desc = " Fast shipping!"; at = 0; len = 0; row.damageBase = true; }
       else if (at === -1 && !anyOwn && desc.indexOf(usual) !== -1) { at = desc.indexOf(usual); len = usual.length; row.damageBase = true; }
       else if (at === -1) { desc = " " + desc; at = 0; len = 0; row.damageBase = false; }
-      var next = mine.length ? damageSentence(mine) + (row.damageBase ? damageEnding(row, damageGroups(mine).length) : "") : (row.damageBase ? usual : "");
+      var next = mine.length ? damageSentence(mine) + (row.damageBase ? damageEnding(row, mine) : "") : (row.damageBase ? usual : "");
       desc = desc.slice(0, at) + next + (next ? desc.slice(at + len) : desc.slice(at + len).replace(/^ /, ""));
       row.damageText = mine.length ? next : "";
       row.description = desc.trim();

@@ -903,9 +903,10 @@ Token Secret as sensitive as an API key that can move money.
 - **Damage picker on Add Inventory (Dec 2026)** — every **used** fig or part has a **Damage** bar. For a fig it opens the
   fig's own **parts list** (`/api/item-subsets`, with pictures; arms and hands get their own rows
   under the torso, as BrickLink counts them in with it). Tap a part, then its damage: each tap goes light, moderate, heavy, off (a light crack is always worded "hairline crack"), with optional sides
-  (front, back, top, left, right, bottom; several at once is fine, and the same damage on several sides of a part counts as one item). If
+  (front, back, top, left, right, bottom; several at once is fine, and shows as one chip). If
   the list can't be loaded a general one is used; a loose part goes straight to the damage choices. The damage replaces the
-  standard "Typical light playwear…" line in the **Description**, ending "Rest of the fig is in great condition." for one item,
+  standard "Typical light playwear…" line in the **Description**, ending "Rest of the fig is in great condition." for
+  one damaged piece (however much is wrong with it),
   "…good condition." for two, and nothing extra for three or more, always keeping "Fast shipping!". An imported note is kept,
   with the damage in front of it. A fig's **designation** is set from the two worst kinds of damage; the dropdown can still be
   changed. Each pick also shows as a red chip that removes it,
