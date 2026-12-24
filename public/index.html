@@ -942,6 +942,7 @@
   .damage-part.open::after { transform: rotate(90deg); }
   .damage-choices { margin: 10px 0 14px; }
   .damage-sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .reset-btn.damage-chip.has:not(.on) { border-color: var(--danger); }
   .damage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin-top: 10px; }
   .damage-label { font-size: 13px; font-weight: 600; }
   .reset-btn.damage-clear { height: 28px; margin: 0; padding: 0 12px; box-sizing: border-box; font-size: 12px; white-space: nowrap; }
@@ -5263,9 +5264,9 @@
     { id: "yellow", label: "Yellowing", code: "Y", one: "yellowing on" },
     { id: "dirt", label: "Dirt", code: "Y", one: "dirt on" },
   ];
-  var damageUi = {}; // row key -> { open, spot (the part that's opened), side, note }
+  var damageUi = {}; // row key -> { open, spot (the part that's opened), sides (picked now), note }
   function damageUiFor(key) {
-    return damageUi[key] || (damageUi[key] = { open: false, spot: null, side: "", note: false });
+    return damageUi[key] || (damageUi[key] = { open: false, spot: null, sides: [], note: false });
   }
   // The everyday word for a BrickLink part name ("Torso SW Armor…" -> torso). Accessories go by their own name.
   function damagePieceWord(name) {
@@ -5322,13 +5323,36 @@
   function damageLabel(list, id) { var hit = list.filter(function (x) { return x[0] === id; })[0]; return hit ? hit[1] : ""; }
   // Ryan never lists a "light crack": a light one is a hairline crack.
   function damageSevWord(type, sev) { return type === "crack" && sev === "1" ? "Hairline" : damageLabel(DAMAGE_SEVERITIES, sev); }
-  // "torso", "back of torso", "left arm", "left side of torso" (a loose part has no piece: "the back", "the left side")
-  function damagePlace(d) {
-    var lr = d.side === "left" || d.side === "right";
-    if (!d.piece) return d.side ? "the " + d.side + (lr ? " side" : "") : "";
-    if (!d.side) return d.piece;
-    if (lr && /^(arms|hands|legs)$/.test(d.piece)) return d.side + " " + d.piece.slice(0, -1);
-    return d.side + (lr ? " side" : "") + " of " + d.piece;
+  // Sides as words: "back and sides", "left side". Left and right together are "sides".
+  function damageSideWords(sides) {
+    var has = function (x) { return sides.indexOf(x) !== -1; };
+    return ["front", "back", "top", "bottom"].filter(has)
+      .concat(has("left") && has("right") ? ["sides"] : has("left") ? ["left side"] : has("right") ? ["right side"] : []);
+  }
+  // "torso", "back and sides of torso", "left arm", "both arms" (a loose part has no piece: "the back and left side")
+  function damagePlaces(piece, sides) {
+    var out = [], rest = sides;
+    if (!piece) return sides.filter(Boolean).length ? ["the " + damageJoin(damageSideWords(sides))] : [];
+    if (sides.indexOf("") !== -1) out.push(piece);
+    if (/^(arms|hands|legs)$/.test(piece)) {
+      var l = sides.indexOf("left") !== -1, r = sides.indexOf("right") !== -1;
+      if (l || r) out.push(l && r ? "both " + piece : (l ? "left " : "right ") + piece.slice(0, -1));
+      rest = sides.filter(function (x) { return x !== "left" && x !== "right"; });
+    }
+    var words = damageSideWords(rest);
+    if (words.length) out.push(damageJoin(words) + " of " + piece);
+    return out;
+  }
+  // Picks that read as one thing wrong: the same damage, just as bad, on one part, whichever sides it's on.
+  function damageGroups(list) {
+    var groups = [], byKey = {};
+    list.forEach(function (d) {
+      var k = (d.part || d.piece) + "|" + d.type + "|" + d.sev;
+      if (!byKey[k]) { byKey[k] = { piece: d.piece, type: d.type, sev: d.sev, sides: [], picks: [] }; groups.push(byKey[k]); }
+      byKey[k].sides.push(d.side);
+      byKey[k].picks.push(d);
+    });
+    return groups;
   }
   function damageJoin(list) {
     return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + (list.length > 2 ? "," : "") + " and " + list[list.length - 1];
@@ -5336,16 +5360,19 @@
   // One sentence for a list of picks: the same damage at the same severity shares a phrase.
   function damageSentence(list) {
     var groups = [], byKey = {};
-    list.forEach(function (d) {
-      var k = d.type + "|" + d.sev;
-      if (!byKey[k]) { byKey[k] = { t: damageTypeById(d.type), sev: d.sev, places: [] }; groups.push(byKey[k]); }
-      var place = damagePlace(d);
-      if (byKey[k].places.indexOf(place) === -1) byKey[k].places.push(place);
+    damageGroups(list).forEach(function (o) {
+      var k = o.type + "|" + o.sev;
+      if (!byKey[k]) { byKey[k] = { t: damageTypeById(o.type), sev: o.sev, places: [], n: 0 }; groups.push(byKey[k]); }
+      byKey[k].n += o.picks.length;
+      damagePlaces(o.piece, o.sides).forEach(function (place) {
+        if (byKey[k].places.indexOf(place) === -1) byKey[k].places.push(place);
+      });
     });
     var text = groups.filter(function (g) { return g.t; }).map(function (g) {
-      var places = g.places.filter(Boolean), where = damageJoin(places);
-      if (g.t.loose) return { "1": "slightly", "2": "moderately", "3": "very" }[g.sev] + " loose " + (where ? where.replace(/^the /, "on the ") : "fit");
-      var words = places.length > 1 && g.t.many ? g.t.many : g.t.one;
+      var places = g.places, long = places.length > 1 && places.some(function (x) { return / and /.test(x); });
+      var where = long ? places.slice(0, -1).join(", ") + ", and " + places[places.length - 1] : damageJoin(places);
+      if (g.t.loose) return { "1": "slightly", "2": "moderately", "3": "very" }[g.sev] + " loose " + (where ? where.replace(/^the /, "on the ").replace(/^both /, "") : "fit");
+      var words = g.n > 1 && g.t.many ? g.t.many : g.t.one;
       return damageSevWord(g.t.id, g.sev).toLowerCase() + " " + (where ? words + " " + where : words.replace(/ (in|on)$/, ""));
     }).join("; ");
     return text ? text.charAt(0).toUpperCase() + text.slice(1) + "." : "";
@@ -5390,7 +5417,7 @@
       if (at === -1 && !anyOwn && !desc.trim()) { desc = " Fast shipping!"; at = 0; len = 0; row.damageBase = true; }
       else if (at === -1 && !anyOwn && desc.indexOf(usual) !== -1) { at = desc.indexOf(usual); len = usual.length; row.damageBase = true; }
       else if (at === -1) { desc = " " + desc; at = 0; len = 0; row.damageBase = false; }
-      var next = mine.length ? damageSentence(mine) + (row.damageBase ? damageEnding(row, mine.length) : "") : (row.damageBase ? usual : "");
+      var next = mine.length ? damageSentence(mine) + (row.damageBase ? damageEnding(row, damageGroups(mine).length) : "") : (row.damageBase ? usual : "");
       desc = desc.slice(0, at) + next + (next ? desc.slice(at + len) : desc.slice(at + len).replace(/^ /, ""));
       row.damageText = mine.length ? next : "";
       row.description = desc.trim();
@@ -5403,41 +5430,65 @@
   function damageApplies(row) {
     return (row.type === "MINIFIG" || row.type === "PART") && row.newOrUsed === "U" && !(row.result && row.result.success);
   }
-  function damageItemLabel(d) {
-    var t = damageTypeById(d.type), place = damagePlace(d);
-    return damageSevWord(d.type, d.sev) + " " + (t ? t.label.toLowerCase() : "") + (place ? " · " + place : "");
+  function damageItemLabel(g) {
+    var t = damageTypeById(g.type), place = damageJoin(damagePlaces(g.piece, g.sides));
+    return damageSevWord(g.type, g.sev) + " " + (t ? t.label.toLowerCase() : "") + (place ? " · " + place : "");
   }
-  // The choices for the opened part: each tap on a damage goes light, moderate, heavy, off.
+  // What a tap on a damage acts on: the picked sides or, with none picked, wherever that damage already is on the part.
+  // `sev` is set only when it's the same on all of them.
+  function damageTarget(list, spot, ui, type) {
+    var at = list.filter(function (d) { return damageAt(d, spot) && d.type === type; });
+    var sides = ui.sides.length ? ui.sides.slice() : at.length ? at.map(function (d) { return d.side; }) : [""];
+    var cur = at.filter(function (d) { return sides.indexOf(d.side) !== -1; });
+    var even = cur.length === sides.length && cur.every(function (d) { return d.sev === cur[0].sev; });
+    return { at: at, sides: sides, cur: cur, sev: even ? cur[0].sev : "" };
+  }
+  // light, moderate, heavy, off. If only some of the picked sides have it, the first tap evens them up.
+  function damageTap(list, spot, ui, type) {
+    var t = damageTarget(list, spot, ui, type), next = list.slice(), drop = function (d) { next.splice(next.indexOf(d), 1); };
+    if (t.sev === "3") { t.cur.forEach(drop); return next; }
+    // naming sides for damage first marked on the whole part narrows it down, just as bad
+    var whole = ui.sides.length ? t.at.filter(function (d) { return !d.side; }) : [];
+    var sev = t.sev ? String(Number(t.sev) + 1) : t.cur.concat(whole).reduce(function (m, d) { return d.sev > m ? d.sev : m; }, "1");
+    whole.forEach(drop);
+    t.sides.forEach(function (side) {
+      var d = t.cur.filter(function (x) { return x.side === side; })[0];
+      if (!d) next.push({ part: spot.part, piece: spot.piece, side: side, type: type, sev: sev });
+      else if (d.sev !== sev) next[next.indexOf(d)] = Object.assign({}, d, { sev: sev });
+    });
+    return next;
+  }
+  // The choices for the opened part. A side with damage on it is outlined in red.
   function damageChoicesHtml(row, spot, ui) {
-    var here = (row.damage || []).filter(function (d) { return damageAt(d, spot) && d.side === ui.side; });
+    var all = row.damage || [];
     return '<div class="damage-choices">'
       + '<div class="damage-sides">' + DAMAGE_SIDES.map(function (o) {
-          var on = ui.side === o[0];
-          return '<button type="button" class="reset-btn damage-chip' + (on ? ' on' : '') + '" data-dmg="side" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
+          var on = ui.sides.indexOf(o[0]) !== -1, hurt = all.some(function (d) { return damageAt(d, spot) && d.side === o[0]; });
+          return '<button type="button" class="reset-btn damage-chip' + (on ? ' on' : '') + (hurt ? ' has' : '') + '" data-dmg="side" data-val="' + o[0] + '" aria-pressed="' + on + '">' + o[1] + '</button>';
         }).join("") + '</div>'
-      + '<div class="damage-hint">Side is optional. Tap a damage again for moderate, heavy, then off.</div>'
-      + '<div class="damage-head"><span class="damage-label">Damage on ' + escapeHtml(damagePlace({ piece: spot.piece, side: ui.side }) || "this part") + '</span>'
+      + '<div class="damage-hint">Sides are optional; pick as many as you need. Tap a damage again for moderate, heavy, then off.</div>'
+      + '<div class="damage-head"><span class="damage-label">Damage on ' + escapeHtml(damageJoin(damagePlaces(spot.piece, ui.sides.length ? ui.sides : [""])) || "this part") + '</span>'
       + ((row.damage || []).some(function (d) { return damageAt(d, spot); })
         ? '<button type="button" class="reset-btn sort-tint-red damage-clear" data-dmg="clear-spot">Clear ' + escapeHtml(spot.piece || "damage") + '</button>' : '')
       + '</div>'
       + '<div class="damage-chips">' + DAMAGE_TYPES.map(function (t) {
-          var d = here.filter(function (x) { return x.type === t.id; })[0];
+          var now = damageTarget(all, spot, ui, t.id), d = now.sev;
           return '<button type="button" class="reset-btn damage-chip' + (d ? ' on' : '') + '" data-dmg="type" data-val="' + t.id + '" aria-pressed="' + !!d + '">'
-            + t.label + (d ? ' · ' + damageSevWord(d.type, d.sev).toLowerCase() : '') + '</button>';
+            + t.label + (d ? ' · ' + damageSevWord(t.id, d).toLowerCase() : now.cur.length ? ' · mixed' : '') + '</button>';
         }).join("") + '</div></div>';
   }
   function damagePickerHtml(row) {
     if (!damageApplies(row)) return "";
-    var ui = damageUiFor(row.key), list = row.damage || [], fig = row.type === "MINIFIG", panel = "";
+    var ui = damageUiFor(row.key), list = row.damage || [], fig = row.type === "MINIFIG", panel = "", groups = damageGroups(list);
     if (ui.open && fig) {
       var state = (damageParts[row.itemNo] || {}).state;
       panel = state === "loading" ? '<div class="damage-hint">Loading this fig’s parts…</div>'
         : (state === "failed" ? '<div class="damage-hint">Couldn’t load this fig’s parts, so here’s the general list.</div>' : '')
           + damageSpots(row).map(function (spot) {
             var key = damageSpotKey(spot), open = ui.spot === key;
-            var found = list.filter(function (d) { return damageAt(d, spot); }).map(function (d) {
-              var t = damageTypeById(d.type);
-              return damageSevWord(d.type, d.sev).toLowerCase() + " " + (t ? t.label.toLowerCase() : "") + (d.side ? " (" + d.side + ")" : "");
+            var found = damageGroups(list.filter(function (d) { return damageAt(d, spot); })).map(function (d) {
+              var t = damageTypeById(d.type), where = damageJoin(damageSideWords(d.sides));
+              return damageSevWord(d.type, d.sev).toLowerCase() + " " + (t ? t.label.toLowerCase() : "") + (where ? " (" + where + ")" : "");
             }).join(", ");
             return '<button type="button" class="damage-part' + (open ? ' open' : '') + (found ? ' has' : '') + '" data-dmg="spot" data-val="' + escapeHtml(key) + '" aria-expanded="' + open + '">'
               + (spot.itemNo ? '<span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: spot.itemNo, colorId: spot.colorId, newOrUsed: "U" }) + '</span>' : '')
@@ -5447,8 +5498,8 @@
           }).join("");
     } else if (ui.open) panel = damageChoicesHtml(row, damageSpots(row)[0], ui);
     return '<div class="damage-picker" data-key="' + escapeHtml(row.key) + '">'
-      + '<button type="button" class="damage-bar' + (ui.open ? ' open' : '') + '" data-dmg="toggle" aria-expanded="' + ui.open + '">Damage' + (list.length ? ' (' + list.length + ')' : '') + '</button>'
-      + (list.length ? '<div class="damage-list">' + list.map(function (d, i) {
+      + '<button type="button" class="damage-bar' + (ui.open ? ' open' : '') + '" data-dmg="toggle" aria-expanded="' + ui.open + '">Damage' + (list.length ? ' (' + groups.length + ')' : '') + '</button>'
+      + (list.length ? '<div class="damage-list">' + groups.map(function (d, i) {
           var label = damageItemLabel(d);
           return '<button type="button" class="reset-btn damage-item" data-dmg="remove" data-val="' + i + '" aria-label="Remove ' + escapeHtml(label) + '">' + escapeHtml(label) + ' <span aria-hidden="true">✕</span></button>';
         }).join("") + '<button type="button" class="reset-btn sort-tint-red damage-clear" data-dmg="clear-all">Clear all</button></div>' : '')
@@ -5479,19 +5530,18 @@
     if (act === "toggle") {
       ui.open = !ui.open;
       if (ui.open && row.type === "MINIFIG") loadDamageParts(row.itemNo);
-    } else if (act === "spot") { ui.spot = ui.spot === val ? null : val; ui.side = ""; }
-    else if (act === "side") ui.side = ui.side === val ? "" : val;
-    else if (act === "remove") next = (row.damage || []).filter(function (d, i) { return i !== Number(val); });
+    } else if (act === "spot") { ui.spot = ui.spot === val ? null : val; ui.sides = []; }
+    else if (act === "side") ui.sides = ui.sides.indexOf(val) === -1 ? ui.sides.concat(val) : ui.sides.filter(function (x) { return x !== val; });
+    else if (act === "remove") {
+      var gone = damageGroups(row.damage || [])[Number(val)];
+      next = (row.damage || []).filter(function (d) { return !gone || gone.picks.indexOf(d) === -1; });
+    }
     else if (act === "clear-all") next = [];
     else if (act === "clear-spot" && spot) next = (row.damage || []).filter(function (d) { return !damageAt(d, spot); });
     else if (act === "type") {
       if (!spot) return;
       damageCheckReworded(row);
-      next = (row.damage || []).slice();
-      var cur = next.filter(function (d) { return damageAt(d, spot) && d.side === ui.side && d.type === val; })[0];
-      if (!cur) next.push({ part: spot.part, piece: spot.piece, side: ui.side, type: val, sev: "1" });
-      else if (cur.sev === "3") next.splice(next.indexOf(cur), 1);
-      else next[next.indexOf(cur)] = Object.assign({}, cur, { sev: String(Number(cur.sev) + 1) });
+      next = damageTap(row.damage || [], spot, ui, val);
     }
     if (next) {
       ui.note = !setRowDamage(row, next);
