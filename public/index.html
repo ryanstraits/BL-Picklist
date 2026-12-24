@@ -1722,6 +1722,7 @@
   /* The Want page's controls: one rhythm (10px), equal 38–42px rows, a 2×2 grid of actions. */
   .wanted-bank-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .wanted-bank-actions .reset-btn { height: 38px; padding: 0 10px; font-size: 13px; font-weight: 600; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-decoration: none; color: var(--text); }
+  .wanted-bank-actions #wantedBankClearBtn { grid-column: 1 / -1; }
   .wanted-bank-actions .reset-btn.sort-tint-green { color: var(--success); }
   .wanted-bank-actions .reset-btn.sort-tint-red { color: var(--danger); }
   .wanted-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--text-secondary); }
@@ -10694,6 +10695,7 @@
       + WANTED_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (wantedSortKey === o[0] ? ' selected' : '') + '>' + 'Sort: ' + o[1] + '</option>'; }).join("")
       + '</select></div>'
       + '<div class="wanted-bank-actions">'
+      + '<button type="button" class="reset-btn" id="wantedBankCopyBtn">Copy XML</button>'
       + '<button type="button" class="reset-btn" id="wantedBankExportBtn">Export XML</button>'
       + '<a class="reset-btn wanted-bank-email-link" id="wantedBankEmailLink" href="' + escapeHtml(wantedListBankEmailHref()) + '">Email list</a>'
       + '<button type="button" class="reset-btn sort-tint-green" id="wantedBankSubmittedBtn">Mark as submitted</button>'
@@ -10704,6 +10706,14 @@
 
     wireWantedBankImport(colorsMap);
     document.getElementById("wantedBankExportBtn").addEventListener("click", downloadWantedListBankXml);
+    // the same text Export XML saves, ready to paste into BrickLink's wanted list upload
+    var copyBtn = document.getElementById("wantedBankCopyBtn");
+    copyBtn.addEventListener("click", function () {
+      copyToClipboard(buildWantedListBankXml()).then(function () {
+        copyBtn.textContent = "Copied ✓";
+        setTimeout(function () { copyBtn.textContent = "Copy XML"; }, 2000);
+      }).catch(function () { window.alert("Couldn’t copy the list here. Use Export XML instead."); });
+    });
     document.getElementById("wantedSortSelect").addEventListener("change", function (ev) {
       wantedSortKey = ev.target.value;
       try { window.localStorage.setItem("wantedSort", wantedSortKey); } catch (err) { /* not remembered */ }

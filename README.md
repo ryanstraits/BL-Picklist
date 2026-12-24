@@ -900,6 +900,8 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Copy XML on the Wanted list (Dec 2026)** — **Copy XML** beside **Export XML** puts the same text on the clipboard, to paste
+  into BrickLink's **wanted list** upload (its inventory upload rejects it: that wants `QTY` / `PRICE`). **Clear all** has its own row.
 - **Damage picker on Add Inventory (Dec 2026)** — every **used** fig or part has a **Damage** bar. For a fig it opens the
   fig's own **parts list** (`/api/item-subsets`, with pictures; arms and hands get their own rows
   under the torso, as BrickLink counts them in with it). Tap a part, then its damage: each tap goes light, moderate, heavy, off (a light crack is always worded "hairline crack"), with optional sides
