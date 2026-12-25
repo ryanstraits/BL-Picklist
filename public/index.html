@@ -11251,9 +11251,14 @@
       });
       if (tidied) setTimeout(function () { saveSortList(); }, 0);
       list.forEach(function (e) {
-        // A price fetch that was cut off by a reload can't be resumed.
-        if (e.status === "loading") { e.status = "error"; e.error = "Price fetch was interrupted — tap Refresh prices."; }
-        if (e.status === "error" && !(e.figs && e.figs.length)) { e.status = "ready"; e.error = ""; e.needsBL = true; }
+        // A price fetch cut off by closing the page is run again below. (Older
+        // saves marked those sets "error".)
+        var hasFigs = !!(e.figs && e.figs.length);
+        if (e.status !== "loading" && e.status !== "error") return;
+        if (e.status === "loading" || hasFigs) e.priceCut = "cut";
+        if (!hasFigs) e.needsBL = true;
+        e.status = "ready";
+        e.error = "";
       });
       sortList = list;
       list.forEach(function (e) {
@@ -11265,6 +11270,7 @@
       Object.keys(SORT_DEFAULTS).forEach(function (k) {
         sortSettings[k] = typeof saved[k] === "number" ? saved[k] : SORT_DEFAULTS[k];
       });
+      list.forEach(function (e) { if (e.priceCut === "cut") queueSortPrices(e); });
     }).catch(function (err) {
       // Never fall back to an empty list here: the next save would then
       // overwrite the real one.
@@ -12331,6 +12337,26 @@
     }).catch(function () { /* pictures just stay as they are */ });
   }
 
+  // Price fetches for sets already on the list run one set at a time, so two
+  // sets sharing a fig never read each other's half-filled cache. The set shows
+  // as fetching from the moment it's queued.
+  var sortPriceQueue = Promise.resolve();
+  function queueSortPrices(e) {
+    e.status = "loading";
+    e.error = "";
+    e.progress = null;
+    patchSortCard(e.id);
+    sortPriceQueue = sortPriceQueue.then(function () {
+      if (!sortList || sortList.indexOf(e) === -1) return null; // removed while waiting
+      (e.figs || []).forEach(function (f) {
+        delete sortFigCache[f.itemNo];
+        (f.alts || []).forEach(function (a) { delete sortFigCache[a.itemNo]; });
+      });
+      return loadSortEntryData(e);
+    }).catch(function () { /* each set records its own failure */ });
+    return sortPriceQueue;
+  }
+
   function loadSortEntryData(e) {
     e.status = "loading";
     e.error = "";
@@ -12494,6 +12520,7 @@
       sortLoadRbFigs().then(function (rb) {
         if (sortAttachRbImages(e, rb)) { saveSortList(); if (currentView === "sort-list") renderSortList(); }
       }).catch(function () { /* optional */ });
+      e.priceCut = warnings ? "some" : "";
       if (warnings) e.error = warnings + " price lookup" + (warnings === 1 ? "" : "s") + " failed — tap Refresh prices to retry.";
       // A failed lookup shouldn't be cached as a real zero.
       (e.figs || []).forEach(function (f) { if (warnings && !(f.soldAvg > 0) && !(f.stockMin > 0) && !(f.stockAvg25 > 0)) delete sortFigCache[f.itemNo]; });
@@ -12512,7 +12539,8 @@
           e.needsBL = true;
           e.error = "";
         } else {
-          e.error = "Couldn’t reach BrickLink — your saved numbers are unchanged.";
+          e.error = e.priceCut ? "Couldn’t reach BrickLink to finish this set’s prices — tap Refresh prices to retry."
+            : "Couldn’t reach BrickLink — your saved numbers are unchanged.";
         }
         e.blNote = blMsg;
         saveSortList();
@@ -12561,13 +12589,12 @@
   // ---- Rendering ----
 
   function sortVerdictHtml(e, a) {
-    if (e.status === "loading") return '<span class="item-type-tag sort-verdict sort-verdict-wait">Fetching…</span>';
-    if (e.status === "error") return '<span class="item-type-tag sort-verdict sort-verdict-warn">Error</span>';
     if (e.collected) return '<span class="item-type-tag sort-verdict sort-verdict-decided sort-verdict-keep">Collection</span>';
     // A decision Ryan has made shows as a solid chip in its own words; the
     // app's suggestion stays an outline.
     var decided = SORT_DECISIONS.filter(function (d) { return d.key && d.key === e.decision; })[0];
     if (decided) return '<span class="item-type-tag sort-verdict sort-verdict-decided ' + (e.decision === "set" ? "sort-verdict-sell" : e.decision === "asis" ? "sort-verdict-asis" : e.decision === "part" ? "sort-verdict-part" : e.decision === "keep" ? "sort-verdict-keep" : e.decision === "combine" ? "sort-verdict-combine" : "sort-verdict-hold") + '">' + escapeHtml(decided.label) + '</span>';
+    if (e.status === "loading") return '<span class="item-type-tag sort-verdict sort-verdict-wait">Fetching…</span>';
     if (!a.hasData) return '<span class="item-type-tag sort-verdict sort-verdict-warn">Needs data</span>';
     var cls = a.best.key === "set" ? (a.best.variant === "asis" ? "sort-verdict-asis" : "sort-verdict-sell") : "sort-verdict-part";
     return '<span class="item-type-tag sort-verdict ' + cls + '">' + escapeHtml(a.best.key === "set" ? a.best.label : "Part out") + '</span>';
@@ -12770,6 +12797,7 @@
   // One compact row of actions under the figs: Wanted list (figs / manual), clear marks, send to Add Inventory.
   function sortQuickRowHtml(e, shown) {
     var id = escapeHtml(e.id), btns = [];
+    var refreshBtn = '<button type="button" class="reset-btn sort-quick-btn" data-act="refreshone" data-id="' + id + '">Refresh prices</button>';
     if (!sortExpanded[e.id]) {
       var mf = sortMissingFigsFor(shown);
       if (mf.lots.length) {
@@ -12796,7 +12824,7 @@
         var grp = dec === "combine" && e.combo && sortComboGroups().filter(function (g) { return g.members.indexOf(e) !== -1; })[0];
         if (grp) {
           btns.push('<button type="button" class="reset-btn sort-tint-orange sort-quick-btn" data-act="combo-apply" data-id="' + id + '" data-combo="' + escapeHtml(e.combo) + '" title="Move the figs / manual / box between these copies for good, and give each its own route">Apply this trade…</button>');
-          return '<div class="sort-quick">' + btns.join("") + '</div>';
+          return '<div class="sort-quick">' + btns.join("") + refreshBtn + '</div>';
         }
         var why = dec === "part" ? ['Part out: figs go from the list below', 'A part-out sends its figs, not the set — use “Send figs to Add Inventory” in the lists below']
           : dec === "combine" ? ['Combine: pick another copy', 'A combined set needs at least one other copy of the same set']
@@ -12805,7 +12833,7 @@
         btns.push('<button type="button" class="reset-btn sort-quick-btn sort-send-btn" disabled title="' + why[1] + '">' + why[0] + '</button>');
       }
     }
-    return btns.length ? '<div class="sort-quick">' + btns.join("") + '</div>' : '';
+    return '<div class="sort-quick">' + btns.join("") + refreshBtn + '</div>';
   }
 
   function sortFrontHtml(e, a, shown, shownA) {
@@ -12926,6 +12954,7 @@
       + '</div>'
       + sortComboNoteHtml(e)
       + (e.needsBL ? '<div class="sort-desc sort-needs-bl">Needs BrickLink data — ' + (e.bs || (e.figs || []).some(function (f) { return f.rb; }) ? 'from Brickset / Rebrickable, prices by hand' : 'filled in by hand') + '</div>' : '')
+      + (e.priceCut && !e.needsBL && e.status !== "loading" ? '<div class="sort-desc sort-needs-bl">Prices incomplete</div>' : '')
       + (e.categoryPath ? '<div class="sort-desc">' + escapeHtml(decodeHtmlEntities(e.categoryPath)) + '</div>' : '')
       + '<div class="sort-name-row' + (view && view.donor ? ' sort-dim' : '') + '"><div class="item-name">' + escapeHtml(e.name || (e.needsBL ? "(no name yet)" : "(name loading…)")) + '</div>'
       + (sortExpanded[e.id] || (e.status === "error" && !(e.figs && e.figs.length)) ? ''
@@ -14770,7 +14799,9 @@
     sortRefreshAll = { done: 0, total: entries.length };
     updateSortRefreshAllBtn();
     entries.reduce(function (chain, e) {
-      return chain.then(function () { return loadSortEntryData(e); }).then(function () {
+      return chain.then(function () {
+        return e.status === "loading" ? null : queueSortPrices(e); // already being fetched
+      }).then(function () {
         sortRefreshAll.done++;
         updateSortRefreshAllBtn();
       });
@@ -15329,6 +15360,10 @@
         saveSortList();
         patchSortCard(e.id, true);
         renderSortOutputs();
+        return;
+      }
+      if (act === "refreshone") {
+        if (e.status !== "loading") queueSortPrices(e);
         return;
       }
       if (act === "lookup") {
