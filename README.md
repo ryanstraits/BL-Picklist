@@ -900,6 +900,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Damage follows the piece (Dec 2026)** — the Add Inventory **Damage** picker is also on every piece in hand on Bench, Pull list
+  and In progress (a loose torso offers torso, arms and hands). Damage belongs to one physical copy: with several of a part on the
+  bench, each damaged copy is kept apart and a fig can use either. It moves into the fig in progress, back to the bench if that fig
+  is removed, and into the set's fig (`f.dmg`, shown under Figs kept, moved by Combine). It is written into the description (and a
+  fig's designation) when the piece, the fig or a parted-out fig reaches Add Inventory, with a damaged copy as its own listing;
+  a set sold whole lists it as "Fig damage: …". Verdicts warn about damage but don't guess a lower price.
 - **Figs: Bench, Pull list, In progress (Dec 2026)** — a new top-level **Figs** page. **Bench** loads a BrickScan CSV of loose
   pieces (loading the same export twice adds nothing) and shows, torsos first, the figs each piece could make with their used sold
   prices; a fig a Sort / Collect set is missing comes first. Opening a piece lists its figs with every part as **Got it** /
