@@ -900,11 +900,20 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Figs: Bench, Pull list, In progress (Dec 2026)** — a new top-level **Figs** page. **Bench** loads a BrickScan CSV of loose
+  pieces (loading the same export twice adds nothing) and shows, torsos first, the figs each piece could make with their used sold
+  prices; a fig a Sort / Collect set is missing comes first. Opening a piece lists its figs with every part as **Got it** /
+  **Don't have** / **Use one on order** (an unassigned item from Orders Placed, at its real cost), and notes parts already on the
+  bench or in the store. The verdict is sold price less a flat cost per piece in hand (default $0.25) and the cost to buy missing
+  ones: green at the good margin (default 30%) or better, yellow from break-even, red for a loss. It also gives the most to spend on
+  missing pieces, and warns when the loose piece sells for as much, sales are few, or a part has no price. **Pull list** groups the
+  chosen figs' parts by bin. **Build** starts a fig **In progress** (moved here from Placed), for a set or to sell. Exact parts
+  only, never substitutes; fees and shipping aren't counted. Saved in the shared `figBench` slot.
 - **What each ordered item is for (Dec 2026)** — every item under Placed gets a suggestion (from the sets on Sort / Collect still
   missing it, Wanted list notes, the figs BrickLink says the part belongs to, and other pieces ordered for the same fig) with
   **Confirm** / **Change**; Change is a pick list, never a number to type. Nothing is assigned until confirmed. A whole fig, manual
   or set part is then marked on order on its set, and **Got it** checks it in (a manual asks for its rating); **Undo** / **Clear** put
-  the set back. Single fig pieces go to **Figs in progress** (Placed › **Figs**), for a set or loose: tick pieces you have, send the
+  the set back. Single fig pieces go to **Figs in progress** (Figs › **In progress**), for a set or loose: tick pieces you have, send the
   rest to Wanted, and add the finished fig to its set or to Add Inventory. An order has **Got it all**. A lot goes to one place, even
   when it holds several pieces. Uses `/api/item-figs` and the shared `orderAssign` slot.
 - **Orders Placed (Dec 2026)** — the Orders pages are now **Received** (was Order List), **Placed**, **Order Lookup** and

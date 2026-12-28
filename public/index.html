@@ -973,7 +973,7 @@
      blocks inside a panel or a card, nothing doubled up. */
   #view-sort-list .set-fig-lookup-intro { margin: 0; }
   #view-sort-list .sort-settings, #view-sort-list .wanted-manual-add, #view-sort-list .sort-tally { margin: 12px 0 0; }
-  #view-sort-list .sort-settings > :not(summary) { margin: 10px 0 0; }
+  :is(#view-sort-list, #view-figs) .sort-settings > :not(summary) { margin: 10px 0 0; }
   #view-sort-list .sort-settings .sort-fig-textarea { display: block; margin: 10px 0 0; }
   #view-sort-list .sort-out { margin-top: 12px; padding-top: 0; }
   #view-sort-list .sort-settings .sort-out-actions { margin: 10px 0 0; }
@@ -1092,15 +1092,15 @@
   #view-sort-list #sortAddBtn { height: 42px; padding: 0 18px; font-size: 14px; }
   #view-sort-list #sortAddInput:focus { outline: none; border-color: var(--text); }
   /* "Rates & assumptions" and "Check a fig list" open like block buttons, not text links. */
-  #view-sort-list .sort-settings > summary {
+  :is(#view-sort-list, #view-figs) .sort-settings > summary {
     list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box;
     min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: none; color: var(--text-secondary);
     font-size: 12.5px; font-weight: 500;
   }
-  #view-sort-list .sort-settings > summary::-webkit-details-marker { display: none; }
-  #view-sort-list .sort-settings > summary::after { content: "›"; font-size: 17px; line-height: 1; color: var(--text-secondary); transition: transform .15s; }
-  #view-sort-list .sort-settings[open] > summary::after { transform: rotate(90deg); }
-  #view-sort-list .sort-settings > summary:active { background: var(--surface-alt); }
+  :is(#view-sort-list, #view-figs) .sort-settings > summary::-webkit-details-marker { display: none; }
+  :is(#view-sort-list, #view-figs) .sort-settings > summary::after { content: "›"; font-size: 17px; line-height: 1; color: var(--text-secondary); transition: transform .15s; }
+  :is(#view-sort-list, #view-figs) .sort-settings[open] > summary::after { transform: rotate(90deg); }
+  :is(#view-sort-list, #view-figs) .sort-settings > summary:active { background: var(--surface-alt); }
   .sort-save-status { font-size: 12px; color: var(--text-secondary); min-height: 16px; margin-top: 4px; }
   .item-type-tag.sale-tag {
     color: var(--danger);
@@ -1604,6 +1604,26 @@
   .placed-part-state.have { color: var(--success); }
   .placed-part-state.ordered { color: var(--text); }
   .placed-part-state.wanted { color: var(--onlist); }
+  /* ---- Figs ---- */
+  #figBlocks .placed-item[role="button"] { cursor: pointer; }
+  .fig-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; }
+  .fig-card.answered { opacity: .7; }
+  .fig-head, .fig-piece-main { display: flex; align-items: flex-start; gap: 12px; }
+  .fig-piece-main .item-thumb { width: 52px; height: 52px; }
+  .fig-piece { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+  .fig-card > .fig-piece:first-child { border-top: none; margin-top: 0; padding-top: 0; }
+  .placed-choice-text > span { display: block; }
+  .fig-best { margin-top: 4px; font-size: 13px; }
+  .fig-hint { font-size: 12.5px; color: var(--success); }
+  .fig-for { color: var(--text); }
+  .fig-bin { display: flex; justify-content: space-between; align-items: baseline; margin-top: 18px; font-size: 15px; font-weight: 700; }
+  .fig-bin span { font-size: 12.5px; font-weight: 400; color: var(--text-secondary); }
+  .fig-verdict { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px; color: var(--text-secondary); }
+  .fig-verdict b { display: block; font-size: 14px; color: var(--text); }
+  .fig-verdict span { display: block; margin-top: 2px; }
+  .fig-verdict.good { border-color: var(--success); } .fig-verdict.good b { color: var(--success); }
+  .fig-verdict.ok { border-color: var(--onlist); } .fig-verdict.ok b { color: var(--onlist); }
+  .fig-verdict.bad { border-color: var(--danger); } .fig-verdict.bad b { color: var(--danger); }
   .placed-btns { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 8px; }
   .reset-btn.placed-btn, .reset-btn.placed-wide { height: 36px; box-sizing: border-box; min-width: 0; padding: 0 8px; font-size: 13px; font-weight: 600; text-align: center; }
   .reset-btn.placed-btn:not([class*="sort-tint"]) { color: var(--text); }
@@ -1616,8 +1636,6 @@
   .set-fig-lookup-type-row { display: flex; gap: 8px; margin-top: 10px; }
   /* Two equal halves of a "pick one" switch (Received / Placed, Orders / On the way). */
   .seg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
-  .seg-row.three { grid-template-columns: 1fr 1.25fr .85fr; }
-  .seg-row.three .set-fig-subview-btn { padding: 0 4px; font-size: 12.5px; white-space: nowrap; }
   /* The Set/Minifig lookup-type toggle and the Minifigs/Parts results
      sub-toggle share this look on purpose — both are "pick one of two
      modes" controls, just at different levels (which number to look up,
@@ -2494,6 +2512,7 @@
     <div class="topbar-row topbar-row-nav" id="topbarCategoryRow">
       <button class="nav-tab-btn" id="categoryOrdersBtn">Orders</button>
       <button class="nav-tab-btn" id="categoryInventoryBtn">Inventory</button>
+      <button class="nav-tab-btn" id="categoryFigsBtn">Figs</button>
       <button class="nav-tab-btn" id="categoryStatsBtn">Stats</button>
     </div>
     <div class="topbar-row topbar-row-nav topbar-row-subnav" id="topbarSubNavRow">
@@ -2507,6 +2526,9 @@
       <button class="nav-tab-btn" id="sortListBtn">Sort<span class="wanted-list-badge hidden" id="sortListBadge">0</span></button>
       <button class="nav-tab-btn" id="collectBtn">Collect</button>
       <button class="nav-tab-btn" id="addInventoryBtn">+ Add</button>
+      <button class="nav-tab-btn" id="figBenchBtn">Bench</button>
+      <button class="nav-tab-btn" id="figPullBtn">Pull list<span class="wanted-list-badge hidden" id="figPullBadge">0</span></button>
+      <button class="nav-tab-btn" id="figProgressBtn">In progress<span class="wanted-list-badge hidden" id="figProgressBadge">0</span></button>
       <button class="nav-tab-btn" id="statsSalesBtn">Sales</button>
       <button class="nav-tab-btn" id="statsCollectionBtn">Collection</button>
     </div>
@@ -2533,6 +2555,7 @@
     <section id="view-stats" class="hidden"></section>
     <section id="view-order-lookup" class="hidden"></section>
     <section id="view-orders-placed" class="hidden"></section>
+    <section id="view-figs" class="hidden"></section>
     <section id="view-set-fig-lookup" class="hidden"></section>
     <section id="view-wanted-list" class="hidden"></section>
     <section id="view-sort-list" class="hidden"></section>
@@ -3273,6 +3296,7 @@
   var statsView = document.getElementById("view-stats");
   var orderLookupView = document.getElementById("view-order-lookup");
   var ordersPlacedView = document.getElementById("view-orders-placed");
+  var figsView = document.getElementById("view-figs");
   var setFigLookupView = document.getElementById("view-set-fig-lookup");
   var wantedListView = document.getElementById("view-wanted-list");
   var sortListView = document.getElementById("view-sort-list");
@@ -3336,6 +3360,12 @@
     categoryOrdersBtn.classList.toggle("active", category === "orders");
     categoryInventoryBtn.classList.toggle("active", category === "inventory");
     categoryStatsBtn.classList.toggle("active", category === "stats");
+    document.getElementById("categoryFigsBtn").classList.toggle("active", category === "figs");
+    [["figBenchBtn", "bench"], ["figPullBtn", "pull"], ["figProgressBtn", "progress"]].forEach(function (x) {
+      var btn = document.getElementById(x[0]);
+      btn.style.display = category === "figs" ? "" : "none";
+      btn.classList.toggle("active", currentView === "figs" && figsPage === x[1]);
+    });
     orderListBtn.style.display = (category === "orders") ? "" : "none";
     orderListBtn.classList.toggle("active", currentView === "orders");
     orderLookupBtn.style.display = (category === "orders") ? "" : "none";
@@ -3362,7 +3392,7 @@
     addInventoryBtn.classList.toggle("active", currentView === "inventory");
     // Stats has no sibling pages to jump to, so the whole row stays
     // hidden for that category instead of showing nothing clickable.
-    topbarSubNavRow.style.display = (category === "orders" || category === "inventory" || category === "stats") ? "" : "none";
+    topbarSubNavRow.style.display = (category === "orders" || category === "inventory" || category === "figs" || category === "stats") ? "" : "none";
   }
 
   var appEl = document.getElementById("app");
@@ -5021,6 +5051,7 @@
     inventoryView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     backBtn.style.display = "inline-flex";
     backBtnLabel.textContent = "All orders";
     topbarCategoryRow.style.display = "none";
@@ -9437,7 +9468,7 @@
   var placedDetails = {}; // orderId -> { loading, data, error }, this page load only
   var placedOpenId = null; // the order being looked at, or null for the list
   var placedFromLookup = false;
-  var placedTab = "orders"; // "orders" | "items" | "figs"
+  var placedTab = "orders"; // "orders" | "items"
   var placedListScrollY = 0;
   var PLACED_ON_THE_WAY = { PENDING: 1, UPDATED: 1, PROCESSING: 1, READY: 1, PAID: 1, PACKED: 1, SHIPPED: 1 };
 
@@ -9559,7 +9590,7 @@
             var changed = false;
             Object.keys(placedAssign.builds).forEach(function (id) { if (placedAssign.builds[id].figNo === no && syncPlacedBuildMark(id)) changed = true; });
             if (changed) { savePlacedAssign(); saveSortList(); }
-            if (currentView === "orders-placed" && placedTab === "figs" && !placedOpenId) renderOrdersPlacedView();
+            redrawFigs();
           });
       };
     }), 3);
@@ -9605,7 +9636,21 @@
   }
 
   // -- figs in progress --
+  // More than one of the same fig can be going at once: "sw0192|", "sw0192||2", …
   function placedBuildId(figNo, setId) { return figNo + "|" + (setId || ""); }
+  function placedNewBuild(figNo, name, e) {
+    var base = placedBuildId(figNo, e && e.id), id = base, n = 1;
+    while (placedAssign.builds[id]) id = base + "|" + (++n);
+    placedAssign.builds[id] = { figNo: figNo, name: name, setId: e ? e.id : null, setLabel: e ? sortSetLabel(e) : "", have: {}, wanted: {}, at: Date.now() };
+    return id;
+  }
+  // The one in progress that still lacks this part, if any.
+  function placedBuildLacking(figNo, setId, key) {
+    return Object.keys(placedAssign.builds).filter(function (id) {
+      var b = placedAssign.builds[id], c = placedBuildCount(id, key);
+      return b.figNo === figNo && (b.setId || null) === (setId || null) && c.have + c.ordered < 1;
+    })[0];
+  }
   function placedBuildCount(id, key) {
     var b = placedAssign.builds[id], out = { have: (b && b.have[key]) || 0, ordered: 0 };
     Object.keys(placedAssign.items).forEach(function (k) {
@@ -9690,10 +9735,9 @@
     else if (c.kind === "manual" && e) { a.mark = { want: !!e.manualWanted, ord: !!e.manualOrdered }; e.manualWanted = e.manualOrdered = true; }
     placedAssign.items[it.akey] = a;
     if (c.kind === "build") {
-      a.buildId = placedBuildId(c.figNo, c.setId);
-      if (!placedAssign.builds[a.buildId]) {
-        placedAssign.builds[a.buildId] = { figNo: c.figNo, name: c.figName, setId: c.setId || null, setLabel: e ? sortSetLabel(e) : "", have: {}, wanted: {}, at: Date.now() };
-      }
+      delete placedAssign.items[it.akey]; // so it doesn't count toward the fig it's looking for
+      a.buildId = c.buildId || placedBuildLacking(c.figNo, c.setId, placedPartKey(it)) || placedNewBuild(c.figNo, c.figName, e);
+      placedAssign.items[it.akey] = a;
       syncPlacedBuildMark(a.buildId);
       loadPlacedBuildParts();
     }
@@ -9769,9 +9813,8 @@
         var name = decodeHtmlEntities(f.name), also = Math.max(0, Object.keys(shared[f.no] || {}).filter(function (k) { return k !== key; }).length);
         var alsoText = also ? " · fits " + also + " other part" + (also === 1 ? "" : "s") + " you ordered" : "";
         var add = function (e) {
-          var id = placedBuildId(f.no, e && e.id), b = placedAssign.builds[id], score = e ? 80 + noted(e.setNo, f.no) : (slot.figs.length === 1 ? 45 : 10) + noted(null, f.no);
-          score += Math.min(also, 5) * 10 + (!e && also ? 25 : 0) + (b ? 30 : 0);
-          if (b) { var c = placedBuildCount(id, key); if (c.have + c.ordered > 0) score -= 70; } // that fig already has this piece
+          var sid = e ? e.id : null, lacking = placedBuildLacking(f.no, sid, key), going = Object.keys(placedAssign.builds).some(function (id) { return placedAssign.builds[id].figNo === f.no && (placedAssign.builds[id].setId || null) === sid; }), score = e ? 80 + noted(e.setNo, f.no) : (slot.figs.length === 1 ? 45 : 10) + noted(null, f.no);
+          score += Math.min(also, 5) * 10 + (!e && also ? 25 : 0) + (lacking ? 30 : going ? -40 : 0); // one in progress wants it / already has it
           out.push({ kind: "build", setId: e ? e.id : null, figNo: f.no, figName: name, label: f.no + (e ? " for " + sortSetLabel(e) : ""), sub: name + (e ? " · that set is missing it" : " · loose fig") + alsoText, score: score, thumb: { type: "MINIFIG", itemNo: f.no } });
         };
         var hits = sets.filter(function (e) { return missing(e, f.no); });
@@ -9835,6 +9878,7 @@
   function placedFindItem(akey) { return placedLoadedItems().filter(function (x) { return x.it.akey === akey; })[0]; }
   // Redraws only the match blocks, so the page doesn't jump or reload its pictures.
   function redrawPlacedAssign() {
+    if (currentView === "figs") { redrawFigs(); return; }
     if (currentView !== "orders-placed") return;
     var shared = placedSharedFigs();
     ordersPlacedView.querySelectorAll(".placed-assign").forEach(function (box) {
@@ -9850,8 +9894,6 @@
     if (note) note.innerHTML = placedNoteText();
     var gotAll = document.getElementById("placedGotAll");
     if (gotAll) { var n = placedReadyToGet().length; gotAll.disabled = !n; gotAll.textContent = n ? "Got it all (" + n + " confirmed)" : "Nothing waiting to check in"; }
-    var figsTab = ordersPlacedView.querySelector('[data-tab="figs"]');
-    if (figsTab) figsTab.textContent = "Figs (" + Object.keys(placedAssign.builds).length + ")";
   }
   function placedShownItems() {
     if (placedOpenId) { var d = (placedDetails[placedOpenId] || {}).data; return d ? d.items : []; }
@@ -9899,12 +9941,8 @@
     placedCommit();
   }
 
-  // -- the Figs tab: figs in progress --
-  function placedFigsTabHtml() {
-    if (!placedAssignReady) return '<div class="state-block">' + (placedNoteText() || 'Loading…') + '</div>';
-    var ids = Object.keys(placedAssign.builds).sort(function (a, b) { return placedAssign.builds[b].at - placedAssign.builds[a].at; });
-    if (!ids.length) return '<div class="state-block">No figs in progress. Confirm a fig piece under On the way and its fig shows up here.</div>';
-    return ids.map(function (id) {
+  // -- a fig in progress (Figs › In progress) --
+  function placedBuildCardHtml(id) {
       var b = placedAssign.builds[id], t = placedBuildState(id), slot = placedBuildParts[b.figNo] || { loading: true };
       var btn = function (act, label, cls) { return '<button type="button" class="reset-btn placed-btn ' + (cls || '') + '" data-fb="' + act + '">' + label + '</button>'; };
       return '<div class="item-row placed-item placed-build" data-build="' + escapeHtml(id) + '">'
@@ -9926,7 +9964,6 @@
         + (t.done ? btn("done", b.setId ? 'Fig complete: add to set' : 'Send to Add Inventory…', 'sort-tint-green')
           : t.missing.length ? btn("want", '+ ' + t.missing.reduce(function (n, m) { return n + m.qty; }, 0) + ' to Wanted', 'sort-tint-green') : '')
         + btn("remove", 'Remove', 'sort-tint-red') + '</div></div></div>';
-    }).join("");
   }
   function handlePlacedBuild(ev) {
     var t = ev.target.closest("[data-fb]"), card = t && t.closest("[data-build]");
@@ -9946,8 +9983,10 @@
         b.wanted[m.p.key] = (b.wanted[m.p.key] || 0) + m.qty;
       });
     } else if (act === "remove") {
-      if (!window.confirm("Remove " + b.figNo + " from Figs in progress? Any ordered pieces confirmed for it go back to being unconfirmed.")) return;
+      if (!window.confirm("Remove " + b.figNo + " from Figs in progress? Any ordered pieces confirmed for it go back to being unconfirmed, and bench pieces go back to the bench.")) return;
       Object.keys(placedAssign.items).forEach(function (k) { if (placedAssign.items[k].buildId === id) delete placedAssign.items[k]; });
+      Object.keys(b.bench || {}).forEach(function (k) { if (figBench.pieces[k]) figBench.pieces[k].used = Math.max(0, (figBench.pieces[k].used || 0) - b.bench[k]); }); // back on the bench
+      saveFigBench();
       dropPlacedBuild(id);
     } else if (act === "done") {
       if (b.setId) {
@@ -9965,7 +10004,7 @@
       }
     }
     placedCommit();
-    renderOrdersPlacedView();
+    redrawFigs();
   }
 
   function placedCardHtml(o) {
@@ -10068,8 +10107,8 @@
     var tile = function (v, label) { return '<div class="stats-summary-tile"><strong class="mono">' + v + '</strong><span>' + label + '</span></div>'; };
     var tab = function (key, label) { return '<button type="button" class="set-fig-subview-btn' + (placedTab === key ? ' active' : '') + '" data-tab="' + key + '">' + label + '</button>'; };
     return '<div class="stats-summary">' + tile(live.length, live.length === 1 ? 'order on the way' : 'orders on the way') + tile(pieces, 'items') + tile(escapeHtml(formatCurrency(spent, cur)), 'total') + '</div>'
-      + '<div class="seg-row three">' + tab("orders", 'Orders (' + (live.length + rest.length) + ')') + tab("items", 'On the way (' + lots + ')') + tab("figs", 'Figs (' + Object.keys(placedAssign.builds).length + ')') + '</div>'
-      + (placedTab === "items" ? placedItemsTabHtml(live) : placedTab === "figs" ? placedFigsTabHtml()
+      + '<div class="seg-row">' + tab("orders", 'Orders (' + (live.length + rest.length) + ')') + tab("items", 'On the way (' + lots + ')') + '</div>'
+      + (placedTab === "items" ? placedItemsTabHtml(live)
         : (live.concat(rest).map(placedCardHtml).join("") || '<div class="state-block">No open orders. Older ones are in Order Lookup, under Placed.</div>'));
   }
 
@@ -10101,7 +10140,7 @@
     if (!placedOpenId) wirePlacedCards(ordersPlacedView, false);
     redrawPlacedAssign();
   }
-  ordersPlacedView.addEventListener("click", function (ev) { handlePlacedAssign(ev); handlePlacedBuild(ev); });
+  ordersPlacedView.addEventListener("click", handlePlacedAssign);
   ordersPlacedView.addEventListener("change", handlePlacedAssign);
 
   // Fetches whatever the current screen shows and doesn't have yet.
@@ -10117,7 +10156,7 @@
     currentView = "orders-placed";
     placedOpenId = openId || null;
     placedFromLookup = !!(openId && fromLookup);
-    [ordersView, orderView, inventoryView, labelPrepView, manageInventoryView, statsView, orderLookupView, setFigLookupView, wantedListView, sortListView]
+    [ordersView, orderView, inventoryView, labelPrepView, manageInventoryView, statsView, orderLookupView, setFigLookupView, wantedListView, sortListView, figsView]
       .forEach(function (v) { v.classList.add("hidden"); });
     ordersPlacedView.classList.remove("hidden");
     backBtn.style.display = "none";
@@ -10134,6 +10173,547 @@
       if (currentView === "orders-placed") renderOrdersPlacedView();
     });
   }
+
+  // ---- Figs: Bench / Pull list / In progress ----
+  //
+  // Bench: scanned loose pieces (a BrickScan export) and the figs each could make. Pull list: the other
+  // pieces of the figs picked out, grouped the way the bins are, answered Got it / Don't have. Each fig
+  // then gets a verdict: what it sells for, less a flat cost for pieces in hand and what missing ones cost
+  // to buy. In progress: the same figs in progress that Orders Placed fills. Exact pieces only.
+  var figBench = { pieces: {}, checks: {}, settings: {} };
+  var figBenchReady = false, figBenchError = null;
+  var figsPage = "bench"; // "bench" | "pull" | "progress"
+  var figBenchOpen = null; // the piece whose figs are showing
+  var figPullTab = "pieces"; // "pieces" | "verdicts"
+  var figBenchSort = "best"; // "best" | "newest" | "place"
+  var figBenchNote = "", figBenchImportError = "", figBenchImportOpen = "";
+  var figBenchCap = {}; // piece -> how many of its figs to price (a common torso can fit dozens)
+  var figBenchShown = {}; // piece -> how many fig cards to show
+  var FIG_THIN_SALES = 5;
+  var BENCH_PRICE_CACHE = "bench-prices-v1", BENCH_PRICE_DAYS = 3;
+
+  function figSetting(k) { var v = figBench.settings[k]; return typeof v === "number" ? v : (k === "pieceCost" ? 0.25 : 30); }
+  function saveFigBench() {
+    if (!figBenchReady) return;
+    updateFigBadges();
+    postJSON("/api/pick-state?key=figBench", figBench).catch(function (err) { window.alert("Couldn’t save the bench: " + err.message); });
+  }
+  function loadFigBench() {
+    if (figBenchReady) return Promise.resolve();
+    figBenchError = null;
+    return fetchJSON("/api/pick-state?key=figBench").then(function (d) {
+      d = d && !Array.isArray(d) ? d : {};
+      figBench = { pieces: d.pieces || {}, checks: d.checks || {}, settings: d.settings || {} };
+      figBenchReady = true;
+    }).catch(function (err) { figBenchError = err.message; });
+  }
+
+  // -- prices and parts, asked for as a screen needs them, four at a time --
+  var benchPrices = {}, benchQueue = [], benchActive = 0, benchRedrawTimer = null;
+  try {
+    var savedPrices = JSON.parse(window.localStorage.getItem(BENCH_PRICE_CACHE) || "{}") || {};
+    Object.keys(savedPrices).forEach(function (k) { if (Date.now() - savedPrices[k].at < BENCH_PRICE_DAYS * 86400000) benchPrices[k] = savedPrices[k]; });
+  } catch (err) { /* fetched instead */ }
+  function redrawFigsSoon() {
+    if (!benchRedrawTimer) benchRedrawTimer = setTimeout(function () { benchRedrawTimer = null; redrawFigs(); }, 200);
+  }
+  function benchPump() {
+    while (benchActive < 4 && benchQueue.length) {
+      benchActive++;
+      benchQueue.shift()().catch(function () { /* recorded on its slot */ }).then(function () {
+        benchActive--;
+        redrawFigsSoon();
+        if (!benchActive && !benchQueue.length) {
+          var keep = {};
+          Object.keys(benchPrices).forEach(function (k) { if (benchPrices[k].at) keep[k] = benchPrices[k]; });
+          try { window.localStorage.setItem(BENCH_PRICE_CACHE, JSON.stringify(keep)); } catch (err) { /* not remembered */ }
+        }
+        benchPump();
+      });
+    }
+  }
+  function benchPriceSlot(id, work) {
+    if (benchPrices[id]) return benchPrices[id];
+    benchPrices[id] = { loading: true };
+    benchQueue.push(function () {
+      return work().then(function (r) { r.at = Date.now(); benchPrices[id] = r; }, function (err) { benchPrices[id] = { error: err.message }; });
+    });
+    benchPump();
+    return benchPrices[id];
+  }
+  function benchSold(type, no, colorId) {
+    return fetchJSON("/api/price-guide?type=" + type + "&no=" + encodeURIComponent(no) + (colorId ? "&color=" + colorId : "") + "&condition=U&guide=sold")
+      .then(function (p) { return { sold: Number(p.qtyAvgPrice || p.avgPrice) || 0, n: p.unitQuantity || 0 }; });
+  }
+  function benchFigPrice(no) { return benchPriceSlot("M:" + no, function () { return benchSold("MINIFIG", no); }); }
+  // What one costs to buy: the average of the 25 cheapest US used listings, or what it last sold for when nobody lists it.
+  function benchPartPrice(p) {
+    return benchPriceSlot("P:" + p.key, function () {
+      return fetchJSON("/api/price-guide?type=PART&no=" + encodeURIComponent(p.itemNo) + (p.colorId ? "&color=" + p.colorId : "") + "&condition=U").then(function (g) {
+        var l = (g.listings || []).map(function (x) { return Number(x.unitPrice); }).filter(function (n) { return n > 0; });
+        if (l.length) return { buy: l.reduce(function (a, b) { return a + b; }, 0) / l.length, listed: l.length };
+        return benchSold("PART", p.itemNo, p.colorId).then(function (s) { return { buy: s.sold, listed: 0 }; });
+      });
+    });
+  }
+  function benchFigParts(no) {
+    if (!placedBuildParts[no]) {
+      placedBuildParts[no] = { loading: true };
+      benchQueue.push(function () {
+        return fetchJSON("/api/item-subsets?type=MINIFIG&no=" + encodeURIComponent(no)).then(function (d) {
+          placedBuildParts[no] = { parts: sortPartsFromEntries(d && d.entries) };
+        }).catch(function (err) { placedBuildParts[no] = { error: err.message }; });
+      });
+      benchPump();
+    }
+    return placedBuildParts[no];
+  }
+
+  // -- the pieces --
+  function benchQty(piece) {
+    return Math.max(0, Object.keys(piece.scans).reduce(function (n, k) { return n + piece.scans[k]; }, 0) - (piece.used || 0));
+  }
+  function benchPlaces(piece) {
+    var seen = {};
+    Object.keys(piece.scans).forEach(function (k) { var loc = k.split("|")[0]; if (loc) seen[loc] = true; });
+    return Object.keys(seen).join(", ");
+  }
+  function benchKeys() { return Object.keys(figBench.pieces).filter(function (k) { return benchQty(figBench.pieces[k]) > 0; }); }
+  function benchIsTorso(piece) { return damagePieceWord(piece.name) === "torso" || /^973/.test(piece.itemNo); }
+  function benchAlone(key) { // what the piece sells for by itself
+    var p = figBench.pieces[key];
+    if (p.price > 0) return p.price;
+    var s = benchPriceSlot("S:" + key, function () { return benchSold("PART", p.itemNo, p.colorId); });
+    return s.sold || 0;
+  }
+  // Loading the same export twice adds nothing: a scan is known by its place and date.
+  function importFigBench(text, what) {
+    var isXml = /^\s*</.test(text), rows = [], skipped = 0, scans = {}, added = 0;
+    try {
+      rows = isXml ? parseWantedListXml(text).map(function (e) { return { type: e.type, itemNo: e.itemNo, colorId: e.colorId, name: e.name, qty: e.quantity, price: 0, scan: "|" }; })
+        : csvTextToObjects(text).filter(function (o) { return (o.ITEMID || "").trim(); }).map(function (o) {
+          return { type: inventoryTypeWord(o.ITEMTYPE), itemNo: o.ITEMID.trim(), colorId: parseInt(o.COLOR, 10) || 0, name: decodeHtmlEntities(o.ITEMNAME || ""), qty: parseInt(o.QTY, 10) || 1, price: Number(o.PRICE) || 0, scan: (o.LOCATION || "") + "|" + (o.CREATEDAT || "") };
+        });
+    } catch (err) { rows = []; }
+    if (!rows.length) { figBenchImportError = "Couldn’t find any pieces in " + what + ". Check it’s a BrickScan CSV export."; return false; }
+    rows.forEach(function (r) {
+      if (r.type !== "PART") { skipped++; return; }
+      var key = r.itemNo + ":" + r.colorId;
+      if (!scans[key]) scans[key] = { r: r, by: {} };
+      scans[key].by[r.scan] = (scans[key].by[r.scan] || 0) + r.qty;
+    });
+    Object.keys(scans).forEach(function (key) {
+      var r = scans[key].r, p = figBench.pieces[key];
+      if (!p) p = figBench.pieces[key] = { itemNo: r.itemNo, colorId: r.colorId, name: r.name, scans: {}, used: 0 };
+      if (r.price > 0) p.price = r.price;
+      if (r.name) p.name = r.name;
+      Object.keys(scans[key].by).forEach(function (sc) {
+        var extra = scans[key].by[sc] - (p.scans[sc] || 0);
+        if (extra > 0) { p.scans[sc] = scans[key].by[sc]; p.at = Date.now(); added += extra; }
+      });
+    });
+    figBenchImportError = "";
+    figBenchNote = (added ? "Added " + added + " piece" + (added === 1 ? "" : "s") + "." : "Those pieces are already here.") + (skipped ? " Skipped " + skipped + " that aren’t loose parts." : "");
+    saveFigBench();
+    return true;
+  }
+
+  // -- a piece's figs --
+  function figNeededBy(no) {
+    return (sortList || []).filter(function (e) { var f = placedFindFig(e, no); return f && (f.qty || 1) > (f.have || 0); });
+  }
+  // Figs your sets lack first, then the ones that sell for most.
+  function benchFigsFor(key) {
+    var slot = placedFigs[key];
+    if (!slot || slot.loading) return { loading: true, figs: [], total: 0 };
+    var all = slot.figs.map(function (f) { return { no: f.no, name: decodeHtmlEntities(f.name), sets: figNeededBy(f.no) }; });
+    all.sort(function (a, b) { return (b.sets.length ? 1 : 0) - (a.sets.length ? 1 : 0); });
+    var figs = all.slice(0, figBenchCap[key] || 12), waiting = 0;
+    figs.forEach(function (f) { f.price = benchFigPrice(f.no); if (f.price.loading) waiting++; });
+    figs.sort(function (a, b) { return ((b.sets.length ? 1 : 0) - (a.sets.length ? 1 : 0)) || ((b.price.sold || 0) - (a.price.sold || 0)); });
+    return { figs: figs, total: all.length, waiting: waiting, error: slot.error };
+  }
+  // The one to try first: a fig a set needs, else the best seller with enough sales to trust.
+  function benchBest(key) {
+    var f = benchFigsFor(key).figs.filter(function (x) { return x.price.sold > 0; });
+    return f.filter(function (x) { return x.sets.length; })[0] || f.filter(function (x) { return x.price.n >= FIG_THIN_SALES; })[0] || f[0] || null;
+  }
+  function figCheckId(key, no) { return key + ">" + no; }
+  function figCheck(key, no, make) {
+    var id = figCheckId(key, no);
+    if (!figBench.checks[id] && make) figBench.checks[id] = { piece: key, figNo: no, ans: {}, at: Date.now() };
+    return figBench.checks[id];
+  }
+  function figPulled() { return Object.keys(figBench.checks).filter(function (id) { var c = figBench.checks[id]; return c.pull && figBench.pieces[c.piece] && benchQty(figBench.pieces[c.piece]) > 0; }); }
+
+  // An unassigned piece on an open order that could be used here.
+  function figOnOrder(key) {
+    var live = {}, claimed = {};
+    placedOnTheWay().forEach(function (o) { live[o.orderId] = true; });
+    Object.keys(figBench.checks).forEach(function (id) { var a = figBench.checks[id].ans; Object.keys(a).forEach(function (k) { if (/^order:/.test(a[k])) claimed[a[k].slice(6)] = true; }); });
+    return placedLoadedItems().filter(function (x) { return live[x.orderId] && x.it.type === "PART" && placedPartKey(x.it) === key && !placedAssign.items[x.it.akey] && !claimed[x.it.akey]; })[0];
+  }
+  function figOrderCost(akey) {
+    var x = placedFindItem(akey);
+    return x ? x.it.unitPrice * placedFactor(placedDetails[x.orderId].data) : 0;
+  }
+
+  // What building this fig from this piece comes to.
+  function figVerdict(key, no) {
+    var price = benchFigPrice(no), slot = benchFigParts(no), c = figCheck(key, no), ans = (c && c.ans) || {};
+    if (price.loading || slot.loading) return { loading: true };
+    if (price.error || slot.error) return { error: price.error || slot.error };
+    var flat = figSetting("pieceCost"), good = figSetting("goodMargin") / 100, sell = price.sold;
+    var v = { sell: sell, n: price.n, parts: [], hand: 0, ordered: 0, missing: 0, open: 0, openBuy: 0, noPrice: 0, unanswered: 0, toBuy: 0 };
+    slot.parts.forEach(function (p) {
+      var start = p.key === key, a = start ? "got" : ans[p.key] || "", mine = start ? 1 : 0;
+      var pr = start && p.qty === 1 ? { buy: 0 } : benchPartPrice(p);
+      if (pr.loading) v.waiting = true;
+      var cost = (pr.buy || 0) * (p.qty - mine);
+      if (!(pr.buy > 0) && !pr.loading && a !== "got" && !/^order:/.test(a)) v.noPrice++;
+      if (a === "got") v.hand += p.qty;
+      else if (/^order:/.test(a)) v.ordered += figOrderCost(a.slice(6));
+      else if (a === "no") { v.missing += cost; v.toBuy += p.qty; }
+      else { v.open += p.qty; v.openBuy += cost; v.unanswered++; }
+      v.parts.push({ p: p, start: start, ans: a, buy: pr.buy || 0, listed: pr.listed, loading: pr.loading });
+    });
+    // the piece that decides it first
+    v.parts.sort(function (a, b) { return (b.start ? 1 : 0) - (a.start ? 1 : 0) || b.buy * b.p.qty - a.buy * a.p.qty; });
+    var spent = v.hand * flat + v.ordered;
+    v.best = sell - spent - v.missing - v.open * flat;
+    v.worst = sell - spent - v.missing - v.openBuy;
+    v.alone = benchAlone(key);
+    v.spendGood = Math.max(0, sell * (1 - good) - spent);
+    v.spendEven = Math.max(0, sell - spent);
+    var tone = function (net) { return net < 0 ? "bad" : sell > 0 && net / sell >= good && net > v.alone ? "good" : "ok"; };
+    v.tone = !sell ? "none" : v.unanswered ? (tone(v.worst) === "good" ? "good" : tone(v.best) === "bad" ? "bad" : "ok") : tone(v.worst);
+    if (v.noPrice && v.tone === "good") v.tone = "ok"; // a piece with no price could cost anything
+    return v;
+  }
+  function figPct(net, sell) { return sell > 0 ? " (" + Math.round(100 * net / sell) + "%)" : ""; }
+  function figNet(net, sell) { return (net < 0 ? "loses " + sortMoney(-net) : "makes " + sortMoney(net)) + figPct(net, sell); }
+  function figVerdictHtml(v) {
+    if (v.loading || v.waiting) return '<div class="placed-hint">Working out what it makes…</div>';
+    if (v.error) return '<div class="placed-hint">Couldn’t price it: ' + escapeHtml(v.error) + '</div>';
+    if (!v.sell) return '<div class="fig-verdict"><b>No used sales to go by</b></div>';
+    var head, lines = [];
+    if (v.unanswered) {
+      var first = v.parts.filter(function (x) { return !x.ans; })[0];
+      head = v.tone === "good" ? "Worth building even if you buy the rest" : v.tone === "bad" ? "Loses money either way" : "Depends on the " + escapeHtml(damagePieceWord(first.p.name));
+      lines.push("Have the rest: " + figNet(v.best, v.sell) + " · Buy the rest: " + figNet(v.worst, v.sell));
+    } else {
+      head = v.worst < 0 ? "Don’t build: " + figNet(v.worst, v.sell) : (v.tone === "good" ? "Build it: " : "Thin: ") + figNet(v.worst, v.sell);
+    }
+    if (v.unanswered || v.toBuy) lines.push("Spend up to " + sortMoney(v.spendGood) + " on missing pieces for " + figSetting("goodMargin") + "%, " + sortMoney(v.spendEven) + " to break even");
+    if (v.alone > 0 && (v.unanswered ? v.best : v.worst) <= v.alone) lines.push("The loose piece alone sells for " + sortMoney(v.alone) + ", which is as good or better");
+    if (v.noPrice) lines.push(v.noPrice + " piece" + (v.noPrice === 1 ? " has" : "s have") + " no used price, so the real cost is higher");
+    if (v.n < FIG_THIN_SALES) lines.push("Only " + v.n + " sale" + (v.n === 1 ? "" : "s") + ", so don’t count on that price");
+    return '<div class="fig-verdict ' + v.tone + '"><b>' + head + '</b>' + lines.map(function (l) { return '<span>' + l + '</span>'; }).join("") + '</div>';
+  }
+
+  // One piece of a fig, with its answer buttons.
+  function figPieceHtml(id, x, forText) {
+    var p = x.p, color = p.colorId && colorsMap ? colorsMap[p.colorId] : null, hints = [];
+    if (!x.start) {
+      var b = figBench.pieces[p.key];
+      if (b && benchQty(b) > 0) hints.push("On your bench" + (benchPlaces(b) ? " (" + benchPlaces(b) + ")" : ""));
+      var mine = (manageInventoryRows || []).filter(function (r) { return r.type === "PART" && r.itemNo === p.itemNo && (r.colorId || 0) === p.colorId && r.quantity > 0; })[0];
+      if (mine) hints.push("In your store ×" + mine.quantity);
+    }
+    var order = x.start || /^order:/.test(x.ans) ? null : figOnOrder(p.key);
+    var btn = function (a, label, on, cls) { return '<button type="button" class="reset-btn placed-btn ' + (on ? cls : '') + '" aria-pressed="' + on + '" data-fg="ans" data-check="' + escapeHtml(id) + '" data-key="' + escapeHtml(p.key) + '" data-a="' + escapeHtml(a) + '">' + label + '</button>'; };
+    return '<div class="fig-piece"><div class="fig-piece-main"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: p.itemNo, colorId: p.colorId, newOrUsed: "U" }) + '</span>'
+      + '<span class="placed-choice-text"><b>' + (p.qty > 1 ? p.qty + ' × ' : '') + escapeHtml(decodeHtmlEntities(p.name)) + '</b>'
+      + '<span>' + (isRealColorName(color) ? '<strong>' + escapeHtml(color) + '</strong> · ' : '') + escapeHtml(p.itemNo) + (x.start ? ' · your piece' : x.loading ? '' : x.buy > 0 ? ' · ' + sortMoney(x.buy) + (x.listed === 0 ? ' last sold, none listed' : ' to buy') : ' · none for sale') + '</span>'
+      + (forText ? '<span class="fig-for">' + forText + '</span>' : '')
+      + (hints.length ? '<span class="fig-hint">' + escapeHtml(hints.join(" · ")) + '</span>' : '') + '</span></div>'
+      + (x.start ? '' : '<div class="placed-btns">' + btn("got", "Got it", x.ans === "got", "sort-tint-green") + btn("no", "Don’t have", x.ans === "no", "sort-tint-red")
+        + (order ? btn("order:" + order.it.akey, "Use one on order", false, "") : /^order:/.test(x.ans) ? btn(x.ans, "On order ✓", true, "sort-tint-green") : '') + '</div>')
+      + '</div>';
+  }
+  function figBuildBtns(id, no) {
+    var btn = function (act, label, cls, set) { return '<button type="button" class="reset-btn placed-btn ' + cls + '" data-fg="' + act + '" data-check="' + escapeHtml(id) + '"' + (set ? ' data-set="' + escapeHtml(set) + '"' : '') + '>' + label + '</button>'; };
+    var c = figBench.checks[id];
+    return figNeededBy(no).slice(0, 2).map(function (e) { return '<div class="placed-btns">' + btn("build", "Build for " + escapeHtml(sortSetLabel(e)), "sort-tint-green", e.id) + '</div>'; }).join("")
+      + '<div class="placed-btns">' + btn("build", "Build to sell", "sort-tint-green") + (c && c.pull ? btn("unpull", "Off pull list", "") : btn("pull", "Add to pull list", "")) + '</div>';
+  }
+  function figHeadHtml(no, name, price, sets, right) {
+    return '<div class="fig-head"><div class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: no, colorId: 0, newOrUsed: "U" }) + '</div><div class="item-body">'
+      + '<div class="item-line1"><span class="item-no mono">' + escapeHtml(no) + '</span><span class="item-line1-right">' + (right || '') + '</span></div>'
+      + '<div class="item-name">' + escapeHtml(name) + '</div>'
+      + '<div class="item-color">' + (price.loading ? 'Finding its price…' : price.sold ? 'Sells for <b>' + sortMoney(price.sold) + '</b> · ' + price.n + ' sale' + (price.n === 1 ? '' : 's') : 'No used sales') + '</div>'
+      + (sets.length ? '<div class="fig-hint">' + escapeHtml(sets.slice(0, 3).map(sortSetLabel).join(", ")) + (sets.length > 1 ? ' are' : ' is') + ' missing this fig</div>' : '') + '</div></div>';
+  }
+
+  // -- screens, as blocks that are only redrawn when they change --
+  function figBenchCardHtml(key) {
+    var p = figBench.pieces[key], q = benchQty(p), f = benchFigsFor(key), best = benchBest(key), color = p.colorId && colorsMap ? colorsMap[p.colorId] : null, alone = benchAlone(key);
+    var pulled = figPulled().filter(function (id) { return figBench.checks[id].piece === key; }).map(function (id) { return figBench.checks[id].figNo; });
+    return '<div class="item-row placed-item" role="button" tabindex="0" data-fg="open" data-key="' + escapeHtml(key) + '">'
+      + '<div class="item-thumb">' + thumbHtml({ type: "PART", itemNo: p.itemNo, colorId: p.colorId, newOrUsed: "U" }) + (q > 1 ? '<span class="qty-chip multi">' + q + '</span>' : '') + '</div>'
+      + '<div class="item-body"><div class="item-line1"><span class="item-no mono">' + escapeHtml(p.itemNo) + '</span><span class="item-line1-right"><span class="item-type-tag">' + (f.loading ? '…' : f.total + ' fig' + (f.total === 1 ? '' : 's')) + '</span></span></div>'
+      + '<div class="item-name">' + escapeHtml(p.name || p.itemNo) + '</div>'
+      + '<div class="item-color">' + escapeHtml([isRealColorName(color) ? color : "", benchPlaces(p), alone > 0 ? sortMoney(alone) + " alone" : ""].filter(Boolean).join(" · ")) + '</div>'
+      + (f.loading || f.waiting ? '<div class="placed-hint">Looking up its figs…</div>' : f.error ? '<div class="placed-hint">Couldn’t look up its figs.</div>'
+        : best ? '<div class="fig-best"><b>' + escapeHtml(best.no) + '</b> ' + escapeHtml(best.name) + ' · <b>' + sortMoney(best.price.sold) + '</b>' + (best.price.n < FIG_THIN_SALES ? ' (few sales)' : '') + '</div>' + (best.sets.length ? '<div class="fig-hint">' + escapeHtml(sortSetLabel(best.sets[0])) + ' is missing it</div>' : '')
+        : '<div class="placed-hint">' + (f.total ? 'No used sales for its figs.' : 'Not in any fig on BrickLink.') + '</div>')
+      + (pulled.length ? '<div class="placed-hint">On the pull list for ' + escapeHtml(pulled.join(", ")) + '</div>' : '')
+      + '</div></div>';
+  }
+  function figToPull() { // torsos with a clear first choice that aren't on the pull list yet
+    var has = {};
+    figPulled().forEach(function (id) { has[figBench.checks[id].piece] = true; });
+    return benchKeys().filter(function (k) { return benchIsTorso(figBench.pieces[k]) && !has[k]; }).map(function (k) { return { key: k, best: benchBest(k) }; }).filter(function (x) { return x.best; });
+  }
+  function figBenchBlocks() {
+    if (figBenchOpen && figBench.pieces[figBenchOpen]) return figPieceBlocks(figBenchOpen);
+    var keys = benchKeys(), score = {}, out = [];
+    if (!keys.length) return [["empty", '<div class="state-block">Scan loose torsos in BrickScan, export the CSV and load it above. Each one shows the figs it could make and what they sell for.</div>']];
+    keys.forEach(function (k) { var b = benchBest(k); score[k] = b ? b.price.sold : 0; });
+    keys.sort(function (a, b) {
+      var x = figBench.pieces[a], y = figBench.pieces[b];
+      return figBenchSort === "newest" ? (y.at || 0) - (x.at || 0) : figBenchSort === "place" ? benchPlaces(x).localeCompare(benchPlaces(y), undefined, { numeric: true }) : score[b] - score[a];
+    });
+    var pull = figToPull(), torsos = keys.filter(function (k) { return benchIsTorso(figBench.pieces[k]); }), others = keys.filter(function (k) { return torsos.indexOf(k) === -1; });
+    out.push(["bar", '<div class="placed-filter"><div class="placed-note">' + torsos.length + ' torso' + (torsos.length === 1 ? '' : 's') + (others.length ? ' · ' + others.length + ' other piece' + (others.length === 1 ? '' : 's') : '') + '</div>'
+      + '<select class="manage-inventory-sort-select" data-fgsort aria-label="Sort the bench">' + [["best", "Sort: Best fig"], ["newest", "Sort: Newest"], ["place", "Sort: Location"]].map(function (o) { return '<option value="' + o[0] + '"' + (figBenchSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("") + '</select></div>'
+      + (pull.length ? '<button type="button" class="reset-btn sort-tint-green placed-wide" data-fg="pullbest">Add the top fig for ' + pull.length + ' torso' + (pull.length === 1 ? '' : 's') + ' to the pull list</button>' : '')]);
+    torsos.forEach(function (k) { out.push(["p" + k, figBenchCardHtml(k)]); });
+    if (others.length) out.push(["others", '<div class="fig-bin">Other pieces</div>']);
+    others.forEach(function (k) { out.push(["p" + k, figBenchCardHtml(k)]); });
+    return out;
+  }
+  function figPieceBlocks(key) {
+    var p = figBench.pieces[key], f = benchFigsFor(key), shown = figBenchShown[key] || 6;
+    var out = [["back", '<button type="button" class="reset-btn placed-back" data-fg="close">&#8592; Bench</button>'], ["p" + key, figBenchCardHtml(key).replace(' role="button" tabindex="0" data-fg="open"', '')],
+      ["acts", '<div class="placed-btns"><button type="button" class="reset-btn placed-btn sort-tint-green" data-fg="alone" data-key="' + escapeHtml(key) + '">Sell it alone…</button><button type="button" class="reset-btn placed-btn sort-tint-red" data-fg="drop" data-key="' + escapeHtml(key) + '">Remove</button></div>']];
+    f.figs.slice(0, shown).forEach(function (x) {
+      var id = figCheckId(key, x.no), v = figVerdict(key, x.no);
+      out.push(["f" + x.no, '<div class="fig-card">' + figHeadHtml(x.no, x.name, x.price, x.sets) + figVerdictHtml(v)
+        + (v.parts || []).map(function (y) { return figPieceHtml(id, y); }).join("") + (v.parts ? figBuildBtns(id, x.no) : '') + '</div>']);
+    });
+    if (f.figs.length > shown) out.push(["more", '<button type="button" class="reset-btn placed-wide" data-fg="more" data-key="' + escapeHtml(key) + '">Show more figs (' + (f.figs.length - shown) + ')</button>']);
+    else if (f.total > f.figs.length) out.push(["more", '<button type="button" class="reset-btn placed-wide" data-fg="price" data-key="' + escapeHtml(key) + '">Price ' + Math.min(40, f.total - f.figs.length) + ' more of its ' + f.total + ' figs</button>']);
+    return out;
+  }
+  // Which bin a piece lives in, in the order they decide a fig.
+  var FIG_BINS = [["Heads", /^head$/], ["Hair & headgear", /^(hair|helmet|headgear|hood|crown|mask|cap|hat|visor)$/], ["Torsos", /^torso$/], ["Capes & skirts", /^(cape|skirt)$/], ["Legs", /^legs$/], ["Accessories & other", /./]];
+  function figBin(p) { var w = damagePieceWord(p.name); return FIG_BINS.filter(function (b) { return b[1].test(w); })[0][0]; }
+  function figPullRows() {
+    var rows = [], names = {};
+    figPulled().forEach(function (id) {
+      var c = figBench.checks[id], v = figVerdict(c.piece, c.figNo);
+      ((placedFigs[c.piece] || {}).figs || []).forEach(function (f) { names[f.no] = decodeHtmlEntities(f.name); });
+      (v.parts || []).forEach(function (x) { if (!x.start) rows.push({ id: id, x: x, bin: figBin(x.p), forText: "For " + escapeHtml(c.figNo + (names[c.figNo] ? " " + names[c.figNo] : "")) }); });
+      if (v.loading) rows.loading = true;
+    });
+    return rows;
+  }
+  function figPullBlocks() {
+    var ids = figPulled(), rows = figPullRows(), left = rows.filter(function (r) { return !r.x.ans; }).length, out = [];
+    if (!ids.length) return [["empty", '<div class="state-block">Nothing to pull. Add figs from the Bench and their pieces are listed here by bin.</div>']];
+    var tab = function (k, label) { return '<button type="button" class="set-fig-subview-btn' + (figPullTab === k ? ' active' : '') + '" data-fg="pulltab" data-v="' + k + '">' + label + '</button>'; };
+    out.push(["tabs", '<div class="seg-row">' + tab("pieces", "Pieces (" + left + " to find)") + tab("verdicts", "Verdicts (" + ids.length + ")") + '</div>']);
+    if (figPullTab === "verdicts") {
+      var rank = { good: 0, ok: 1, bad: 2, none: 3 };
+      ids.map(function (id) { return { id: id, c: figBench.checks[id], v: figVerdict(figBench.checks[id].piece, figBench.checks[id].figNo) }; })
+        .sort(function (a, b) { return (rank[a.v.tone] === undefined ? 4 : rank[a.v.tone]) - (rank[b.v.tone] === undefined ? 4 : rank[b.v.tone]); })
+        .forEach(function (r) {
+          var f = ((placedFigs[r.c.piece] || {}).figs || []).filter(function (x) { return x.no === r.c.figNo; })[0], n = (r.v.parts || []).length;
+          out.push(["v" + r.id, '<div class="fig-card">' + figHeadHtml(r.c.figNo, f ? decodeHtmlEntities(f.name) : "", benchFigPrice(r.c.figNo), figNeededBy(r.c.figNo), n ? '<span class="item-type-tag">' + (n - r.v.unanswered) + '/' + n + ' checked</span>' : '')
+            + figVerdictHtml(r.v) + figBuildBtns(r.id, r.c.figNo) + '</div>']);
+        });
+      return out;
+    }
+    if (rows.loading) out.push(["wait", '<div class="placed-hint">Loading the pieces…</div>']);
+    FIG_BINS.forEach(function (b) {
+      var list = rows.filter(function (r) { return r.bin === b[0]; });
+      if (!list.length) return;
+      var cname = function (r) { return (colorsMap && colorsMap[r.x.p.colorId]) || ""; };
+      list.sort(function (a, c) { return (a.x.ans ? 1 : 0) - (c.x.ans ? 1 : 0) || (b[0] === "Legs" ? cname(a).localeCompare(cname(c)) : 0) || a.x.p.itemNo.localeCompare(c.x.p.itemNo, undefined, { numeric: true }); });
+      out.push(["b" + b[0], '<div class="fig-bin">' + escapeHtml(b[0]) + ' <span>' + list.filter(function (r) { return !r.x.ans; }).length + ' to find</span></div>']);
+      list.forEach(function (r) { out.push(["r" + r.id + r.x.p.key, '<div class="fig-card' + (r.x.ans ? ' answered' : '') + '">' + figPieceHtml(r.id, r.x, r.forText) + '</div>']); });
+    });
+    return out;
+  }
+  function figProgressBlocks() {
+    var ids = Object.keys(placedAssign.builds).sort(function (a, b) { return placedAssign.builds[b].at - placedAssign.builds[a].at; });
+    if (!ids.length) return [["empty", '<div class="state-block">No figs in progress. Build one from the Bench, or confirm a fig piece under Orders › Placed.</div>']];
+    return ids.map(function (id) { return ["g" + id, placedBuildCardHtml(id)]; });
+  }
+
+  function redrawFigs() {
+    var box = document.getElementById("figBlocks");
+    if (currentView !== "figs" || !box) return;
+    updateFigBadges();
+    var err = figBenchError || placedAssignError, blocks;
+    if (err) blocks = [["err", '<div class="state-block error">Couldn’t load your figs: ' + escapeHtml(err) + '<br><button class="reset-btn" data-fg="retry">Retry</button></div>']];
+    else if (!figBenchReady || !placedAssignReady) blocks = [["load", '<div class="state-block">Loading…</div>']];
+    else blocks = figsPage === "pull" ? figPullBlocks() : figsPage === "progress" ? figProgressBlocks() : figBenchBlocks();
+    var old = {};
+    Array.prototype.forEach.call(box.children, function (el) { old[el._id] = el; });
+    blocks.forEach(function (b, i) {
+      var el = old[b[0]];
+      delete old[b[0]];
+      if (!el || el._html !== b[1]) {
+        var fresh = document.createElement("div");
+        fresh._id = b[0]; fresh._html = b[1]; fresh.innerHTML = b[1];
+        wireThumbLinks(fresh);
+        if (el) el.replaceWith(fresh);
+        el = fresh;
+      }
+      if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null);
+    });
+    Object.keys(old).forEach(function (k) { old[k].remove(); });
+  }
+  function updateFigBadges() {
+    var set = function (id, n) { var b = document.getElementById(id); b.textContent = String(n); b.classList.toggle("hidden", !n); };
+    set("figPullBadge", figPulled().length);
+    set("figProgressBadge", Object.keys(placedAssign.builds).length);
+  }
+  function renderFigsShell() {
+    var top = '';
+    if (figsPage === "bench" && !figBenchOpen) {
+      top = importPasteHtml({
+        open: figBenchImportError ? figBenchImportOpen : "",
+        fileHint: 'Choose a BrickScan CSV export. Its loose parts are added to the bench.',
+        fileInput: '<input type="file" accept=".csv,.xml,text/csv,text/xml" class="inventory-file-input" id="figBenchFile">',
+        pasteHint: 'Paste a BrickScan CSV export. Its loose parts are added to the bench.',
+        pasteTextId: "figBenchText", pasteBtnId: "figBenchPasteBtn", pasteBtnLabel: "Add to bench", pastePlaceholder: "Paste a BrickScan CSV export here",
+      })
+        + (figBenchImportError ? '<div class="state-block error">' + escapeHtml(figBenchImportError) + '</div>' : figBenchNote ? '<div class="placed-note">' + escapeHtml(figBenchNote) + '</div>' : '')
+        + '<details class="sort-settings"><summary>⚙ Costs &amp; targets</summary><div class="inventory-fields">'
+        + '<div class="inventory-field"><label>Each piece you have <span class="field-hint">($)</span></label><input type="number" inputmode="decimal" step="0.05" min="0" data-fgset="pieceCost" value="' + figSetting("pieceCost") + '"></div>'
+        + '<div class="inventory-field"><label>Good margin <span class="field-hint">(%)</span></label><input type="number" inputmode="decimal" step="1" min="0" max="100" data-fgset="goodMargin" value="' + figSetting("goodMargin") + '"></div>'
+        + '</div><div class="manage-inventory-hint">Used in every verdict. Saves automatically. Fees and shipping aren’t counted.</div></details>';
+    }
+    figsView.innerHTML = top + '<div id="figBlocks"></div>';
+    wireImportPaste(figsView);
+    var file = document.getElementById("figBenchFile");
+    var load = function (text, what, how) {
+      figBenchNote = "";
+      if (!figBenchReady) figBenchImportError = "The bench hasn’t loaded yet. Try again in a moment.";
+      else if (importFigBench(text, what)) loadPlacedFigs(figBenchPartItems());
+      figBenchImportOpen = how;
+      renderFigsShell();
+    };
+    if (file) file.addEventListener("change", function () {
+      var picked = file.files && file.files[0];
+      if (!picked) return;
+      picked.text().then(function (t) { load(t, "“" + picked.name + "”", "file"); });
+    });
+    var paste = document.getElementById("figBenchPasteBtn");
+    if (paste) paste.addEventListener("click", function () { load(document.getElementById("figBenchText").value, "the pasted text", "paste"); });
+    redrawFigs();
+  }
+  function figBenchPartItems() { return benchKeys().map(function (k) { return { type: "PART", itemNo: figBench.pieces[k].itemNo, colorId: figBench.pieces[k].colorId }; }); }
+
+  function goToFigs(page) {
+    if (page) { figsPage = page; figBenchOpen = null; }
+    currentView = "figs";
+    [ordersView, orderView, inventoryView, labelPrepView, manageInventoryView, statsView, orderLookupView, ordersPlacedView, setFigLookupView, wantedListView, sortListView]
+      .forEach(function (v) { v.classList.add("hidden"); });
+    figsView.classList.remove("hidden");
+    backBtn.style.display = "none";
+    setTopbarNav("figs");
+    refreshBtn.style.display = "none";
+    brandSub.textContent = figsPage === "pull" ? "Pull List" : figsPage === "progress" ? "Figs in Progress" : "Fig Bench";
+    [benchPrices, placedBuildParts, placedFigs].forEach(function (m) { Object.keys(m).forEach(function (k) { if (m[k].error) delete m[k]; }); }); // another go at anything that failed
+    renderFigsShell();
+    Promise.all([loadFigBench(), loadPlacedAssign()]).then(function () {
+      if (figBenchReady) loadPlacedFigs(figBenchPartItems());
+      if (placedAssignReady) loadPlacedBuildParts();
+      redrawFigs();
+    });
+    getColors().then(redrawFigs).catch(function () { /* shown without color names */ });
+    ensureManageInventoryLoaded().then(redrawFigs).catch(function () { /* no "in your store" notes */ });
+    (placedRows ? Promise.resolve() : fetchPlacedOrders()).then(function () {
+      return runPool(placedOnTheWay().map(function (o) { return function () { return loadPlacedDetail(o.orderId); }; }), 2);
+    }).then(redrawFigs);
+  }
+
+  // Starts a fig in progress from a checked fig, using up the bench pieces that went into it.
+  function startFigBuild(id, setId) {
+    var c = figBench.checks[id] || { piece: id.split(">")[0], figNo: id.split(">")[1], ans: {} }, parts = (benchFigParts(c.figNo).parts || []), e = setId ? sortFindEntry(setId) : null;
+    var f = ((placedFigs[c.piece] || {}).figs || []).filter(function (x) { return x.no === c.figNo; })[0];
+    var bid = placedNewBuild(c.figNo, f ? decodeHtmlEntities(f.name) : "", e), b = placedAssign.builds[bid];
+    b.bench = {};
+    parts.forEach(function (p) {
+      var a = p.key === c.piece ? "got" : c.ans[p.key] || "", n = 0;
+      if (a === "got") {
+        var piece = figBench.pieces[p.key];
+        n = p.key === c.piece ? 1 : p.qty;
+        b.have[p.key] = n;
+        var use = piece ? Math.min(n, benchQty(piece)) : 0;
+        if (use) { piece.used = (piece.used || 0) + use; b.bench[p.key] = use; }
+      } else if (/^order:/.test(a)) {
+        var x = placedFindItem(a.slice(6));
+        if (x && !placedAssign.items[x.it.akey]) placedConfirm(x.it, x.orderId, { kind: "build", figNo: c.figNo, figName: b.name, setId: b.setId, label: c.figNo + (e ? " for " + sortSetLabel(e) : ""), buildId: bid });
+      }
+    });
+    delete figBench.checks[id];
+    if (!benchQty(figBench.pieces[c.piece])) {
+      Object.keys(figBench.checks).forEach(function (k) { if (figBench.checks[k].piece === c.piece) delete figBench.checks[k]; });
+    }
+    syncPlacedBuildMark(bid);
+  }
+  function handleFigs(ev) {
+    var t = ev.target;
+    if (ev.type === "change") {
+      if (t.hasAttribute("data-fgsort")) { figBenchSort = t.value; redrawFigs(); }
+      else if (t.hasAttribute("data-fgset") && figBenchReady) {
+        var n = parseFloat(t.value);
+        if (n >= 0) { figBench.settings[t.getAttribute("data-fgset")] = n; saveFigBench(); redrawFigs(); }
+      }
+      return;
+    }
+    t = t.closest("[data-fg]");
+    if (!t) return;
+    var act = t.getAttribute("data-fg"), key = t.getAttribute("data-key"), id = t.getAttribute("data-check");
+    if (act === "retry") { goToFigs(); return; }
+    if (!figBenchReady || !placedAssignReady) return;
+    if (act === "open") {
+      if (ev.target.closest(".thumb-link")) return; // the picture opens by itself
+      placedListScrollY = window.scrollY;
+      figBenchOpen = key; figBenchCap[key] = Math.max(40, figBenchCap[key] || 0);
+      renderFigsShell(); window.scrollTo(0, 0); return;
+    }
+    if (act === "close") { figBenchOpen = null; renderFigsShell(); window.scrollTo(0, placedListScrollY); return; }
+    if (act === "more") { figBenchShown[key] = (figBenchShown[key] || 6) + 6; redrawFigs(); return; }
+    if (act === "price") { figBenchCap[key] = (figBenchCap[key] || 40) + 40; figBenchShown[key] = (figBenchShown[key] || 6) + 6; redrawFigs(); return; }
+    if (act === "pulltab") { figPullTab = t.getAttribute("data-v"); redrawFigs(); return; }
+    if (act === "ans" || act === "pull" || act === "unpull") {
+      var cut = id.split(">"), c = figCheck(cut[0], cut[1], true);
+      if (act === "ans") {
+        var a = t.getAttribute("data-a");
+        if (c.ans[key] === a) delete c.ans[key]; else c.ans[key] = a; // tapping the same answer again clears it
+      } else if (act === "pull") c.pull = true; else delete c.pull;
+    } else if (act === "pullbest") figToPull().forEach(function (x) { figCheck(x.key, x.best.no, true).pull = true; });
+    else if (act === "build") {
+      startFigBuild(id, t.getAttribute("data-set"));
+      savePlacedAssign(); saveSortList(); saveFigBench();
+      goToFigs("progress"); window.scrollTo(0, 0);
+      return;
+    } else if (act === "alone" || act === "drop") {
+      var p = figBench.pieces[key], q = benchQty(p);
+      if (!window.confirm(act === "drop" ? "Remove " + p.itemNo + " from the bench?" : "Add " + (q > 1 ? q + " × " : "") + p.itemNo + " to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
+      p.used = (p.used || 0) + q;
+      Object.keys(figBench.checks).forEach(function (k) { if (figBench.checks[k].piece === key) delete figBench.checks[k]; });
+      figBenchOpen = null;
+      saveFigBench();
+      if (act === "alone") {
+        if (!inventoryRows) inventoryRows = [];
+        inventoryRows.unshift(csvObjToInventoryRow({ ITEMTYPE: "P", ITEMID: p.itemNo, COLOR: String(p.colorId), COLORNAME: (colorsMap && colorsMap[p.colorId]) || "", ITEMNAME: p.name, QTY: String(q), CONDITION: "U", PRICE: p.price > 0 ? p.price : "", REMARKS: "", DESCRIPTION: "" }));
+        goToInventory();
+      } else renderFigsShell();
+      return;
+    } else return;
+    saveFigBench();
+    redrawFigs();
+  }
+  figsView.addEventListener("click", function (ev) { handleFigs(ev); handlePlacedBuild(ev); });
+  figsView.addEventListener("change", handleFigs);
+  figsView.addEventListener("keydown", function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target.getAttribute("data-fg") === "open") { ev.preventDefault(); handleFigs(ev); } });
 
   // ---- Set/Fig Lookup ----
 
@@ -11599,6 +12179,7 @@
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -11621,6 +12202,7 @@
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -11644,6 +12226,7 @@
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -11664,6 +12247,7 @@
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -11692,6 +12276,7 @@
     manageInventoryView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -11715,6 +12300,7 @@
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     orderLookupView.classList.remove("hidden");
     backBtn.style.display = "none";
     setTopbarNav("orders");
@@ -16350,6 +16936,7 @@
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
     setFigLookupView.classList.remove("hidden");
@@ -16375,6 +16962,7 @@
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     sortListView.classList.add("hidden");
     wantedListView.classList.remove("hidden");
@@ -16397,6 +16985,7 @@
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
     ordersPlacedView.classList.add("hidden");
+    figsView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.remove("hidden");
@@ -16480,6 +17069,10 @@
   categoryOrdersBtn.addEventListener("click", goToOrders);
   categoryInventoryBtn.addEventListener("click", goToManageInventoryFresh);
   categoryStatsBtn.addEventListener("click", function () { goToStats(); });
+  document.getElementById("categoryFigsBtn").addEventListener("click", function () { goToFigs(); });
+  [["figBenchBtn", "bench"], ["figPullBtn", "pull"], ["figProgressBtn", "progress"]].forEach(function (x) {
+    document.getElementById(x[0]).addEventListener("click", function () { goToFigs(x[1]); window.scrollTo(0, 0); });
+  });
   // Same button, same spinning/disabled treatment either way — just a
   // different underlying refresh depending on which page it's showing on
   // (only ever one of the two, per goToOrders()/goToManageInventory()
@@ -16602,6 +17195,8 @@
       placedOpenId: placedOpenId,
       placedFromLookup: placedFromLookup,
       placedTab: placedTab,
+      figsPage: figsPage,
+      figBenchOpen: figBenchOpen,
       sortRank: { sort: sortRanks.sort, collect: sortRanks.collect },
       sortExpanded: Object.keys(sortExpanded).filter(function (id) { return sortExpanded[id]; }),
       sortOpen: Object.keys(sortOpen).filter(function (id) { return sortOpen[id]; }),
@@ -16655,7 +17250,8 @@
     if (typeof m.search === "string") manageInventorySearchQuery = m.search;
     if (typeof snap.orderLookupQuery === "string") orderLookupQuery = snap.orderLookupQuery;
     if (snap.orderLookupKind === "placed") orderLookupKind = "placed";
-    if (snap.placedTab === "items" || snap.placedTab === "figs") placedTab = snap.placedTab;
+    if (snap.placedTab === "items") placedTab = "items";
+    if (snap.figsPage === "pull" || snap.figsPage === "progress") figsPage = snap.figsPage;
     var validRank = function (k) { return SORT_RANKS.some(function (r) { return r.key === k; }); };
     if (typeof snap.sortRank === "string") { if (validRank(snap.sortRank)) sortRanks.sort = snap.sortRank; } // older snapshots had one shared ranking
     else if (snap.sortRank) {
@@ -16683,6 +17279,7 @@
       case "stats": goToStats(snap.statsMode === "collection" ? "collection" : "sales"); after(); break;
       case "collection": goToCollection(); after(); break;
       case "order-lookup": goToOrderLookup(); after(); break;
+      case "figs": figBenchOpen = snap.figBenchOpen || null; goToFigs(); after(); break;
       case "orders-placed": goToOrdersPlaced(snap.placedOpenId || null, !!snap.placedFromLookup); after(); break;
       case "wanted-list": goToWantedList(); after(); break;
       case "sort-list": goToSortList(); after(); break;
@@ -16713,6 +17310,7 @@
     else if (currentView === "stats") goToStats();
     else if (currentView === "order-lookup") goToOrderLookup();
     else if (currentView === "orders-placed") goToOrdersPlaced(placedOpenId, placedFromLookup);
+    else if (currentView === "figs") goToFigs();
     else if (currentView === "set-fig-lookup") goToSetFigLookup();
     else if (currentView === "wanted-list") goToWantedList();
     else if (currentView === "sort-list") { if (sortMode === "collect") goToCollection(); else goToSortList(); }

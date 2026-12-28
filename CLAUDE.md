@@ -22,6 +22,10 @@ Netlify: Ryan's account (ryanstraits@gmail.com, team id
 set that one up and deploys to it directly; use the same pattern here
 instead of asking Ryan to run CLI commands.
 
+This app is site `brickstud` (id 5ce5fadf-09be-4d99-8401-296caec753b3, admin.thebrickstud.com). Netlify builds it from branch
+`claude/bricklink-pick-list-backend-13b32l` as **production**, so **every push to that branch goes live** within a minute. Test
+before pushing, and never tell Ryan a pushed change isn't deployed.
+
 ## Fork point: pre-API-expansion
 
 Branch `fork-point-pre-api-expansion` (commit `6105b7c`) marks the app

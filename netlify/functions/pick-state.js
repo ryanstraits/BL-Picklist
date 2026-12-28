@@ -15,7 +15,8 @@ const DEFAULT_KEY = 'state';
 // sets being ranked) and 'sortSettings' (its editable rates/assumptions)
 // are the Sort page's two slots.
 // 'inventoryDraft' (an array) is the Add Inventory review list, kept so a reload doesn't lose an import.
-const ALLOWED_KEYS = new Set(['state', 'actions', 'wantedListBank', 'activeSale', 'sortList', 'sortSettings', 'inventoryDraft', 'inventoryVerified', 'orderAssign']);
+const ALLOWED_KEYS = new Set(['state', 'actions', 'wantedListBank', 'activeSale', 'sortList', 'sortSettings', 'inventoryDraft', 'inventoryVerified', 'orderAssign', 'figBench']);
+// 'figBench' (an object: { pieces, checks, settings }) is the Fig Bench: scanned pieces, their fig checks, and its costs.
 // 'orderAssign' (an object: { items, builds }) is what each placed-order item is for, and the figs in progress.
 // 'inventoryVerified' (an object: lot id -> true) is Manage Inventory's verified-lots ticks.
 // Keys whose value is a JSON array rather than an object.
