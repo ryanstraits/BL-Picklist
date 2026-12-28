@@ -900,6 +900,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Orders Placed (Dec 2026)** — the Orders pages are now **Received** (was Order List), **Placed**, **Order Lookup** and
+  **Label Prep**. **Placed** shows your open purchases as order cards, or every item **On the way** in one list; tapping an order
+  shows its tracking, costs and items, with each item's price once shipping and tax are spread over the order. Items that match
+  something a Sort / Collect set still needs say **Looks like it's for …** (a suggestion only — nothing is marked). Order Lookup
+  has a **Received / Placed** switch covering the full history; BrickLink no longer has the items of purged orders. Read-only, via
+  `/api/orders-placed` (`direction=out`). The sub-page buttons also fit narrower phones now.
 - **Interrupted price fetches finish themselves (Dec 2026)** — a Sort / Collect set whose price fetch was cut off by closing the
   app is fetched again the next time the app opens. Its decision stays on the card, with **Prices incomplete** under the number
   if some prices still couldn't be loaded (this replaces the **Error** badge). Every opened card has its own **Refresh prices**.

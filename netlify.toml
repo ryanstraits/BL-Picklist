@@ -27,6 +27,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/orders-placed"
+  to = "/.netlify/functions/orders-placed"
+  status = 200
+
+[[redirects]]
   from = "/api/orders"
   to = "/.netlify/functions/orders"
   status = 200

@@ -208,14 +208,14 @@
     padding: 5px 9px;
     border-radius: 6px;
   }
-  @media (max-width: 380px) {
+  @media (max-width: 412px) {
     .topbar-row-subnav { gap: 4px; }
     .topbar-row-subnav .nav-tab-btn { font-size: 12px; padding: 5px 6px; }
     .topbar-row-subnav .wanted-list-badge { margin-left: 3px; padding: 0 3px; }
   }
   @media (max-width: 340px) {
     .topbar-row-subnav { gap: 3px; }
-    .topbar-row-subnav .nav-tab-btn { font-size: 11.5px; padding: 5px 4px; }
+    .topbar-row-subnav .nav-tab-btn { font-size: 11px; padding: 5px 3px; }
   }
   .topbar-row-subnav .nav-tab-btn:active { background: var(--surface-alt); }
   /* The page you're actually on stays in this row rather than vanishing
@@ -1582,8 +1582,18 @@
     border-radius: 8px;
   }
   .sale-select-whole-row input { width: 19px; height: 19px; }
+  /* ---- Orders Placed ---- */
+  .placed-item { cursor: default; }
+  .placed-item:active { background: var(--surface); }
+  .placed-for { margin-top: 4px; font-size: 12.5px; color: var(--success); }
+  .placed-note { margin-top: 10px; font-size: 13px; color: var(--text-secondary); }
+  .placed-head { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 10px; }
+  .reset-btn.placed-back { height: 36px; margin-top: 10px; color: var(--text); font-weight: 600; }
+  .placed-bl-link { display: flex; align-items: center; justify-content: center; height: 36px; box-sizing: border-box; margin-top: 10px; color: var(--text); font-weight: 600; text-decoration: none; }
   .set-fig-lookup-intro { color: var(--text-secondary); font-size: 13.5px; }
   .set-fig-lookup-type-row { display: flex; gap: 8px; margin-top: 10px; }
+  /* Two equal halves of a "pick one" switch (Received / Placed, Orders / On the way). */
+  .seg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
   /* The Set/Minifig lookup-type toggle and the Minifigs/Parts results
      sub-toggle share this look on purpose — both are "pick one of two
      modes" controls, just at different levels (which number to look up,
@@ -1622,8 +1632,8 @@
   .set-fig-lookup-btn.clear { background: none; border-color: var(--accent); color: var(--accent); }
   /* ---- The Sort page's look, carried to Lookup and Manage: a bolder search box, green-tinted
      go / add buttons, red-tinted Clear, calmer toggles. ---- */
-  #setFigLookupInput, #manageInventorySearchInput { border: 1.5px solid var(--text-secondary); height: 42px; box-sizing: border-box; font-size: 14px; padding: 0 12px; }
-  #setFigLookupInput:focus, #manageInventorySearchInput:focus { outline: none; border-color: var(--text); }
+  #setFigLookupInput, #manageInventorySearchInput, #orderLookupSearchInput { border: 1.5px solid var(--text-secondary); height: 42px; box-sizing: border-box; font-size: 14px; padding: 0 12px; }
+  #setFigLookupInput:focus, #manageInventorySearchInput:focus, #orderLookupSearchInput:focus { outline: none; border-color: var(--text); }
   .set-fig-lookup-btn { height: 42px; padding: 0 18px; font-size: 14px; background: color-mix(in srgb, var(--success) 16%, transparent); border: 1px solid var(--success); color: var(--success); }
   .set-fig-lookup-btn.clear { background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: var(--danger); color: var(--danger); }
   .set-fig-type-btn, .set-fig-subview-btn { border: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; padding: 0 12px; height: 34px; }
@@ -2449,7 +2459,7 @@
         <img class="brand-logo" src="/logo.png" alt="" width="32" height="32">
         <div class="brand-text">
           BrickLink Assistant
-          <small id="brandSub">Open BrickLink orders</small>
+          <small id="brandSub">Orders Received</small>
         </div>
       </div>
       <button class="refresh-btn" id="refreshBtn" aria-label="Refresh orders">
@@ -2463,7 +2473,8 @@
       <button class="nav-tab-btn" id="categoryStatsBtn">Stats</button>
     </div>
     <div class="topbar-row topbar-row-nav topbar-row-subnav" id="topbarSubNavRow">
-      <button class="nav-tab-btn" id="orderListBtn">Order List</button>
+      <button class="nav-tab-btn" id="orderListBtn">Received</button>
+      <button class="nav-tab-btn" id="ordersPlacedBtn">Placed</button>
       <button class="nav-tab-btn" id="orderLookupBtn">Order Lookup</button>
       <button class="nav-tab-btn" id="labelPrepBtn">Label Prep</button>
       <button class="nav-tab-btn" id="manageInventoryBtn">Manage</button>
@@ -2497,6 +2508,7 @@
     <section id="view-manage-inventory" class="hidden"></section>
     <section id="view-stats" class="hidden"></section>
     <section id="view-order-lookup" class="hidden"></section>
+    <section id="view-orders-placed" class="hidden"></section>
     <section id="view-set-fig-lookup" class="hidden"></section>
     <section id="view-wanted-list" class="hidden"></section>
     <section id="view-sort-list" class="hidden"></section>
@@ -3236,6 +3248,7 @@
   var manageInventoryView = document.getElementById("view-manage-inventory");
   var statsView = document.getElementById("view-stats");
   var orderLookupView = document.getElementById("view-order-lookup");
+  var ordersPlacedView = document.getElementById("view-orders-placed");
   var setFigLookupView = document.getElementById("view-set-fig-lookup");
   var wantedListView = document.getElementById("view-wanted-list");
   var sortListView = document.getElementById("view-sort-list");
@@ -3250,6 +3263,7 @@
   var categoryStatsBtn = document.getElementById("categoryStatsBtn");
   var orderListBtn = document.getElementById("orderListBtn");
   var orderLookupBtn = document.getElementById("orderLookupBtn");
+  var ordersPlacedBtn = document.getElementById("ordersPlacedBtn");
   var labelPrepBtn = document.getElementById("labelPrepBtn");
   var manageInventoryBtn = document.getElementById("manageInventoryBtn");
   var setFigLookupBtn = document.getElementById("setFigLookupBtn");
@@ -3281,7 +3295,7 @@
   // prepping a shipping label is part of order fulfillment, + Order
   // Lookup) and Inventory (Manage Inventory + Add Inventory + Set/Fig
   // Lookup + Wanted List) — every page in both gets its own persistent
-  // button here, including each category's own "home" page (Order List,
+  // button here, including each category's own "home" page (Received,
   // Manage), rather than a single button whose label/handler swapped per
   // view: with several sub-pages per category, a stable, always-visible
   // set reads far more consistently than one whose membership (and which
@@ -3301,7 +3315,9 @@
     orderListBtn.style.display = (category === "orders") ? "" : "none";
     orderListBtn.classList.toggle("active", currentView === "orders");
     orderLookupBtn.style.display = (category === "orders") ? "" : "none";
-    orderLookupBtn.classList.toggle("active", currentView === "order-lookup");
+    orderLookupBtn.classList.toggle("active", currentView === "order-lookup" || (currentView === "orders-placed" && placedFromLookup));
+    ordersPlacedBtn.style.display = (category === "orders") ? "" : "none";
+    ordersPlacedBtn.classList.toggle("active", currentView === "orders-placed" && !placedFromLookup);
     labelPrepBtn.style.display = (category === "orders") ? "" : "none";
     labelPrepBtn.classList.toggle("active", currentView === "label-prep");
     manageInventoryBtn.style.display = (category === "inventory") ? "" : "none";
@@ -4980,6 +4996,7 @@
     orderView.classList.remove("hidden");
     inventoryView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     backBtn.style.display = "inline-flex";
     backBtnLabel.textContent = "All orders";
     topbarCategoryRow.style.display = "none";
@@ -9166,13 +9183,19 @@
   var orderLookupRangeDays = 30; // 15 | 30 | 365 | Infinity ("all time")
   var orderLookupSortKey = "newest"; // "newest" | "oldest"
   var ORDER_LOOKUP_RESULT_CAP = 40;
+  // Which orders the page is looking through: ones received (statsRows) or ones placed (placedRows).
+  var orderLookupKind = "received"; // "received" | "placed"
+  function orderLookupRows() { return orderLookupKind === "placed" ? placedRows : statsRows; }
 
   function orderLookupMatches(query) {
     var q = query.trim().toLowerCase();
-    if (!q || !statsRows) return [];
-    return statsRows.filter(function (o) {
+    var all = orderLookupRows();
+    if (!q || !all) return [];
+    return all.filter(function (o) {
       return (o.orderId && o.orderId.toLowerCase().indexOf(q) !== -1)
         || (o.buyer && o.buyer.toLowerCase().indexOf(q) !== -1)
+        || (o.seller && o.seller.toLowerCase().indexOf(q) !== -1)
+        || (o.store && o.store.toLowerCase().indexOf(q) !== -1)
         || (o.date && o.date.toLowerCase().indexOf(q) !== -1)
         || (o.date && formatDate(o.date).toLowerCase().indexOf(q) !== -1);
     }).sort(function (a, b) {
@@ -9187,7 +9210,7 @@
   // date is >= that, so no special case is needed for "no limit" here.
   function orderLookupBrowseRows() {
     var cutoff = Date.now() - orderLookupRangeDays * 24 * 60 * 60 * 1000;
-    var rows = statsRows.filter(function (o) {
+    var rows = orderLookupRows().filter(function (o) {
       var t = o.date ? new Date(o.date).getTime() : NaN;
       return !isNaN(t) && t >= cutoff;
     });
@@ -9264,19 +9287,22 @@
     if (!container) return;
     var query = orderLookupQuery.trim();
     var browsing = !query;
+    var placed = orderLookupKind === "placed";
+    var loadError = placed ? placedError : statsError;
+    var cardHtml = placed ? placedCardHtml : orderLookupCardHtml;
 
     var body = "";
     var visibleRows = [];
-    if (statsError) {
-      body = '<div class="state-block error">' + escapeHtml(statsError) + '<br><button class="reset-btn" id="orderLookupRetryBtn">Retry</button></div>';
-    } else if (!statsRows) {
+    if (loadError) {
+      body = '<div class="state-block error">' + escapeHtml(loadError) + '<br><button class="reset-btn" id="orderLookupRetryBtn">Retry</button></div>';
+    } else if (!orderLookupRows()) {
       body = '<div class="state-block">Loading order history…</div>';
     } else if (!browsing) {
       var matches = orderLookupMatches(query);
       var capped = matches.slice(0, ORDER_LOOKUP_RESULT_CAP);
       visibleRows = capped;
       body = '<div class="inventory-summary-row"><span>' + matches.length + ' match' + (matches.length === 1 ? '' : 'es') + '</span></div>'
-        + (capped.length ? capped.map(orderLookupCardHtml).join("") : '<div class="state-block">No orders found.</div>')
+        + (capped.length ? capped.map(cardHtml).join("") : '<div class="state-block">No orders found.</div>')
         + (matches.length > capped.length ? '<div class="manage-inventory-cap-note">Showing the first ' + capped.length + ' of ' + matches.length + ' matches — refine your search to see the rest.</div>' : '');
     } else {
       var rows = orderLookupBrowseRows();
@@ -9294,17 +9320,17 @@
         + '<option value="oldest"' + (orderLookupSortKey === "oldest" ? ' selected' : '') + '>Oldest first</option>'
         + '</select>'
         + '</div>'
-        + orderLookupMarkAllHtml()
+        + (placed ? "" : orderLookupMarkAllHtml())
         + '<div class="inventory-summary-row"><span>' + rows.length + ' order' + (rows.length === 1 ? '' : 's') + '</span></div>'
-        + (cappedRows.length ? cappedRows.map(orderLookupCardHtml).join("") : '<div class="state-block">No orders in this range.</div>')
+        + (cappedRows.length ? cappedRows.map(cardHtml).join("") : '<div class="state-block">No orders in this range.</div>')
         + (rows.length > cappedRows.length ? '<div class="manage-inventory-cap-note">Showing the first ' + cappedRows.length + ' of ' + rows.length + ' orders — narrow the range or search above to find a specific one.</div>' : '');
     }
 
     container.innerHTML = body;
-    fetchMissingBuyerRealNames(visibleRows, container);
+    if (!placed) fetchMissingBuyerRealNames(visibleRows, container);
 
     var retryBtn = document.getElementById("orderLookupRetryBtn");
-    if (retryBtn) retryBtn.addEventListener("click", fetchStats);
+    if (retryBtn) retryBtn.addEventListener("click", placed ? fetchPlacedOrders : fetchStats);
 
     var markAllBtn = document.getElementById("orderLookupMarkAllBtn");
     if (markAllBtn) {
@@ -9333,6 +9359,7 @@
       });
     }
 
+    if (placed) { wirePlacedCards(container, true); return; }
     container.querySelectorAll(".order-card").forEach(function (card) {
       var row = statsRows.filter(function (o) { return o.orderId === card.getAttribute("data-order"); })[0];
       if (!row) return;
@@ -9347,9 +9374,23 @@
   }
 
   function renderOrderLookupView() {
+    var placed = orderLookupKind === "placed";
     orderLookupView.innerHTML = ""
-      + '<input type="search" class="order-lookup-search" id="orderLookupSearchInput" placeholder="Search by order #, name, or date…" value="' + escapeHtml(orderLookupQuery) + '" autocomplete="off">'
+      + '<div class="seg-row">'
+      + '<button type="button" class="set-fig-subview-btn' + (placed ? '' : ' active') + '" data-kind="received">Received</button>'
+      + '<button type="button" class="set-fig-subview-btn' + (placed ? ' active' : '') + '" data-kind="placed">Placed</button>'
+      + '</div>'
+      + '<input type="search" class="order-lookup-search" id="orderLookupSearchInput" placeholder="Search by order #, ' + (placed ? 'store' : 'name') + ', or date…" value="' + escapeHtml(orderLookupQuery) + '" autocomplete="off">'
       + '<div id="orderLookupResults"></div>';
+
+    orderLookupView.querySelectorAll("[data-kind]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (orderLookupKind === btn.getAttribute("data-kind")) return;
+        orderLookupKind = btn.getAttribute("data-kind");
+        renderOrderLookupView();
+        if (!orderLookupRows()) loadOrderLookupRows();
+      });
+    });
 
     document.getElementById("orderLookupSearchInput").addEventListener("input", function (e) {
       orderLookupQuery = e.target.value;
@@ -9358,6 +9399,246 @@
     });
 
     renderOrderLookupResults();
+  }
+
+  function loadOrderLookupRows() { if (orderLookupKind === "placed") fetchPlacedOrders(); else fetchStats(); }
+
+  // ---- Orders Placed ----
+  //
+  // Orders this account bought from other stores: the open ones as cards, everything
+  // on the way as one item list, and a read-only page for each order. Order Lookup's
+  // Placed side searches the full history from the same fetch.
+  var placedRows = null; // every placed order, open and filed
+  var placedError = null;
+  var placedDetails = {}; // orderId -> { loading, data, error }, this page load only
+  var placedOpenId = null; // the order being looked at, or null for the list
+  var placedFromLookup = false;
+  var placedTab = "orders"; // "orders" | "items"
+  var placedListScrollY = 0;
+  var placedUsesReady = false; // the Sort list has loaded, so items can be matched to sets
+  var PLACED_ON_THE_WAY = { PENDING: 1, UPDATED: 1, PROCESSING: 1, READY: 1, PAID: 1, PACKED: 1, SHIPPED: 1 };
+
+  function placedOnTheWay() {
+    return (placedRows || []).filter(function (o) { return !o.filed && PLACED_ON_THE_WAY[o.status]; });
+  }
+
+  function redrawPlaced() {
+    if (currentView === "orders-placed") renderOrdersPlacedView();
+    else if (currentView === "order-lookup" && orderLookupKind === "placed") renderOrderLookupResults();
+  }
+
+  function fetchPlacedOrders() {
+    placedError = null;
+    return fetchJSON("/api/orders-placed").then(function (rows) {
+      placedRows = (rows || []).sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
+    }).catch(function (err) { placedError = err.message; }).then(redrawPlaced);
+  }
+
+  function refreshPlacedOrders() {
+    placedDetails = {};
+    setRefreshing(true);
+    fetchPlacedOrders().then(function () { setRefreshing(false); if (currentView === "orders-placed") loadPlacedNeeded(); });
+  }
+
+  function loadPlacedDetail(id) {
+    if (placedDetails[id] && !placedDetails[id].error) return Promise.resolve();
+    var slot = placedDetails[id] = { loading: true };
+    return fetchJSON("/api/orders-placed?id=" + encodeURIComponent(id)).then(function (d) { slot.data = d; })
+      .catch(function (err) { slot.error = err.message; })
+      .then(function () { slot.loading = false; if (currentView === "orders-placed") renderOrdersPlacedView(); });
+  }
+
+  // The sets on the Sort and Collect lists that are still missing this item, ones already
+  // marked as wanted or ordered first; failing that, what its Wanted list line says it's for.
+  // A part only counts when a set's parts check put it on the Wanted list.
+  function placedUsesFor(it) {
+    var out = [];
+    (sortList || []).forEach(function (e) {
+      var hit = false, marked = false;
+      if (it.type === "MINIFIG") {
+        (e.figs || []).forEach(function (f) {
+          if ((f.qty || 1) <= (f.have || 0)) return;
+          var nos = [f.itemNo].concat((f.alts || []).map(function (a) { return a.itemNo; }));
+          if (nos.indexOf(it.itemNo) === -1) return;
+          hit = true;
+          if ((e.figsWanted || {})[it.itemNo] > 0) marked = true;
+        });
+      } else if (it.type === "INSTRUCTION") {
+        hit = e.setNo === it.itemNo && sortNum(e.manual) === 0;
+        marked = !!e.manualWanted;
+      } else if (it.type === "PART") {
+        hit = marked = (e.partsWanted || {})[it.itemNo + ":" + (it.colorId || 0)] > 0;
+      }
+      if (hit) out.push({ label: sortSetLabel(e), marked: marked });
+    });
+    out.sort(function (a, b) { return (b.marked ? 1 : 0) - (a.marked ? 1 : 0); });
+    if (!out.length) {
+      var w = wantedListBank[wantedListBankKey(it.type, it.itemNo, it.colorId || 0)];
+      if (w) realSources(w).forEach(function (src) { if (src !== "Sort List") out.push({ label: src.replace(/^Piece for /, ""), marked: true }); });
+    }
+    return out;
+  }
+
+  function placedCardHtml(o) {
+    return '<div class="order-card" role="button" tabindex="0" data-order="' + escapeHtml(o.orderId) + '">'
+      + '<div class="order-top-row"><span class="order-id-group"><span class="order-id mono">#' + escapeHtml(o.orderId) + '</span>' + statusBadgeHtml(o.status) + '</span>'
+      + '<span class="order-date">' + escapeHtml(formatDate(o.date)) + '</span></div>'
+      + '<div class="order-buyer"><span>' + escapeHtml(decodeHtmlEntities(o.store || o.seller)) + '</span>'
+      + (o.grandTotal ? '<span class="order-total mono">' + escapeHtml(formatCurrency(o.grandTotal, o.currencyCode)) + '</span>' : '') + '</div>'
+      + '<div class="order-lots-items">' + o.uniqueCount + ' lot' + (o.uniqueCount === 1 ? '' : 's') + ' · ' + o.totalCount + ' item' + (o.totalCount === 1 ? '' : 's') + '</div>'
+      + '</div>';
+  }
+
+  function wirePlacedCards(container, fromLookup) {
+    container.querySelectorAll(".order-card").forEach(function (card) {
+      var open = function () {
+        placedListScrollY = window.scrollY;
+        goToOrdersPlaced(card.getAttribute("data-order"), fromLookup);
+        window.scrollTo(0, 0);
+      };
+      card.addEventListener("click", open);
+      card.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+    });
+  }
+
+  // factor: what each dollar of items really cost once shipping and tax are spread over the order.
+  function placedItemHtml(it, factor, extraHtml) {
+    var color = it.colorId && colorsMap ? colorsMap[it.colorId] : null;
+    var uses = placedUsesReady ? placedUsesFor(it) : [];
+    return '<div class="item-row placed-item">'
+      + '<div class="item-thumb">' + thumbHtml(it) + (it.qty > 1 ? '<span class="qty-chip multi">' + it.qty + '</span>' : '') + '</div>'
+      + '<div class="item-body">'
+      + '<div class="item-line1"><span class="item-no mono">' + escapeHtml(it.itemNo) + '</span>'
+      + '<span class="item-line1-right"><span class="item-type-tag">' + (it.newOrUsed === "N" ? 'New' : 'Used') + '</span></span></div>'
+      + '<div class="item-name">' + escapeHtml(decodeHtmlEntities(it.name)) + '</div>'
+      + (isRealColorName(color) ? '<div class="item-color">' + escapeHtml(color) + '</div>' : '')
+      + '<div class="item-color">' + (it.qty > 1 ? it.qty + ' × ' : '') + escapeHtml(formatCurrency(it.unitPrice, "USD"))
+      + (factor > 1 ? ' · ' + escapeHtml(formatCurrency(it.unitPrice * factor, "USD")) + (it.qty > 1 ? ' each' : '') + ' with shipping &amp; tax' : '') + '</div>'
+      + (it.description ? '<div class="item-color">' + escapeHtml(decodeHtmlEntities(it.description)) + '</div>' : '')
+      + (extraHtml || '')
+      + (uses.length ? '<div class="placed-for">Looks like it’s for ' + uses.slice(0, 3).map(function (u) { return '<b>' + escapeHtml(u.label) + '</b>'; }).join(" or ")
+        + (uses.length > 3 ? ' or ' + (uses.length - 3) + ' more' : '') + '</div>' : '')
+      + '</div></div>';
+  }
+
+  function placedMatchNote(items) {
+    if (!placedUsesReady || !items.length) return '';
+    var n = items.filter(function (it) { return placedUsesFor(it).length; }).length;
+    return '<div class="placed-note">' + n + ' of ' + items.length + ' lot' + (items.length === 1 ? '' : 's') + ' match something your sets still need.</div>';
+  }
+
+  function placedFactor(d) { return d.cost.subtotal > 0 ? d.cost.grandTotal / d.cost.subtotal : 1; }
+
+  function placedItemsTabHtml(live) {
+    var waiting = 0, failed = 0, items = [], html = '';
+    live.forEach(function (o) {
+      var slot = placedDetails[o.orderId] || { loading: true };
+      if (slot.loading) { waiting++; return; }
+      if (slot.error) { failed++; return; }
+      slot.data.items.forEach(function (it) {
+        items.push(it);
+        html += placedItemHtml(it, placedFactor(slot.data), '<div class="item-color">' + escapeHtml(decodeHtmlEntities(o.store || o.seller)) + ' · ' + escapeHtml((STATUS_META[o.status] || { label: o.status }).label) + '</div>');
+      });
+    });
+    if (waiting) return '<div class="state-block">Loading items… ' + (live.length - waiting) + '/' + live.length + ' orders</div>';
+    return (failed ? '<div class="state-block error">Couldn’t load ' + failed + ' order' + (failed === 1 ? '' : 's') + '.<br><button class="reset-btn" id="placedRetryBtn">Retry</button></div>' : '')
+      + placedMatchNote(items)
+      + (html || (failed ? '' : '<div class="state-block">Nothing on the way.</div>'));
+  }
+
+  function placedDetailHtml() {
+    var slot = placedDetails[placedOpenId] || { loading: true };
+    var back = '&#8592; ' + (placedFromLookup ? 'Order Lookup' : 'Placed');
+    var top = '<button type="button" class="reset-btn placed-back">' + back + '</button>';
+    if (slot.loading) return top + '<div class="state-block">Loading order…</div>';
+    if (slot.error) return top + '<div class="state-block error">' + escapeHtml(slot.error) + '<br><button class="reset-btn" id="placedRetryBtn">Retry</button></div>';
+    var d = slot.data, c = d.cost, cur = d.currencyCode, url = d.trackingNo ? trackingUrl(d.trackingNo) : '';
+    var row = function (label, value) { return '<div class="contact-row"><span class="contact-label">' + label + '</span>' + value + '</div>'; };
+    var money = function (label, n, sign) { return n > 0 ? row(label, '<span class="mono">' + (sign || '') + escapeHtml(formatCurrency(n, cur)) + '</span>') : ''; };
+    return top
+      + '<div class="placed-head">'
+      + '<div class="order-top-row"><span class="order-id-group"><span class="order-id mono">#' + escapeHtml(d.orderId) + '</span>' + statusBadgeHtml(d.status) + '</span>'
+      + '<span class="order-date">' + escapeHtml(formatDate(d.date)) + '</span></div>'
+      + '<div class="order-buyer"><span>' + escapeHtml(decodeHtmlEntities(d.store || d.seller)) + (d.store && d.seller ? ' (' + escapeHtml(d.seller) + ')' : '') + '</span></div>'
+      + '<div class="contact-section">'
+      + (d.trackingNo ? row('Tracking', url ? '<a class="mono tracking-number-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(d.trackingNo) + '</a>' : '<span class="mono">' + escapeHtml(d.trackingNo) + '</span>') : '')
+      + (d.shippingMethod ? row('Ships by', '<span>' + escapeHtml(decodeHtmlEntities(d.shippingMethod)) + '</span>') : '')
+      + money('Items', c.subtotal) + money('Shipping', c.shipping) + money('Other fees', c.extra) + money('Tax', c.tax) + money('Credit', c.credit, '−')
+      + '<div class="contact-row financial-total"><span class="contact-label">Total</span><span class="mono">' + escapeHtml(formatCurrency(c.grandTotal, cur)) + '</span></div>'
+      + '</div>'
+      + '<a class="reset-btn placed-bl-link" href="https://www.bricklink.com/orderDetail.asp?ID=' + encodeURIComponent(d.orderId) + '" target="_blank" rel="noopener noreferrer">Open on BrickLink</a>'
+      + '</div>'
+      + placedMatchNote(d.items)
+      + (d.items.map(function (it) { return placedItemHtml(it, placedFactor(d)); }).join("")
+        || '<div class="state-block">BrickLink no longer has this order’s items.</div>')
+      + '<button type="button" class="reset-btn placed-back">' + back + '</button>';
+  }
+
+  function placedListHtml() {
+    if (placedError) return '<div class="state-block error">' + escapeHtml(placedError) + '<br><button class="reset-btn" id="placedRetryBtn">Retry</button></div>';
+    if (!placedRows) return '<div class="state-block">Loading orders…</div>';
+    var live = placedOnTheWay();
+    var rest = placedRows.filter(function (o) { return !o.filed && !PLACED_ON_THE_WAY[o.status] && o.status !== "PURGED"; });
+    var pieces = 0, lots = 0, spent = 0, cur = live.length ? live[0].currencyCode : "USD";
+    live.forEach(function (o) { pieces += o.totalCount; lots += o.uniqueCount; if (o.currencyCode === cur) spent += Number(o.grandTotal) || 0; });
+    var tile = function (v, label) { return '<div class="stats-summary-tile"><strong class="mono">' + v + '</strong><span>' + label + '</span></div>'; };
+    var tab = function (key, label) { return '<button type="button" class="set-fig-subview-btn' + (placedTab === key ? ' active' : '') + '" data-tab="' + key + '">' + label + '</button>'; };
+    return '<div class="stats-summary">' + tile(live.length, live.length === 1 ? 'order on the way' : 'orders on the way') + tile(pieces, 'items') + tile(escapeHtml(formatCurrency(spent, cur)), 'total') + '</div>'
+      + '<div class="seg-row">' + tab("orders", 'Orders (' + (live.length + rest.length) + ')') + tab("items", 'On the way (' + lots + ')') + '</div>'
+      + (placedTab === "items" ? placedItemsTabHtml(live)
+        : (live.concat(rest).map(placedCardHtml).join("") || '<div class="state-block">No open orders. Older ones are in Order Lookup, under Placed.</div>'));
+  }
+
+  function renderOrdersPlacedView() {
+    ordersPlacedView.innerHTML = placedOpenId ? placedDetailHtml() : placedListHtml();
+    wireThumbLinks(ordersPlacedView);
+    ordersPlacedView.querySelectorAll("[data-tab]").forEach(function (btn) {
+      btn.addEventListener("click", function () { placedTab = btn.getAttribute("data-tab"); renderOrdersPlacedView(); loadPlacedNeeded(); });
+    });
+    ordersPlacedView.querySelectorAll(".placed-back").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        placedOpenId = null;
+        if (placedFromLookup) { placedFromLookup = false; goToOrderLookup(); } else goToOrdersPlaced();
+        window.scrollTo(0, placedListScrollY);
+      });
+    });
+    var retry = document.getElementById("placedRetryBtn");
+    if (retry) retry.addEventListener("click", function () {
+      if (!placedOpenId && placedError) { placedError = null; renderOrdersPlacedView(); fetchPlacedOrders().then(loadPlacedNeeded); }
+      else loadPlacedNeeded();
+    });
+    if (!placedOpenId) wirePlacedCards(ordersPlacedView, false);
+  }
+
+  // Fetches whatever the current screen shows and doesn't have yet.
+  function loadPlacedNeeded() {
+    if (placedOpenId) { loadPlacedDetail(placedOpenId); return; }
+    if (placedTab !== "items" || !placedRows) return;
+    runPool(placedOnTheWay().map(function (o) { return function () { return loadPlacedDetail(o.orderId); }; }), 3);
+  }
+
+  function goToOrdersPlaced(openId, fromLookup) {
+    currentView = "orders-placed";
+    placedOpenId = openId || null;
+    placedFromLookup = !!(openId && fromLookup);
+    [ordersView, orderView, inventoryView, labelPrepView, manageInventoryView, statsView, orderLookupView, setFigLookupView, wantedListView, sortListView]
+      .forEach(function (v) { v.classList.add("hidden"); });
+    ordersPlacedView.classList.remove("hidden");
+    backBtn.style.display = "none";
+    setTopbarNav("orders");
+    refreshBtn.style.display = placedOpenId ? "none" : "";
+    refreshBtn.setAttribute("aria-label", "Refresh placed orders");
+    brandSub.textContent = "Orders Placed";
+    renderOrdersPlacedView();
+    if (placedRows) loadPlacedNeeded();
+    else { fetchPlacedOrders().then(loadPlacedNeeded); if (placedOpenId) loadPlacedNeeded(); }
+    getColors().then(function () { if (currentView === "orders-placed") renderOrdersPlacedView(); }).catch(function () { /* items just show without a color */ });
+    if (!placedUsesReady) {
+      Promise.all([ensureSortLoaded(), wantedBankSyncPromise || syncWantedBankFromRemote()]).then(function () {
+        placedUsesReady = true;
+        if (currentView === "orders-placed") renderOrdersPlacedView();
+      }).catch(function () { /* items just show without a match */ });
+    }
   }
 
   // ---- Set/Fig Lookup ----
@@ -10823,6 +11104,7 @@
     manageInventoryView.classList.add("hidden");
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -10831,7 +11113,7 @@
     setTopbarNav("orders");
     refreshBtn.style.display = "";
     refreshBtn.setAttribute("aria-label", "Refresh orders");
-    brandSub.textContent = "Open BrickLink orders";
+    brandSub.textContent = "Orders Received";
     renderOrdersList();
   }
 
@@ -10844,6 +11126,7 @@
     manageInventoryView.classList.add("hidden");
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -10866,6 +11149,7 @@
     manageInventoryView.classList.add("hidden");
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -10885,6 +11169,7 @@
     labelPrepView.classList.add("hidden");
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -10912,6 +11197,7 @@
     labelPrepView.classList.add("hidden");
     manageInventoryView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
@@ -10934,6 +11220,7 @@
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     orderLookupView.classList.remove("hidden");
     backBtn.style.display = "none";
     setTopbarNav("orders");
@@ -10943,7 +11230,7 @@
     // Same full-history data Sales Stats fetches (see fetchStats()) — no
     // point re-fetching if it's already loaded or already failed this
     // session; the retry button covers the failure case explicitly.
-    if (!statsRows && !statsError) fetchStats();
+    if (!orderLookupRows() && !(orderLookupKind === "placed" ? placedError : statsError)) loadOrderLookupRows();
   }
 
   // ---- Sort List ----
@@ -15568,6 +15855,7 @@
     manageInventoryView.classList.add("hidden");
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.add("hidden");
     setFigLookupView.classList.remove("hidden");
@@ -15592,6 +15880,7 @@
     manageInventoryView.classList.add("hidden");
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     sortListView.classList.add("hidden");
     wantedListView.classList.remove("hidden");
@@ -15613,6 +15902,7 @@
     manageInventoryView.classList.add("hidden");
     statsView.classList.add("hidden");
     orderLookupView.classList.add("hidden");
+    ordersPlacedView.classList.add("hidden");
     setFigLookupView.classList.add("hidden");
     wantedListView.classList.add("hidden");
     sortListView.classList.remove("hidden");
@@ -15641,6 +15931,7 @@
   });
   orderListBtn.addEventListener("click", goToOrders);
   orderLookupBtn.addEventListener("click", goToOrderLookup);
+  ordersPlacedBtn.addEventListener("click", function () { goToOrdersPlaced(); });
   labelPrepBtn.addEventListener("click", goToLabelPrep);
   // A direct tap on the Manage Inventory nav button (rather than the
   // jump link from Set/Fig Lookup) means Ryan isn't mid-lookup — don't
@@ -15707,6 +15998,7 @@
       fetchManageInventory();
       return;
     }
+    if (currentView === "orders-placed") { refreshPlacedOrders(); return; }
     itemsCache = {};
     loadOrders();
     syncStateFromRemote();
@@ -15812,6 +16104,10 @@
       },
       lookup: { type: setFigLookupType, query: setFigLookupActiveKey ? setFigLookupQuery : "" },
       orderLookupQuery: orderLookupQuery,
+      orderLookupKind: orderLookupKind,
+      placedOpenId: placedOpenId,
+      placedFromLookup: placedFromLookup,
+      placedTab: placedTab,
       sortRank: { sort: sortRanks.sort, collect: sortRanks.collect },
       sortExpanded: Object.keys(sortExpanded).filter(function (id) { return sortExpanded[id]; }),
       sortOpen: Object.keys(sortOpen).filter(function (id) { return sortOpen[id]; }),
@@ -15864,6 +16160,8 @@
     if (typeof m.sort === "string") manageInventorySortKey = m.sort;
     if (typeof m.search === "string") manageInventorySearchQuery = m.search;
     if (typeof snap.orderLookupQuery === "string") orderLookupQuery = snap.orderLookupQuery;
+    if (snap.orderLookupKind === "placed") orderLookupKind = "placed";
+    if (snap.placedTab === "items") placedTab = "items";
     var validRank = function (k) { return SORT_RANKS.some(function (r) { return r.key === k; }); };
     if (typeof snap.sortRank === "string") { if (validRank(snap.sortRank)) sortRanks.sort = snap.sortRank; } // older snapshots had one shared ranking
     else if (snap.sortRank) {
@@ -15891,6 +16189,7 @@
       case "stats": goToStats(snap.statsMode === "collection" ? "collection" : "sales"); after(); break;
       case "collection": goToCollection(); after(); break;
       case "order-lookup": goToOrderLookup(); after(); break;
+      case "orders-placed": goToOrdersPlaced(snap.placedOpenId || null, !!snap.placedFromLookup); after(); break;
       case "wanted-list": goToWantedList(); after(); break;
       case "sort-list": goToSortList(); after(); break;
       case "set-fig-lookup":
@@ -15919,6 +16218,7 @@
     else if (currentView === "manage-inventory") goToManageInventory();
     else if (currentView === "stats") goToStats();
     else if (currentView === "order-lookup") goToOrderLookup();
+    else if (currentView === "orders-placed") goToOrdersPlaced(placedOpenId, placedFromLookup);
     else if (currentView === "set-fig-lookup") goToSetFigLookup();
     else if (currentView === "wanted-list") goToWantedList();
     else if (currentView === "sort-list") { if (sortMode === "collect") goToCollection(); else goToSortList(); }
