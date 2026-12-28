@@ -905,7 +905,8 @@ Token Secret as sensitive as an API key that can move money.
   bench, each damaged copy is kept apart and a fig can use either. It moves into the fig in progress, back to the bench if that fig
   is removed, and into the set's fig (`f.dmg`, shown under Figs kept, moved by Combine). It is written into the description (and a
   fig's designation) when the piece, the fig or a parted-out fig reaches Add Inventory, with a damaged copy as its own listing;
-  a set sold whole lists it as "Fig damage: …". Verdicts warn about damage but don't guess a lower price.
+  a set sold whole lists it as "Fig damage: …". A whole fig ordered for a set gets the picker too, once it's
+  checked in with Got it under Orders Placed (one per copy; stored on the set's fig). Verdicts warn about damage but don't guess a lower price.
 - **Figs: Bench, Pull list, In progress (Dec 2026)** — a new top-level **Figs** page. **Bench** loads a BrickScan CSV of loose
   pieces (loading the same export twice adds nothing) and shows, torsos first, the figs each piece could make with their used sold
   prices; a fig a Sort / Collect set is missing comes first. Opening a piece lists its figs with every part as **Got it** /

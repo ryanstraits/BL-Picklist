@@ -5386,6 +5386,7 @@
           var row = findInventoryRow(box.getAttribute("data-key"));
           if (row && row.type === "MINIFIG" && row.itemNo === itemNo) redrawDamagePicker(box, row);
         });
+        redrawPlacedAssign(); // a whole fig being checked in under Orders Placed
       });
   }
   function damageSpots(row) {
@@ -5629,8 +5630,8 @@
       next = damageTap(row.damage || [], spot, ui, val);
     }
     if (figRow) {
-      var key = save(next);
-      var redrawn = Array.prototype.filter.call(figsView.querySelectorAll(".damage-picker"), function (el) { return el.getAttribute("data-key") === key; })[0];
+      var area = box.closest("section"), key = save(next);
+      var redrawn = Array.prototype.filter.call(area.querySelectorAll(".damage-picker"), function (el) { return el.getAttribute("data-key") === key; })[0];
       var same = redrawn && Array.prototype.filter.call(redrawn.querySelectorAll("[data-dmg]"), function (el) { return el.getAttribute("data-dmg") === act && el.getAttribute("data-val") === val; })[0];
       if (same && act !== "remove") { same.focus({ preventScroll: true }); window.scrollBy(0, same.getBoundingClientRect().top - wasAt); }
       return;
@@ -9721,7 +9722,10 @@
     } else if (e && a.kind === "manual") { e.manual = 0; e.manualWanted = e.manualOrdered = true; }
     else if (e && (a.kind === "setfig" || a.kind === "setpart")) {
       placedAdd(e, a.mark.wantF, a.mark.key, g.want); placedAdd(e, a.mark.ordF, a.mark.key, g.ord);
-      if (a.kind === "setfig") { var f = placedFindFig(e, a.itemNo); if (f) f.have = Math.max(0, (f.have || 0) - g.add); }
+      if (a.kind === "setfig") { var f = placedFindFig(e, a.itemNo); if (f) {
+        f.have = Math.max(0, (f.have || 0) - g.add);
+        Object.keys(placedAssign.items).forEach(function (k) { if (placedAssign.items[k] === a) f.dmg = (f.dmg || []).filter(function (d) { return !d.some(function (x) { return String(x.src || "").split("#")[0] === k; }); }); });
+      } }
       else if (g.add) { placedAdd(e, "parts", a.mark.key, -g.add); placedRecountParts(e); }
     }
   }
@@ -9862,6 +9866,7 @@
       var state = a.kind === "stock" ? 'Stock — not for a set or fig' : (a.got ? 'Got it ✓ · ' : 'On order · ') + '<b>' + escapeHtml(a.label) + '</b>';
       var canUndo = a.kind !== "build" || placedAssign.builds[a.buildId];
       return '<div class="placed-state' + (a.got ? ' got' : '') + '">' + state + '</div>'
+        + placedFigDamageHtml(it.akey)
         + (a.got ? (canUndo ? '<div class="placed-btns">' + btn("ungot", "Undo") + '</div>' : '')
           : '<div class="placed-btns">'
             + (a.kind === "stock" ? '' : a.kind === "manual"
@@ -10165,7 +10170,10 @@
     if (!placedOpenId) wirePlacedCards(ordersPlacedView, false);
     redrawPlacedAssign();
   }
-  ordersPlacedView.addEventListener("click", handlePlacedAssign);
+  ordersPlacedView.addEventListener("click", function (ev) {
+    var dmgBtn = ev.target.closest("[data-dmg]");
+    if (dmgBtn) handleFigDamage(dmgBtn); else handlePlacedAssign(ev);
+  });
   ordersPlacedView.addEventListener("change", handlePlacedAssign);
 
   // Fetches whatever the current screen shows and doesn't have yet.
@@ -10345,8 +10353,17 @@
   }
   function handleFigDamage(btn) {
     var at = btn.closest(".damage-picker").getAttribute("data-key").split(FIG_SEP), where = at[1], id = at[2], key = at[3], row, store;
-    if (!figBenchReady || !placedAssignReady) return;
-    if (where === "bench") {
+    if (!placedAssignReady || (where !== "order" && !figBenchReady)) return;
+    if (where === "order") {
+      var a = placedAssign.items[id], spot = a && placedFigDamageAt(id, Number(key));
+      if (!spot) return;
+      row = placedFigDamageRow(id, Number(key), spot);
+      store = function (list) {
+        var src = id + "#" + key, rest = (spot.f.dmg || []).filter(function (d) { return d !== spot.d; });
+        spot.f.dmg = list.length ? figDamagedCopies({ dmg: rest }, (spot.f.have || 0) - 1).concat([list.map(function (d) { return Object.assign({}, d, { src: src }); })]) : rest;
+        saveSortList();
+      };
+    } else if (where === "bench") {
       var p = figBench.pieces[key], one = p && benchQty(p) === 1;
       if (!p) return;
       var cur = one ? benchDamaged(p)[0] : benchDamaged(p).filter(function (x) { return x.id === id; })[0];
@@ -10372,7 +10389,31 @@
       row = figDamageRow(where, id, key, bp, (b.damage || {})[key]);
       store = function (list) { if (!b.damage) b.damage = {}; b.damage[key] = list; savePlacedAssign(); };
     }
-    handleDamageClick(btn, row, function (list) { if (list) store(list); redrawFigs(); return row.key; });
+    handleDamageClick(btn, row, function (list) { if (list) store(list); redrawPlacedAssign(); return row.key; });
+  }
+  // A whole fig checked in from an order: its damage is kept on the set's fig, where each pick's `src` says which ordered
+  // copy it's for (so it's still found after Combine moves the fig to another set). Null once the fig has left its set.
+  function placedFigDamageAt(akey, n) {
+    var a = placedAssign.items[akey], src = akey + "#" + n, hit = null;
+    (sortList || []).forEach(function (e) {
+      (e.figs || []).forEach(function (f) { figDamagedCopies(f).forEach(function (d) { if (d.some(function (x) { return x.src === src; })) hit = { f: f, d: d }; }); });
+    });
+    if (hit) return hit;
+    var own = placedFindFig(a.setId ? sortFindEntry(a.setId) : null, a.itemNo);
+    return own && own.have > 0 ? { f: own, d: null } : null;
+  }
+  function placedFigDamageRow(akey, n, spot) {
+    var a = placedAssign.items[akey], row = figDamageRow("order", akey, n, a, spot.d);
+    row.type = "MINIFIG";
+    return row;
+  }
+  function placedFigDamageHtml(akey) {
+    var a = placedAssign.items[akey], n = a.kind === "setfig" && a.got ? a.got.add || 0 : 0, out = "";
+    for (var i = 0; i < n; i++) {
+      var spot = placedFigDamageAt(akey, i);
+      if (spot) out += (n > 1 ? '<div class="placed-hint">Fig ' + (i + 1) + ' of ' + n + '</div>' : '') + damagePickerHtml(placedFigDamageRow(akey, i, spot));
+    }
+    return out;
   }
   // The pickers on a bench piece's own page: one, or with several copies one per damaged copy and one to mark another.
   function benchDamageHtml(key) {
