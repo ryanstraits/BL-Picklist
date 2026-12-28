@@ -900,6 +900,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Confirmed items come off the Wanted list (Dec 2026)** — confirming what an ordered item is for takes that many off the Wanted
+  list; **Clear**, **Change** or removing the fig in progress puts them back with their notes (kept on the assignment as `bank`).
+  A line that names only other sets / figs stays, and **Just stock** only takes lines with no set or fig on them. A set's whole
+  fig comes off too once a fig in progress for it has every piece in hand or on order. Items confirmed before this came off
+  once, with a message on Placed; a line added again later is left. Sort's **Match to Wanted list** and the fig list check
+  allow for pieces already taken off. "Mark as submitted" still marks sets as on order (next step: only real orders should).
 - **Spreadsheet log and confirmed bar on placed orders (Dec 2026)** — **Log in spreadsheet** / **Logged ✓** inside each placed
   order, with the same blue outline (not logged) and ✓ badge on its card as orders received; same `spreadsheetLogged` flags.
   Order Lookup's **Mark all as logged** works on its Placed side too, for placed orders only (cancelled ones are skipped).

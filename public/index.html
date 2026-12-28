@@ -9508,7 +9508,7 @@
   // BrickLink's own status catches up. Either way, and also when the change was made on BrickLink, whatever was confirmed
   // from that order is checked in (placedAutoGot).
   var PLACED_HERE = { RECEIVED: 1, COMPLETED: 2 };
-  var placedAutoNote = "";
+  var placedAutoNote = "", placedAutoShown = false; // kept until it has been on screen
   var placedStatusBusy = null; // the order being updated
   function placedHereOnly(o) {
     var mine = placedAssign.status[o.orderId];
@@ -9648,6 +9648,7 @@
 
   function savePlacedAssign() {
     if (!placedAssignReady) return;
+    placedWantSync();
     postJSON("/api/pick-state?key=orderAssign", placedAssign).catch(function (err) {
       window.alert("Couldn’t save that match: " + err.message);
     });
@@ -9660,7 +9661,11 @@
       var saved = res[0] && !Array.isArray(res[0]) ? res[0] : {};
       placedAssign = { items: saved.items || {}, builds: saved.builds || {}, status: saved.status || {} };
       placedAssignReady = true;
+      placedAutoNote = "";
+      var off = placedWantSync(); // confirmed before this was tracked, or while the Wanted list couldn't be read
+      if (off) savePlacedAssign();
       placedAutoGot();
+      if (off) placedAutoNote = "Took " + off + " piece" + (off === 1 ? "" : "s") + " you’d already confirmed off your Wanted list." + (placedAutoNote ? " " + placedAutoNote : "");
     }).catch(function (err) { placedAssignError = err.message; });
   }
 
@@ -9707,6 +9712,85 @@
           });
       };
     }), 3);
+  }
+
+  // -- off the Wanted list once bought --
+  //
+  // A confirmed item comes off the Wanted list, and goes back if it's cleared or changed. What was taken is kept on the
+  // assignment (a.bank: [{ key, n, e: the line }]), or on a fig in progress for the set's own fig (b.bank), which
+  // comes off once all its pieces are covered. An unset bank means it hasn't been looked at yet.
+  function placedWantFits(w, setNo, nos) { // is this line for that set / fig? A line that names only others stays.
+    var src = realSources(w), mine = setNo ? String(setNo).replace(/-1$/, "") : "";
+    return !src.length || src.some(function (x) {
+      var figs = (String(x).toLowerCase().match(/(^|[^0-9a-z])[a-z]{2,4}\d{2,5}[a-z]?(?![0-9a-z])/g) || []).map(function (y) { return y.replace(/^[^0-9a-z]/, ""); });
+      var sets = (String(x).match(/(^|[^0-9A-Za-z])\d{3,7}(-\d+)?(?![0-9A-Za-z])/g) || []).map(function (y) { return y.replace(/^[^0-9]/, "").replace(/-1$/, ""); });
+      if (sets.length) return !!mine && sets.indexOf(mine) !== -1;
+      return !figs.length || figs.some(function (y) { return nos.indexOf(y) !== -1; });
+    });
+  }
+  function placedWantTake(type, nos, colorId, qty, since, fits) {
+    var out = [];
+    nos.filter(function (no, i) { return no && nos.indexOf(no) === i; }).forEach(function (no) {
+      var key = wantedListBankKey(type, no, colorId), w = wantedListBank[key];
+      if (!w || !(w.quantity > 0) || qty <= 0 || (w.addedAt || 0) > since || !fits(w)) return;
+      var n = Math.min(qty, w.quantity), line = JSON.parse(JSON.stringify(w));
+      delete line.quantity;
+      out.push({ key: key, n: n, e: line });
+      qty -= n; w.quantity -= n;
+      if (w.quantity <= 0) delete wantedListBank[key];
+    });
+    return out;
+  }
+  function placedWantBack(owner) {
+    var list = owner.bank || [];
+    delete owner.bank;
+    list.forEach(function (t) {
+      var w = wantedListBank[t.key];
+      if (!w) { w = wantedListBank[t.key] = JSON.parse(JSON.stringify(t.e)); w.quantity = 0; w.sources = w.sources || []; }
+      else (t.e.sources || []).forEach(function (x) { if ((w.sources = w.sources || []).indexOf(x) === -1) w.sources.push(x); });
+      w.quantity += t.n;
+    });
+    if (list.length) { updateWantedListBadge(); pushWantedBankState(); }
+  }
+  // Takes off whatever is confirmed and not looked at yet; returns how many pieces came off.
+  function placedWantSync() {
+    if (!placedAssignReady || !wantedBankRemoteLoaded) return 0;
+    var n = 0, take = function (owner, list) { owner.bank = list; list.forEach(function (t) { n += t.n; }); };
+    var figNos = function (e, no, mark) { // a set's fig may be on the list under another version's number
+      var f = placedFindFig(e, no);
+      return [no, mark && mark.key].concat(f ? [f.itemNo].concat((f.alts || []).map(function (x) { return x.itemNo; })) : []);
+    };
+    Object.keys(placedAssign.items).forEach(function (k) {
+      var a = placedAssign.items[k];
+      if (a.bank) return;
+      var e = a.setId ? sortFindEntry(a.setId) : null, fig = a.kind === "build" ? String(a.buildId).split("|")[0] : "";
+      var nos = a.kind === "setfig" ? figNos(e, a.itemNo, a.mark) : [a.itemNo];
+      take(a, placedWantTake(a.type, nos, a.colorId || 0, a.qty, a.at || 0, function (w) {
+        return a.kind === "stock" ? !realSources(w).length : placedWantFits(w, e && e.setNo, nos.concat(fig)); // stock doesn't fill a set's need
+      }));
+    });
+    Object.keys(placedAssign.builds).forEach(function (id) {
+      var b = placedAssign.builds[id], e = b.setId ? sortFindEntry(b.setId) : null;
+      if (b.bank || !b.mark || !e) return;
+      var nos = figNos(e, b.figNo, b.mark);
+      take(b, placedWantTake("MINIFIG", nos, 0, 1, b.mark.at || b.at || 0, function (w) { return placedWantFits(w, e.setNo, nos); }));
+    });
+    if (n) { updateWantedListBadge(); pushWantedBankState(); }
+    return n;
+  }
+  // Pieces a set still has marked as wanted / on order that are already off the Wanted list.
+  function placedOffWanted(e, type, no, colorId) {
+    var key = wantedListBankKey(type, no, colorId), n = 0;
+    var add = function (x) { if (x.setId === e.id && !x.got) (x.bank || []).forEach(function (t) { if (t.key === key) n += t.n; }); };
+    Object.keys(placedAssign.items).forEach(function (k) { if (placedAssign.items[k].kind !== "build") add(placedAssign.items[k]); });
+    Object.keys(placedAssign.builds).forEach(function (k) { add(placedAssign.builds[k]); });
+    return n;
+  }
+  function placedWantedHint(a) {
+    var n = (a.bank || []).reduce(function (t, x) { return t + x.n; }, 0);
+    if (!n) return '';
+    var left = a.bank.reduce(function (t, x) { return t + ((wantedListBank[x.key] || {}).quantity || 0); }, 0);
+    return '<div class="placed-hint">' + (a.qty > 1 || left ? n + ' taken' : 'Taken') + ' off your Wanted list' + (left ? ', ' + left + ' still on it' : '') + '</div>';
   }
 
   // -- marks on the set --
@@ -9798,12 +9882,14 @@
       var f = placedFindFig(e, b.figNo);
       if (!f) return false;
       b.mark = placedMark(e, "figsWanted", "figsOrdered", sortFigBuyTarget(f, sortFigUnit(f)).fig.itemNo, 1);
-    } else { placedUnmark(e, b.mark); b.mark = null; }
+      b.mark.at = Date.now();
+    } else { placedUnmark(e, b.mark); b.mark = null; placedWantBack(b); }
     return true;
   }
-  function dropPlacedBuild(id) {
+  function dropPlacedBuild(id, finished) {
     var b = placedAssign.builds[id];
     if (!b) return;
+    if (!finished) placedWantBack(b);
     if (b.setId) placedUnmark(sortFindEntry(b.setId), b.mark);
     delete placedAssign.builds[id];
   }
@@ -9832,6 +9918,7 @@
     placedUndoGot(a);
     var e = a.setId ? sortFindEntry(a.setId) : null;
     delete placedAssign.items[akey];
+    placedWantBack(a);
     if (a.kind === "build") {
       var b = placedAssign.builds[a.buildId];
       if (!b) return;
@@ -9915,7 +10002,8 @@
   }
   function placedSuggest(it, shared) {
     var out = [], key = placedPartKey(it), sets = sortList || [];
-    var bank = wantedListBank[wantedListBankKey(it.type, it.itemNo, it.colorId || 0)];
+    var was = ((placedAssign.items[it.akey] || {}).bank || [])[0]; // choosing again: the line it was taken off
+    var bank = was ? was.e : wantedListBank[wantedListBankKey(it.type, it.itemNo, it.colorId || 0)];
     var notes = bank ? realSources(bank).join(" | ") : "";
     var noted = function (setNo, figNo) { return notes && ((figNo && notes.indexOf(figNo) !== -1) || (setNo && notes.indexOf(String(setNo).replace(/-1$/, "")) !== -1)) ? 60 : 0; };
     var missing = function (e, no) { var f = placedFindFig(e, no); return f && (f.qty || 1) > (f.have || 0); };
@@ -9964,6 +10052,7 @@
       var state = a.kind === "stock" ? 'Stock — not for a set or fig' : (a.got ? 'Got it ✓ · ' : 'On order · ') + '<b>' + escapeHtml(a.label) + '</b>';
       var canUndo = a.kind !== "build" || placedAssign.builds[a.buildId];
       return '<div class="placed-state' + (a.got ? ' got' : '') + '">' + state + '</div>'
+        + placedWantedHint(a)
         + placedFigDamageHtml(it.akey)
         + (a.got ? (canUndo ? '<div class="placed-btns">' + btn("ungot", "Undo") + '</div>' : '')
           : '<div class="placed-btns">'
@@ -10122,7 +10211,7 @@
       });
     } else if (act === "remove") {
       if (!window.confirm("Remove " + b.figNo + " from Figs in progress? Any ordered pieces confirmed for it go back to being unconfirmed, and bench pieces go back to the bench.")) return;
-      Object.keys(placedAssign.items).forEach(function (k) { if (placedAssign.items[k].buildId === id) delete placedAssign.items[k]; });
+      Object.keys(placedAssign.items).forEach(function (k) { if (placedAssign.items[k].buildId === id) { placedWantBack(placedAssign.items[k]); delete placedAssign.items[k]; } });
       Object.keys(b.bench || {}).forEach(function (k) {
         if (figBench.pieces[k]) figBench.pieces[k].used = Math.max(0, (figBench.pieces[k].used || 0) - b.bench[k]);
         if (figBench.pieces[k] && b.damage && (b.damage[k] || []).length) setBenchDamage(figBench.pieces[k], "", b.damage[k]);
@@ -10133,7 +10222,7 @@
       var hurt = (st.parts || []).reduce(function (all, y) { return all.concat(damageForFig((b.damage || {})[y.p.key], y.p.key, y.p.name)); }, []);
       if (b.setId) {
         if (!e) { window.alert(b.setLabel + " isn’t on your Sort or Collect list any more. Remove this fig here if you’re finished with it."); return; }
-        dropPlacedBuild(id);
+        dropPlacedBuild(id, true);
         if (placedFigArrived(e, b.figNo, 1) && hurt.length) { var sf = placedFindFig(e, b.figNo); sf.dmg = sf.dmg.concat([hurt]); }
       } else {
         if (!window.confirm("Add " + b.figNo + " to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
@@ -10141,7 +10230,7 @@
         var figRow = csvObjToInventoryRow({ ITEMTYPE: "M", ITEMID: b.figNo, COLOR: "0", COLORNAME: "", ITEMNAME: b.name, QTY: "1", CONDITION: "U", PRICE: "", REMARKS: "", DESCRIPTION: "" });
         if (hurt.length) setRowDamage(figRow, hurt);
         inventoryRows.unshift(figRow);
-        dropPlacedBuild(id);
+        dropPlacedBuild(id, true);
         placedCommit();
         goToInventory();
         return;
@@ -10258,6 +10347,7 @@
     live.forEach(function (o) { pieces += o.totalCount; lots += o.uniqueCount; if (o.currencyCode === cur) spent += Number(o.grandTotal) || 0; });
     var tile = function (v, label) { return '<div class="stats-summary-tile"><strong class="mono">' + v + '</strong><span>' + label + '</span></div>'; };
     var tab = function (key, label) { return '<button type="button" class="set-fig-subview-btn' + (placedTab === key ? ' active' : '') + '" data-tab="' + key + '">' + label + '</button>'; };
+    placedAutoShown = !!placedAutoNote;
     return (placedAutoNote ? '<div class="placed-note placed-auto">' + placedAutoNote + '</div>' : '') + '<div class="stats-summary">' + tile(live.length, live.length === 1 ? 'order on the way' : 'orders on the way') + tile(pieces, 'items') + tile(escapeHtml(formatCurrency(spent, cur)), 'total') + '</div>'
       + '<div class="seg-row">' + tab("orders", 'Orders (' + (live.length + rest.length) + ')') + tab("items", 'On the way (' + lots + ')') + '</div>'
       + (placedTab === "items" ? placedItemsTabHtml(live)
@@ -10315,7 +10405,7 @@
   }
 
   function goToOrdersPlaced(openId, fromLookup) {
-    if (currentView !== "orders-placed") placedAutoNote = "";
+    if (currentView !== "orders-placed" && placedAutoShown) placedAutoNote = "";
     currentView = "orders-placed";
     placedOpenId = openId || null;
     placedFromLookup = !!(openId && fromLookup);
@@ -16308,13 +16398,13 @@
     // what the cards already account for comes off the pools first
     entries.forEach(function (e) {
       Object.keys(e.figsWanted || {}).forEach(function (k) {
-        var left = e.figsWanted[k];
-        (pool[k] || []).forEach(function (r) { var t = Math.min(left, r.left); r.left -= t; left -= t; });
+        var left = e.figsWanted[k] - placedOffWanted(e, "MINIFIG", k, 0);
+        (pool[k] || []).forEach(function (r) { var t = Math.max(0, Math.min(left, r.left)); r.left -= t; left -= t; });
       });
-      if (e.manualWanted) { var r0 = (manualPool[e.setNo] || [])[0]; if (r0 && r0.left > 0) r0.left--; }
+      if (e.manualWanted) { var r0 = (manualPool[e.setNo] || [])[0]; if (r0 && r0.left > 0 && !placedOffWanted(e, "INSTRUCTION", e.setNo, 0)) r0.left--; }
       Object.keys(e.partsWanted || {}).forEach(function (k) {
-        var left = e.partsWanted[k];
-        (partPool[k] || []).forEach(function (r) { var t = Math.min(left, r.left); r.left -= t; left -= t; });
+        var left = e.partsWanted[k] - placedOffWanted(e, "PART", k.split(":")[0], k.split(":")[1]);
+        (partPool[k] || []).forEach(function (r) { var t = Math.max(0, Math.min(left, r.left)); r.left -= t; left -= t; });
       });
     });
     var eligible = function (r, e) {
@@ -16362,7 +16452,7 @@
     var btn = document.getElementById("sortSyncWantedBtn");
     if (btn) { btn.disabled = true; btn.textContent = "Checking…"; }
     var done = function () { if (btn) { btn.disabled = false; btn.textContent = "Match to Wanted list"; } };
-    (wantedBankSyncPromise || syncWantedBankFromRemote()).then(function () {
+    (wantedBankSyncPromise || syncWantedBankFromRemote()).then(loadPlacedAssign).then(function () {
       var m = sortWantedMatches();
       done();
       if (!m.marks.length) {
@@ -16803,7 +16893,8 @@
     return out;
   }
 
-  function handleSortFigApply() {
+  function handleSortFigApply() { loadPlacedAssign().then(applySortFigList); } // so it knows what's already off the Wanted list
+  function applySortFigList() {
     var m = sortFigMatch(sortParseFigList(sortFigListText));
     if (!m.sets.length) return;
     var adj = sortFigWantedAdjustments(m);
@@ -16813,7 +16904,7 @@
     var adjPieces = adj.reduce(function (n, a) { return n + a.take; }, 0), offList = 0;
     var alsoList = adjPieces > 0 && window.confirm(adjPieces + " of these " + (adjPieces === 1 ? "was" : "were") + " on your Wanted list for these sets.\n\nTake " + (adjPieces === 1 ? "it" : "them") + " off the Wanted list too?\n(OK = yes, Cancel = leave the Wanted list as it is.)");
     adj.forEach(function (a) {
-      var e = a.e;
+      var e = a.e, off = placedOffWanted(e, "MINIFIG", a.itemNo, 0);
       e.figsWanted[a.itemNo] -= a.take;
       if (e.figsWanted[a.itemNo] <= 0) delete e.figsWanted[a.itemNo];
       if (e.figsOrdered && e.figsOrdered[a.itemNo] !== undefined) {
@@ -16822,7 +16913,7 @@
       }
       if (alsoList) {
         var key = wantedListBankKey("MINIFIG", a.itemNo, 0), w = wantedListBank[key];
-        if (w) { var t = Math.min(a.take, w.quantity || 0); w.quantity -= t; offList += t; if (w.quantity <= 0) delete wantedListBank[key]; }
+        if (w) { var t = Math.min(Math.max(0, a.take - off), w.quantity || 0); w.quantity -= t; offList += t; if (w.quantity <= 0) delete wantedListBank[key]; }
       }
     });
     if (alsoList && offList) { updateWantedListBadge(); pushWantedBankState(); }
