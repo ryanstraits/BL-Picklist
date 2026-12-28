@@ -1321,7 +1321,7 @@
      own Price field, not on page load or any other edit. On a long list
      this is the at-a-glance way to tell "already looked at the price" from
      "haven't gotten to it yet" without re-reading each one. */
-  .inventory-row.needs-review { border: 2px solid var(--info); }
+  .inventory-row.needs-review, .placed-item.needs-review { border: 2px solid var(--info); }
   .inventory-row-check {
     flex: none;
     width: 20px;
@@ -1608,7 +1608,10 @@
   .placed-status-btns .status-action-btn[data-pstatus="UNDO"]:not(:disabled) { color: var(--text); }
   .placed-note.placed-auto { margin: 0 0 12px; color: var(--success); }
   .placed-status-btns .status-action-btn { width: 100%; height: 36px; margin: 0; box-sizing: border-box; }
-  .placed-status-btns .status-action-btn:only-child { grid-column: 1 / -1; }
+  .placed-status-btns .status-action-btn { padding: 0 4px; }
+  .placed-btns.placed-status-btns { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .placed-status-btns .spreadsheet-logged-msg { height: 36px; box-sizing: border-box; background: none; font-family: inherit; }
+  .placed-status-btns > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   /* ---- Figs ---- */
   #figBlocks .placed-item[role="button"] { cursor: pointer; }
   .fig-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; }
@@ -2849,6 +2852,7 @@
           // treatment, so a remote sync landing while it's open needs the
           // same nudge.
           if (currentView === "order-lookup") renderOrderLookupResults();
+          if (currentView === "orders-placed") renderOrdersPlacedView();
         }
       })
       .catch(function () { /* offline or first run — keep whatever's local */ });
@@ -9301,6 +9305,7 @@
   // Every order, from the full history and from the open-orders list, that
   // isn't currently counted as logged in the spreadsheet.
   function unloggedOrderIds() {
+    if (orderLookupKind === "placed") return (placedRows || []).filter(placedNeedsLog).map(function (o) { return o.orderId; });
     var seen = {}, ids = [];
     (statsRows || []).concat(orders || []).forEach(function (o) {
       if (o && o.orderId && !seen[o.orderId] && !isOrderLogged(o.orderId)) { seen[o.orderId] = true; ids.push(o.orderId); }
@@ -9396,7 +9401,7 @@
         + '<option value="oldest"' + (orderLookupSortKey === "oldest" ? ' selected' : '') + '>Oldest first</option>'
         + '</select>'
         + '</div>'
-        + (placed ? "" : orderLookupMarkAllHtml())
+        + orderLookupMarkAllHtml()
         + '<div class="inventory-summary-row"><span>' + rows.length + ' order' + (rows.length === 1 ? '' : 's') + '</span></div>'
         + (cappedRows.length ? cappedRows.map(cardHtml).join("") : '<div class="state-block">No orders in this range.</div>')
         + (rows.length > cappedRows.length ? '<div class="manage-inventory-cap-note">Showing the first ' + cappedRows.length + ' of ' + rows.length + ' orders — narrow the range or search above to find a specific one.</div>' : '');
@@ -9413,7 +9418,7 @@
       markAllBtn.addEventListener("click", function () {
         var ids = unloggedOrderIds();
         if (!ids.length) return;
-        if (!window.confirm("Mark all " + ids.length + " unlogged order" + (ids.length === 1 ? "" : "s") + " as logged in your spreadsheet?")) return;
+        if (!window.confirm("Mark all " + ids.length + " unlogged order" + (ids.length === 1 ? "" : "s") + (placed ? " you placed" : "") + " as logged in your spreadsheet?")) return;
         ids.forEach(function (id) { spreadsheetLogged[id] = true; });
         pushOrderActions();
         renderOrderLookupResults();
@@ -9530,12 +9535,13 @@
     }
     return n;
   }
-  function placedStatusBtnsHtml(o) {
+  function placedStatusBtnsHtml(o, withLog) {
     var now = placedStatus(o), mine = placedHereOnly(o), btns = [];
     var btn = function (st, label, cls) { return '<button type="button" class="status-action-btn ' + cls + '" data-pstatus="' + st + '" data-order="' + escapeHtml(o.orderId) + '"' + (placedStatusBusy === o.orderId ? ' disabled' : '') + '>' + label + '</button>'; };
     if (now === "PAID" || now === "PACKED" || now === "SHIPPED") btns.push(btn("RECEIVED", "Mark as received", "to-shipped"));
     if (btns.length || now === "RECEIVED") btns.push(btn("COMPLETED", "Mark as completed", "to-completed"));
     if (mine) btns.push(btn("UNDO", "Undo " + STATUS_META[mine].label.toLowerCase(), ""));
+    if (withLog) btns.push(placedLogBtnHtml(o));
     return (mine ? '<div class="placed-hint">Marked in this app only. BrickLink still says ' + escapeHtml((STATUS_META[o.status] || { label: o.status }).label) + '.</div>' : '')
       + (btns.length ? '<div class="placed-btns placed-status-btns">' + btns.join("") + '</div>' : '');
   }
@@ -10005,10 +10011,25 @@
       box.innerHTML = html;
       wireThumbLinks(box);
     });
+    patchPlacedProgress();
     var note = ordersPlacedView.querySelector(".placed-note:not(.placed-auto)");
     if (note) note.innerHTML = placedNoteText();
     var gotAll = document.getElementById("placedGotAll");
     if (gotAll) { var n = placedReadyToGet().length; gotAll.disabled = !n; gotAll.textContent = n ? "Got it all (" + n + " confirmed)" : "Nothing waiting to check in"; }
+  }
+  // An open order's bar in the top bar, like Add Inventory's "priced" one: how many lots have a confirmed place to go.
+  // Lots still to confirm get the same blue outline as a row waiting for its price.
+  function patchPlacedProgress() {
+    var items = placedOpenId && placedAssignReady ? placedShownItems() : [];
+    var done = items.filter(function (it) { return placedAssign.items[it.akey]; }).length;
+    topbarProgressRow.classList.toggle("hidden", !items.length);
+    if (!items.length) return;
+    topbarProgressFill.style.width = Math.round(100 * done / items.length) + "%";
+    topbarProgressFill.classList.toggle("done", done === items.length);
+    topbarProgressLabel.textContent = done + "/" + items.length + " confirmed";
+    ordersPlacedView.querySelectorAll(".placed-assign").forEach(function (box) {
+      box.parentNode.classList.toggle("needs-review", !placedAssign.items[box.getAttribute("data-akey")]);
+    });
   }
   function placedShownItems() {
     if (placedOpenId) { var d = (placedDetails[placedOpenId] || {}).data; return d ? d.items : []; }
@@ -10130,9 +10151,15 @@
     redrawFigs();
   }
 
+  // Logged in the spreadsheet: the same flags as orders received (order numbers are never shared between the two).
+  function placedNeedsLog(o) { return o.status !== "CANCELLED" && !isOrderLogged(o.orderId); }
+  function placedLogBtnHtml(o) {
+    var on = isOrderLogged(o.orderId);
+    return '<button type="button" class="' + (on ? 'spreadsheet-logged-msg" title="Tap to undo' : 'status-action-btn to-logged') + '" data-plog="' + escapeHtml(o.orderId) + '">' + (on ? 'Logged ✓' : 'Log in spreadsheet') + '</button>';
+  }
   function placedCardHtml(o) {
-    return '<div class="order-card" role="button" tabindex="0" data-order="' + escapeHtml(o.orderId) + '">'
-      + '<div class="order-top-row"><span class="order-id-group"><span class="order-id mono">#' + escapeHtml(o.orderId) + '</span>' + statusBadgeHtml(placedStatus(o)) + '</span>'
+    return '<div class="order-card' + (placedNeedsLog(o) ? ' needs-log' : '') + '" role="button" tabindex="0" data-order="' + escapeHtml(o.orderId) + '">'
+      + '<div class="order-top-row"><span class="order-id-group"><span class="order-id mono">#' + escapeHtml(o.orderId) + '</span>' + statusBadgeHtml(placedStatus(o)) + loggedIconHtml(o.orderId) + '</span>'
       + '<span class="order-date">' + escapeHtml(formatDate(o.date)) + '</span></div>'
       + '<div class="order-buyer"><span>' + escapeHtml(decodeHtmlEntities(o.store || o.seller)) + '</span>'
       + (o.grandTotal ? '<span class="order-total mono">' + escapeHtml(formatCurrency(o.grandTotal, o.currencyCode)) + '</span>' : '') + '</div>'
@@ -10204,7 +10231,7 @@
     var money = function (label, n, sign) { return n > 0 ? row(label, '<span class="mono">' + (sign || '') + escapeHtml(formatCurrency(n, cur)) + '</span>') : ''; };
     return top
       + '<div class="placed-head">'
-      + '<div class="order-top-row"><span class="order-id-group"><span class="order-id mono">#' + escapeHtml(d.orderId) + '</span>' + statusBadgeHtml(placedStatus(d)) + '</span>'
+      + '<div class="order-top-row"><span class="order-id-group"><span class="order-id mono">#' + escapeHtml(d.orderId) + '</span>' + statusBadgeHtml(placedStatus(d)) + loggedIconHtml(d.orderId) + '</span>'
       + '<span class="order-date">' + escapeHtml(formatDate(d.date)) + '</span></div>'
       + '<div class="order-buyer"><span>' + escapeHtml(decodeHtmlEntities(d.store || d.seller)) + (d.store && d.seller ? ' (' + escapeHtml(d.seller) + ')' : '') + '</span></div>'
       + '<div class="contact-section">'
@@ -10214,9 +10241,9 @@
       + '<div class="contact-row financial-total"><span class="contact-label">Total</span><span class="mono">' + escapeHtml(formatCurrency(c.grandTotal, cur)) + '</span></div>'
       + '</div>'
       + '<a class="reset-btn placed-bl-link" href="https://www.bricklink.com/orderDetail.asp?ID=' + encodeURIComponent(d.orderId) + '" target="_blank" rel="noopener noreferrer">Open on BrickLink</a>'
-      + placedStatusBtnsHtml(d)
+      + placedStatusBtnsHtml(d, true)
       + '</div>'
-      + (d.items.length ? '<div class="placed-note"></div><button type="button" class="reset-btn sort-tint-green placed-wide" id="placedGotAll"></button>' : '')
+      + (d.items.length ? '<button type="button" class="reset-btn sort-tint-green placed-wide" id="placedGotAll"></button>' : '')
       + (d.items.map(function (it) { return placedItemHtml(it, placedFactor(d)); }).join("")
         || '<div class="state-block">BrickLink no longer has this order’s items.</div>')
       + '<button type="button" class="reset-btn placed-back">' + back + '</button>';
@@ -10268,7 +10295,13 @@
   ordersPlacedView.addEventListener("click", function (ev) {
     var dmgBtn = ev.target.closest("[data-dmg]");
     var stBtn = ev.target.closest("[data-pstatus]");
-    if (stBtn) handlePlacedStatus(stBtn); else if (dmgBtn) handleFigDamage(dmgBtn); else handlePlacedAssign(ev);
+    var logBtn = ev.target.closest("[data-plog]");
+    if (logBtn) {
+      var logId = logBtn.getAttribute("data-plog");
+      spreadsheetLogged[logId] = !isOrderLogged(logId);
+      pushOrderActions();
+      renderOrdersPlacedView();
+    } else if (stBtn) handlePlacedStatus(stBtn); else if (dmgBtn) handleFigDamage(dmgBtn); else handlePlacedAssign(ev);
   });
   ordersPlacedView.addEventListener("change", handlePlacedAssign);
 

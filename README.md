@@ -900,6 +900,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Spreadsheet log and confirmed bar on placed orders (Dec 2026)** — **Log in spreadsheet** / **Logged ✓** inside each placed
+  order, with the same blue outline (not logged) and ✓ badge on its card as orders received; same `spreadsheetLogged` flags.
+  Order Lookup's **Mark all as logged** works on its Placed side too, for placed orders only (cancelled ones are skipped).
+  An open placed order shows the Add Inventory style bar in the top bar, "3/7 confirmed": lots with a confirmed place to go
+  (a set, a fig in progress, or stock). Lots still to confirm have the blue outline a row waiting for its price has.
 - **Received / Completed on placed orders (Dec 2026)** — **Mark as received** and **Mark as completed** on each paid, packed or
   shipped order under Placed (card and order page). BrickLink is asked first; a forum report says its API refuses status changes on
   placed orders, so a refusal keeps the status in the app only (`orderAssign.status`, with **Undo**) and says so. Either way, and
