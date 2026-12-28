@@ -11,6 +11,9 @@ const { requireAuth } = require('./lib/site-auth');
 // status enum (funwithbots/go-bricklink-api), the same source that already
 // got is_retain/is_stock_room right.
 const ALLOWED_STATUSES = new Set(['PACKED', 'SHIPPED', 'COMPLETED']);
+// Orders this account placed as a buyer (payload.placed): the two statuses a buyer sets.
+// BrickLink's API may refuse these on placed orders; the page then keeps the status itself.
+const ALLOWED_PLACED = new Set(['RECEIVED', 'COMPLETED']);
 
 exports.handler = requireAuth(async (event) => {
   if (event.httpMethod !== 'POST') {
@@ -24,9 +27,9 @@ exports.handler = requireAuth(async (event) => {
     return { statusCode: 400, body: 'Invalid JSON body' };
   }
 
-  const { orderId, status } = payload;
-  if (!orderId || !ALLOWED_STATUSES.has(status)) {
-    return { statusCode: 400, body: 'orderId and a supported status (PACKED, SHIPPED, or COMPLETED) are required' };
+  const { orderId, status, placed } = payload;
+  if (!orderId || !(placed ? ALLOWED_PLACED : ALLOWED_STATUSES).has(status)) {
+    return { statusCode: 400, body: 'orderId and a supported status (PACKED, SHIPPED, or COMPLETED; RECEIVED or COMPLETED for a placed order) are required' };
   }
 
   try {

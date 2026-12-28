@@ -900,6 +900,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Received / Completed on placed orders (Dec 2026)** — **Mark as received** and **Mark as completed** on each paid, packed or
+  shipped order under Placed (card and order page). BrickLink is asked first; a forum report says its API refuses status changes on
+  placed orders, so a refusal keeps the status in the app only (`orderAssign.status`, with **Undo**) and says so. Either way, and
+  when the status was changed on BrickLink itself (seen when Placed or Figs loads), everything confirmed from that order is marked
+  **Got it**. Manuals still wait for a rating, and an item whose Got it was undone isn't checked in again.
 - **Damage follows the piece (Dec 2026)** — the Add Inventory **Damage** picker is also on every piece in hand on Bench, Pull list
   and In progress (a loose torso offers torso, arms and hands). Damage belongs to one physical copy: with several of a part on the
   bench, each damaged copy is kept apart and a fig can use either. It moves into the fig in progress, back to the bench if that fig
