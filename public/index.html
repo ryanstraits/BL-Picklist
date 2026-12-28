@@ -819,7 +819,7 @@
     .sort-ic-more { font-size: 12px; }
   }
   .sort-ic.on { color: var(--text); opacity: 1; }
-  /* On your Wanted list: muted yellow. On order (the list was submitted): white with a small dot. */
+  /* On your Wanted list: muted yellow. On order (confirmed under Orders Placed): white with a small dot. */
   .sort-ic.wanted { color: var(--onlist); opacity: 1; }
   .sort-ic.ordered { color: var(--text); opacity: 1; }
   .sort-ic.ordered::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--onlist); }
@@ -1792,6 +1792,9 @@
   .wanted-toolbar .wanted-count { flex: 1; min-width: 0; }
   .wanted-toolbar select { flex: none; width: 52%; height: 34px; }
   #view-wanted-list .manage-inventory-hint { margin-top: 10px; font-size: 12px; }
+  #wantedNoOrder:not(:empty) { margin: 12px 0; }
+  #wantedNoOrder > .placed-hint { margin: 10px 0; }
+  #wantedNoOrder > .placed-btns { margin: 0 0 10px; }
   #view-wanted-list .set-fig-lookup-intro { margin: 0; }
   #view-wanted-list .import-row { margin-top: 12px; }
   #view-wanted-list .wanted-manual-add { margin-top: 10px; }
@@ -9654,10 +9657,13 @@
     });
   }
 
+  // One load at a time: a second one would bring back the copy from before the first took things off the Wanted list.
+  var placedAssignLoading = null;
   function loadPlacedAssign() {
     if (placedAssignReady) return Promise.resolve();
+    if (placedAssignLoading) return placedAssignLoading;
     placedAssignError = null;
-    return Promise.all([fetchJSON("/api/pick-state?key=orderAssign"), ensureSortLoaded(), wantedBankSyncPromise || syncWantedBankFromRemote()]).then(function (res) {
+    placedAssignLoading = Promise.all([fetchJSON("/api/pick-state?key=orderAssign"), ensureSortLoaded(), wantedBankSyncPromise || syncWantedBankFromRemote()]).then(function (res) {
       var saved = res[0] && !Array.isArray(res[0]) ? res[0] : {};
       placedAssign = { items: saved.items || {}, builds: saved.builds || {}, status: saved.status || {} };
       placedAssignReady = true;
@@ -9666,7 +9672,8 @@
       if (off) savePlacedAssign();
       placedAutoGot();
       if (off) placedAutoNote = "Took " + off + " piece" + (off === 1 ? "" : "s") + " you’d already confirmed off your Wanted list." + (placedAutoNote ? " " + placedAutoNote : "");
-    }).catch(function (err) { placedAssignError = err.message; });
+    }).catch(function (err) { placedAssignError = err.message; }).then(function () { placedAssignLoading = null; });
+    return placedAssignLoading;
   }
 
   // Which figs a part belongs to doesn't change much, so short answers are kept on the device.
@@ -9733,9 +9740,10 @@
     nos.filter(function (no, i) { return no && nos.indexOf(no) === i; }).forEach(function (no) {
       var key = wantedListBankKey(type, no, colorId), w = wantedListBank[key];
       if (!w || !(w.quantity > 0) || qty <= 0 || (w.addedAt || 0) > since || !fits(w)) return;
-      var n = Math.min(qty, w.quantity), line = JSON.parse(JSON.stringify(w));
-      delete line.quantity;
-      out.push({ key: key, n: n, e: line });
+      var n = Math.min(qty, w.quantity), line = JSON.parse(JSON.stringify(w)), up = Math.min(n, wantedUploaded(w));
+      delete line.quantity; delete line.upQty;
+      out.push({ key: key, n: n, e: line, up: up });
+      if (up) w.upQty = wantedUploaded(w) - up;
       qty -= n; w.quantity -= n;
       if (w.quantity <= 0) delete wantedListBank[key];
     });
@@ -9748,6 +9756,7 @@
       var w = wantedListBank[t.key];
       if (!w) { w = wantedListBank[t.key] = JSON.parse(JSON.stringify(t.e)); w.quantity = 0; w.sources = w.sources || []; }
       else (t.e.sources || []).forEach(function (x) { if ((w.sources = w.sources || []).indexOf(x) === -1) w.sources.push(x); });
+      if (t.up) { w.upQty = wantedUploaded(w) + t.up; w.upAt = w.upAt || t.e.upAt; }
       w.quantity += t.n;
     });
     if (list.length) { updateWantedListBadge(); pushWantedBankState(); }
@@ -9801,7 +9810,7 @@
     if (v > 0) e[field][key] = v; else delete e[field][key];
   }
   // Raises the set's wanted / on-order counts to cover this too. A lot already marked by hand
-  // ("Mark as submitted") is this same purchase, so it isn't counted twice.
+  // (the old "Mark as submitted") is this same purchase, so it isn't counted twice.
   function placedMark(e, wantF, ordF, key, qty) {
     var before = 0;
     var count = function (a, n) { if (a.mark && !a.got && a.setId === e.id && a.mark.key === key && a.mark.ordF === ordF) before += n; };
@@ -11949,6 +11958,8 @@
           quantity: Math.max(ea.quantity, eb.quantity),
           sources: sources,
           addedAt: Math.max(ea.addedAt || 0, eb.addedAt || 0) || undefined,
+          upQty: Math.max(ea.upQty || 0, eb.upQty || 0) || undefined,
+          upAt: Math.max(ea.upAt || 0, eb.upAt || 0) || undefined,
         };
       } else {
         merged[k] = ea || eb;
@@ -12408,6 +12419,121 @@
     return "mailto:thabrickstud@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + mailtoBody(xml);
   }
 
+  // How many of a line were on the list last uploaded to BrickLink, and how many lines have something new since.
+  function wantedUploaded(w) { return Math.min(w.upQty || 0, w.quantity || 0); }
+  function wantedToUpload() { return wantedListBankEntries().filter(function (r) { return wantedUploaded(r.entry) < r.entry.quantity; }).length; }
+
+  // -- on order with no order behind it --
+  //
+  // Only confirming an item under Orders Placed marks something on order now. Marks from before (the old "Mark as
+  // submitted" set them all at once) are listed here until each is cleared, or kept as bought elsewhere (e.ordElse).
+  var wantedNoOrderUi = { open: false, state: "", shown: 20 }; // state of the order check: "", "loading", "ready", "failed"
+  function wantedNoOrderRows() {
+    if (!placedAssignReady) return [];
+    var out = [], covered = {};
+    var cover = function (setId, field, key, n) { var k = setId + "|" + field + "|" + key; covered[k] = (covered[k] || 0) + n; };
+    Object.keys(placedAssign.items).forEach(function (k) {
+      var a = placedAssign.items[k];
+      if (a.got || !a.setId) return;
+      if (a.kind === "manual") cover(a.setId, "manual", "", 1);
+      else if (a.kind !== "build" && a.mark) cover(a.setId, a.mark.ordF, a.mark.key, a.qty);
+    });
+    Object.keys(placedAssign.builds).forEach(function (k) { var b = placedAssign.builds[k]; if (b.mark) cover(b.setId, b.mark.ordF, b.mark.key, 1); });
+    (sortList || []).forEach(function (e) {
+      var add = function (field, key, n, item) {
+        n -= (covered[e.id + "|" + field + "|" + key] || 0) + ((e.ordElse || {})[field + "|" + key] || 0);
+        if (n > 0) out.push({ id: e.id + "|" + field + "|" + key, e: e, field: field, key: key, n: n, item: item });
+      };
+      Object.keys(e.figsOrdered || {}).forEach(function (k) {
+        var f = placedFindFig(e, k), v = f && sortFigVariants(f).filter(function (x) { return x.itemNo === k; })[0];
+        add("figsOrdered", k, e.figsOrdered[k], { type: "MINIFIG", itemNo: k, colorId: 0, name: (v && v.name) || (f && f.name) || "", nos: f ? sortFigVariants(f).map(function (x) { return x.itemNo; }) : [k] });
+      });
+      Object.keys(e.partsOrdered || {}).forEach(function (k) {
+        var at = k.lastIndexOf(":");
+        add("partsOrdered", k, e.partsOrdered[k], { type: "PART", itemNo: k.slice(0, at), colorId: Number(k.slice(at + 1)) || 0, name: "", nos: [k.slice(0, at)] });
+      });
+      if (e.manualOrdered) add("manual", "", 1, { type: "INSTRUCTION", itemNo: e.setNo, colorId: 0, name: "Manual", nos: [e.setNo] });
+    });
+    // one still waiting to be confirmed in an open order; each ordered lot answers for as many as it holds
+    var lots = placedLoadedItems().filter(function (x) { return !placedAssign.items[x.it.akey]; }).map(function (x) { return { it: x.it, orderId: x.orderId, left: x.it.qty }; });
+    out.forEach(function (r) {
+      var hit = lots.filter(function (x) { return x.left > 0 && x.it.type === r.item.type && r.item.nos.indexOf(x.it.itemNo) !== -1 && (r.item.type !== "PART" || (x.it.colorId || 0) === r.item.colorId); })[0];
+      if (hit) { hit.left -= r.n; r.orderId = hit.orderId; }
+    });
+    return out;
+  }
+  function wantedNoOrderHtml(colorsMap) {
+    var rows = wantedNoOrderRows(), ui = wantedNoOrderUi;
+    if (!rows.length) return '';
+    var html = '<button type="button" class="damage-bar' + (ui.open ? ' open' : '') + '" data-no="toggle" aria-expanded="' + ui.open + '">On order, but no order confirmed (' + rows.length + ')</button>';
+    if (!ui.open) return html;
+    if (ui.state === "loading") return html + '<div class="placed-hint">Checking your open orders…</div>';
+    if (ui.state === "failed") return html + '<div class="placed-hint">Couldn’t check your open orders, so some of these may be in one.</div><button type="button" class="reset-btn placed-wide" data-no="retry">Try again</button>';
+    var btn = function (act, label, cls, id) { return '<button type="button" class="reset-btn placed-btn ' + cls + '" data-no="' + act + '"' + (id ? ' data-id="' + escapeHtml(id) + '"' : '') + '>' + label + '</button>'; };
+    var free = rows.filter(function (r) { return !r.orderId; }).length;
+    return html + '<div class="placed-hint">These sets were marked on order before that came from real orders. <b>Not bought</b> takes the mark off; <b>Bought elsewhere</b> keeps it.</div>'
+      + (free > 1 ? '<div class="placed-btns">' + btn("allnot", 'None bought (' + free + ')', 'sort-tint-red') + btn("allelse", 'All elsewhere (' + free + ')', '') + '</div>' : '')
+      + rows.slice(0, ui.shown).map(function (r) {
+        var color = r.item.colorId ? colorsMap[r.item.colorId] : null;
+        return '<div class="item-row placed-item"><div class="item-thumb">' + thumbHtml({ type: r.item.type, itemNo: r.item.itemNo, colorId: r.item.colorId, newOrUsed: "U" }) + (r.n > 1 ? '<span class="qty-chip">' + r.n + '</span>' : '') + '</div>'
+          + '<div class="item-body"><div class="item-line1"><span class="item-no mono">' + escapeHtml(r.item.itemNo) + '</span></div>'
+          + (r.item.name ? '<div class="item-name">' + escapeHtml(decodeHtmlEntities(r.item.name)) + '</div>' : '')
+          + (isRealColorName(color) ? '<div class="item-color">' + escapeHtml(color) + '</div>' : '')
+          + '<div class="item-color">For ' + escapeHtml(sortSetLabel(r.e) + (r.e.name ? " · " + decodeHtmlEntities(r.e.name) : "")) + '</div></div>'
+          + '<div class="placed-assign">' + (r.orderId ? '<div class="placed-hint">Looks like it’s in order #' + escapeHtml(r.orderId) + ', not confirmed yet.</div><div class="placed-btns">' + btn("order", "Go to order", "sort-tint-green", r.orderId) + '</div>' : '')
+          + '<div class="placed-btns">' + btn("not", "Not bought", "sort-tint-red", r.id) + btn("else", "Bought elsewhere", "", r.id) + '</div></div></div>';
+      }).join("")
+      + (rows.length > ui.shown ? '<button type="button" class="reset-btn placed-wide" data-no="more">Show more (' + (rows.length - ui.shown) + ')</button>' : '');
+  }
+  function redrawWantedNoOrder() {
+    var box = document.getElementById("wantedNoOrder");
+    if (!box || currentView !== "wanted-list") return;
+    getColors().then(function (colorsMap) { box.innerHTML = wantedNoOrderHtml(colorsMap); wireThumbLinks(box); });
+  }
+  // Looks through the open orders for ones that only need confirming.
+  function loadWantedNoOrder() {
+    if (wantedNoOrderUi.state === "loading") return;
+    wantedNoOrderUi.state = "loading";
+    redrawWantedNoOrder();
+    var open = [];
+    (placedRows ? Promise.resolve() : fetchPlacedOrders()).then(function () {
+      open = (placedRows || []).filter(function (o) { return !o.filed && o.status !== "PURGED" && o.status !== "CANCELLED"; });
+      return runPool(open.map(function (o) { return function () { return loadPlacedDetail(o.orderId); }; }), 3);
+    }).then(function () {
+      wantedNoOrderUi.state = placedRows && open.every(function (o) { return (placedDetails[o.orderId] || {}).data; }) ? "ready" : "failed";
+      redrawWantedNoOrder();
+    });
+  }
+  function clearNoOrder(r, elsewhere) {
+    var e = r.e;
+    if (elsewhere) { if (!e.ordElse) e.ordElse = {}; e.ordElse[r.field + "|" + r.key] = (e.ordElse[r.field + "|" + r.key] || 0) + r.n; return; }
+    // still wanted (yellow) if it's on the Wanted list for this set, otherwise back to grey
+    var listed = r.item.nos.some(function (no) { var w = wantedListBank[wantedListBankKey(r.item.type, no, r.item.colorId)]; return w && w.quantity > 0 && placedWantFits(w, e.setNo, r.item.nos); });
+    if (r.field === "manual") { delete e.manualOrdered; if (!listed) delete e.manualWanted; return; }
+    placedAdd(e, r.field, r.key, -r.n);
+    if (!listed) placedAdd(e, r.field === "figsOrdered" ? "figsWanted" : "partsWanted", r.key, -r.n);
+  }
+  function handleWantedNoOrder(ev) {
+    var t = ev.target.closest("[data-no]");
+    if (!t) return;
+    var act = t.getAttribute("data-no"), id = t.getAttribute("data-id"), rows = wantedNoOrderRows();
+    if (act === "toggle") {
+      wantedNoOrderUi.open = !wantedNoOrderUi.open;
+      if (wantedNoOrderUi.open && wantedNoOrderUi.state !== "ready") { loadWantedNoOrder(); return; }
+    } else if (act === "retry") { loadWantedNoOrder(); return; }
+    else if (act === "more") wantedNoOrderUi.shown += 20;
+    else if (act === "order") { goToOrdersPlaced(id); window.scrollTo(0, 0); return; }
+    else {
+      var all = act === "allnot" || act === "allelse", gone = act === "not" || act === "allnot";
+      var pick = rows.filter(function (r) { return all ? !r.orderId : r.id === id; });
+      if (!pick.length) return;
+      if (all && !window.confirm(gone ? "Take the on-order mark off " + pick.length + " item" + (pick.length === 1 ? "" : "s") + "?\nYour sets will show them as still needed." : "Keep " + pick.length + " item" + (pick.length === 1 ? "" : "s") + " as on order, bought somewhere other than BrickLink?")) return;
+      pick.forEach(function (r) { clearNoOrder(r, !gone); });
+      saveSortList();
+    }
+    redrawWantedNoOrder();
+  }
+
   function wantedListBankRowHtml(key, entry, colorsMap) {
     var pseudoItem = { type: entry.type, itemNo: entry.itemNo, colorId: entry.colorId, newOrUsed: "N" };
     var colorName = entry.colorId ? (colorsMap[entry.colorId] || null) : null;
@@ -12425,6 +12551,7 @@
       + '<div class="item-name">' + escapeHtml(entry.name || "") + '</div>'
       + (isRealColorName(colorName) ? '<div class="item-color">' + escapeHtml(colorName) + '</div>' : '')
       + (sources.length ? '<div class="item-color">From: ' + escapeHtml(sources.join(", ")) + '</div>' : '')
+      + (wantedUploaded(entry) ? '<div class="item-color">' + (wantedUploaded(entry) < entry.quantity ? wantedUploaded(entry) + ' of ' + entry.quantity + ' uploaded' : 'Uploaded') + (entry.upAt ? ' ' + escapeHtml(formatDate(new Date(entry.upAt).toISOString())) : '') + '</div>' : '')
       // which set / fig a hand-added piece is for: chips you can remove, and a box to add another
       + '<div class="wanted-bank-for">'
       + forNotes.map(function (n) {
@@ -12446,16 +12573,18 @@
     var rows = wantedListBankEntries();
     if (!rows.length) {
       wantedListView.innerHTML = '<div class="set-fig-lookup-intro">Nothing in your wanted list yet. From Set/Fig Lookup, tap “+ Add to wanted list” on anything not in stock — it collects here across as many lookups as you need, so you can place one combined BrickLink order instead of one per set or minifig.</div>'
-        + wantedBankImportHtml(colorsMap);
+        + wantedBankImportHtml(colorsMap) + '<div id="wantedNoOrder">' + wantedNoOrderHtml(colorsMap) + '</div>';
       wireWantedBankImport(colorsMap);
+      wireThumbLinks(wantedListView);
       return;
     }
     rows = wantedSortedEntries(rows, colorsMap);
+    var toUpload = wantedToUpload();
     var totalQty = rows.reduce(function (sum, r) { return sum + r.entry.quantity; }, 0);
     wantedListView.innerHTML = ''
       + '<div class="set-fig-lookup-intro">Everything added from Set/Fig Lookup — or imported — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
       + wantedBankImportHtml(colorsMap)
-      + '<div class="wanted-toolbar"><span class="wanted-count">' + rows.length + ' part' + (rows.length === 1 ? '' : 's') + '/figs · ' + totalQty + ' pieces</span>'
+      + '<div class="wanted-toolbar"><span class="wanted-count">' + rows.length + ' part' + (rows.length === 1 ? '' : 's') + '/figs · ' + totalQty + ' pieces' + (toUpload && toUpload < rows.length ? ' · ' + toUpload + ' to upload' : '') + '</span>'
       + '<select class="manage-inventory-sort-select" id="wantedSortSelect" aria-label="Sort the list">'
       + WANTED_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (wantedSortKey === o[0] ? ' selected' : '') + '>' + 'Sort: ' + o[1] + '</option>'; }).join("")
       + '</select></div>'
@@ -12463,10 +12592,11 @@
       + '<button type="button" class="reset-btn" id="wantedBankCopyBtn">Copy XML</button>'
       + '<button type="button" class="reset-btn" id="wantedBankExportBtn">Export XML</button>'
       + '<a class="reset-btn wanted-bank-email-link" id="wantedBankEmailLink" href="' + escapeHtml(wantedListBankEmailHref()) + '">Email list</a>'
-      + '<button type="button" class="reset-btn sort-tint-green" id="wantedBankSubmittedBtn">Mark as submitted</button>'
+      + '<button type="button" class="reset-btn sort-tint-green" id="wantedBankUploadedBtn" aria-pressed="' + !toUpload + '">' + (toUpload ? 'Mark as uploaded' : 'Uploaded ✓') + '</button>'
       + '<button type="button" class="reset-btn sort-tint-red" id="wantedBankClearBtn">Clear all</button>'
       + '</div>'
-      + '<div class="manage-inventory-hint" id="wantedBankSubmittedNote">Uploaded the list to BrickLink? Tap <b>Mark as submitted</b> so the Sort page shows those figs and manuals as on order.</div>'
+      + '<div class="manage-inventory-hint" >Uploaded the list to BrickLink? Tap <b>Mark as uploaded</b> to keep track of what’s new since. Things show as on order once you confirm the order they’re in, under Orders › Placed.</div>'
+      + '<div id="wantedNoOrder">' + wantedNoOrderHtml(colorsMap) + '</div>'
       + rows.map(function (r) { return wantedListBankRowHtml(r.key, r.entry, colorsMap); }).join("");
 
     wireWantedBankImport(colorsMap);
@@ -12484,31 +12614,16 @@
       try { window.localStorage.setItem("wantedSort", wantedSortKey); } catch (err) { /* not remembered */ }
       renderWantedListResults(colorsMap);
     });
-    document.getElementById("wantedBankSubmittedBtn").addEventListener("click", function () {
-      ensureSortLoaded().then(function () {
-        var figsN = 0, manN = 0, partsN = 0, setsN = 0;
-        (sortList || []).forEach(function (se) {
-          var hit = false;
-          Object.keys(se.figsWanted || {}).forEach(function (k) {
-            var was = (se.figsOrdered || {})[k] || 0, now = se.figsWanted[k];
-            if (now > was) { if (!se.figsOrdered) se.figsOrdered = {}; se.figsOrdered[k] = now; figsN += now - was; hit = true; }
-          });
-          Object.keys(se.partsWanted || {}).forEach(function (k) {
-            var was = (se.partsOrdered || {})[k] || 0, now = se.partsWanted[k];
-            if (now > was) { if (!se.partsOrdered) se.partsOrdered = {}; se.partsOrdered[k] = now; partsN += now - was; hit = true; }
-          });
-          if (se.manualWanted && !se.manualOrdered) { se.manualOrdered = true; manN++; hit = true; }
-          if (hit) setsN++;
-        });
-        var note = document.getElementById("wantedBankSubmittedNote");
-        if (!figsN && !manN && !partsN) { if (note) note.textContent = "Nothing new to mark — no figs, parts or manuals from the Sort page are waiting on this list."; return; }
-        saveSortList();
-        var bits = [];
-        if (figsN) bits.push(figsN + " fig" + (figsN === 1 ? "" : "s"));
-        if (partsN) bits.push(partsN + " part piece" + (partsN === 1 ? "" : "s"));
-        if (manN) bits.push(manN + " manual" + (manN === 1 ? "" : "s"));
-        if (note) note.textContent = "✓ Marked " + bits.join(", ").replace(/, ([^,]*)$/, " and $1") + " across " + setsN + " set" + (setsN === 1 ? "" : "s") + " as on order. They show white on the Sort page.";
+    document.getElementById("wantedBankUploadedBtn").addEventListener("click", function () {
+      var lines = wantedListBankEntries().map(function (r) { return r.entry; }), undo = !wantedToUpload();
+      if (undo && !window.confirm("Mark this list as not uploaded?")) return;
+      lines.forEach(function (w) {
+        if (undo) { delete w.upQty; delete w.upAt; return; }
+        if (wantedUploaded(w) < w.quantity) w.upAt = Date.now();
+        w.upQty = w.quantity;
       });
+      pushWantedBankState();
+      renderWantedListResults(colorsMap);
     });
     document.getElementById("wantedBankClearBtn").addEventListener("click", function () {
       var pendingMarks = (sortList || []).some(function (se) {
@@ -12517,7 +12632,7 @@
           || Object.keys(se.partsWanted || {}).some(function (k) { return se.partsWanted[k] > ((se.partsOrdered || {})[k] || 0); });
       });
       if (!window.confirm("Clear all " + rows.length + " item" + (rows.length === 1 ? "" : "s") + " from your wanted list?"
-        + (pendingMarks ? "\n\nSets on the Sort page will still show some figs as on the Wanted list (yellow). Tap Mark as submitted first if you've uploaded the list." : ""))) return;
+        + (pendingMarks ? "\n\nSets on the Sort page will still show some figs as on the Wanted list (yellow) until you confirm the order they come in." : ""))) return;
       wantedListBank = {};
       updateWantedListBadge();
       pushWantedBankState();
@@ -12575,6 +12690,12 @@
     getColors().then(function (colorsMap) {
       if (currentView !== "wanted-list") return;
       renderWantedListResults(colorsMap);
+      if (placedAssignReady) return;
+      var was = JSON.stringify(wantedListBank);
+      loadPlacedAssign().then(function () {
+        if (currentView !== "wanted-list") return;
+        if (JSON.stringify(wantedListBank) !== was) renderWantedListResults(colorsMap); else redrawWantedNoOrder();
+      });
     }).catch(function (err) {
       wantedListView.innerHTML = '<div class="state-block error">Couldn’t load colors: ' + escapeHtml(err.message) + '</div>';
     });
@@ -14485,7 +14606,7 @@
   // (sortFigBuyEstimate), or the price typed into the fig's cost box in the
   // edit view, which takes precedence (override).
   function sortFigTileHtml(f, n, price, override, status, got) {
-    return '<div class="sort-figtile' + (status ? ' ' + status : '') + '"' + (status === 'ordered' ? ' title="On order — the Wanted list was submitted"' : status === 'wanted' ? ' title="On your Wanted list"' : '') + '>'
+    return '<div class="sort-figtile' + (status ? ' ' + status : '') + '"' + (status === 'ordered' ? ' title="On order"' : status === 'wanted' ? ' title="On your Wanted list"' : '') + '>'
       // The fig number, above the picture, is the link into Lookup (not for Rebrickable-only figs, which
       // have no BrickLink number yet) — kept away from the ✓ in the picture's corner so the two are hard to mix up.
       + (f.rb ? '<div class="sort-figtile-no mono">' + escapeHtml(f.itemNo) + '</div>'
@@ -14501,7 +14622,7 @@
   // Wanted list from this card yet (so pressing the button twice never doubles up). The
   // Sort page's "Figs to buy" list at the bottom leaves out whatever was added from here.
   // Where each missing fig stands: not sent anywhere, on the Wanted list (yellow), or on order — the
-  // Wanted list was submitted (white with a dot). Pieces: `have` are in hand, then ordered, wanted, none.
+  // order it's in was confirmed (white with a dot). Pieces: `have` are in hand, then ordered, wanted, none.
   function sortFigStatusCounts(x) {
     var out = { need: 0, have: 0, ordered: 0, wanted: 0, none: 0 };
     (x.figs || []).forEach(function (f) {
@@ -17143,7 +17264,7 @@
         var ce = sortFindEntry(t.getAttribute("data-id"));
         if (!ce) return;
         if (!window.confirm("Clear the Wanted / on-order marks for " + sortSetLabel(ce) + "? Its figs, parts and manual go back to grey, and the bottom lists count them again. (Nothing is removed from the Wanted List page.)")) return;
-        delete ce.figsWanted; delete ce.figsOrdered; delete ce.manualWanted; delete ce.manualOrdered; delete ce.partsWanted; delete ce.partsOrdered;
+        delete ce.figsWanted; delete ce.figsOrdered; delete ce.manualWanted; delete ce.manualOrdered; delete ce.partsWanted; delete ce.partsOrdered; delete ce.ordElse;
         saveSortList();
         patchSortCard(ce.id, true);
         renderSortOutputs();
@@ -17453,6 +17574,7 @@
   orderListBtn.addEventListener("click", goToOrders);
   orderLookupBtn.addEventListener("click", goToOrderLookup);
   ordersPlacedBtn.addEventListener("click", function () { goToOrdersPlaced(); });
+  wantedListView.addEventListener("click", handleWantedNoOrder);
   labelPrepBtn.addEventListener("click", goToLabelPrep);
   // A direct tap on the Manage Inventory nav button (rather than the
   // jump link from Set/Fig Lookup) means Ryan isn't mid-lookup — don't
