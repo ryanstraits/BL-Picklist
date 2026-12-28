@@ -1077,7 +1077,13 @@
   .sort-figmini .item-thumb { width: 40px; height: 40px; margin: 0 auto 2px; }
   .sort-figmini .mono { display: block; word-break: break-all; }
   .reset-btn.sort-fig-goto { flex: none; height: 28px; padding: 0 10px; font-size: 12px; font-weight: 600; box-sizing: border-box; white-space: nowrap; }
-  .sort-card.sort-flash { box-shadow: 0 0 0 2px var(--accent); transition: box-shadow .3s; }
+  .reset-btn.sort-coming-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 36px; box-sizing: border-box; margin: 0; padding: 6px 12px; font-size: 13px; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+  .reset-btn.sort-coming-btn:not(.sort-tint-green) { color: var(--text); }
+  .sort-coming-btn + .sort-coming-btn { margin-top: 8px; }
+  #sortReady:not(:empty) { margin: 12px 0; }
+  #sortReady .item-row { margin-top: 10px; margin-bottom: 0; }
+  .damage-bar.sort-ready-bar { color: var(--success); border-color: var(--success); font-weight: 600; }
+  :is(.sort-card, .placed-build).sort-flash { box-shadow: 0 0 0 2px var(--accent); transition: box-shadow .3s; }
   .sort-fig-textarea { width: 100%; box-sizing: border-box; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 13px; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
   .sort-flag-inline { color: var(--text-secondary); font-size: 12px; font-weight: 400; }
   .sort-fig-taken { color: var(--success); font-weight: 600; }
@@ -9497,7 +9503,7 @@
   var placedError = null;
   var placedDetails = {}; // orderId -> { loading, data, error }, this page load only
   var placedOpenId = null; // the order being looked at, or null for the list
-  var placedFromLookup = false;
+  var placedFromLookup = false, placedFromSort = false;
   var placedTab = "orders"; // "orders" | "items"
   var placedListScrollY = 0;
   var PLACED_ON_THE_WAY = { PENDING: 1, UPDATED: 1, PROCESSING: 1, READY: 1, PAID: 1, PACKED: 1, SHIPPED: 1 };
@@ -9717,6 +9723,7 @@
             Object.keys(placedAssign.builds).forEach(function (id) { if (placedAssign.builds[id].figNo === no && syncPlacedBuildMark(id)) changed = true; });
             if (changed) { savePlacedAssign(); saveSortList(); }
             redrawFigs();
+            patchSortComing();
           });
       };
     }), 3);
@@ -9841,6 +9848,7 @@
     if (add) f.dmg = figDamagedCopies(f, f.have || 0); // an old note doesn't pass to the new one
     f.have = (f.have || 0) + add;
     if (add && f.itemNo !== no) f.variant = no;
+    if (add) e.gotAt = Date.now();
     return add;
   }
 
@@ -9962,6 +9970,7 @@
     if (!a || a.got) return;
     var e = a.setId ? sortFindEntry(a.setId) : null;
     a.got = { at: Date.now() };
+    if (e && a.kind !== "build") e.gotAt = a.got.at;
     delete a.held;
     if (a.kind === "build") {
       var b = placedAssign.builds[a.buildId];
@@ -10174,7 +10183,8 @@
       return '<div class="placed-state' + (a.got ? ' got' : '') + '">' + state + '</div>'
         + placedWantedHint(a)
         + placedFigDamageHtml(it.akey)
-        + (a.got ? (canUndo ? '<div class="placed-btns">' + btn("ungot", "Undo") + '</div>' : '')
+        + (a.got && a.setId && sortFindEntry(a.setId) && sortSetReady(sortFindEntry(a.setId)) ? '<div class="placed-hint">That set has everything it was waiting for.</div>' : '')
+        + (a.got ? (canUndo || (a.setId && sortFindEntry(a.setId)) ? '<div class="placed-btns">' + (canUndo ? btn("ungot", "Undo") : '') + (a.setId && sortFindEntry(a.setId) ? btn("goset", "Go to set") : '') + '</div>' : '')
           : '<div class="placed-btns">'
             + (a.kind === "stock" ? '' : a.kind === "manual"
               ? '<select class="reset-btn placed-btn sort-tint-green" data-pa="rate" aria-label="Got it, rate the manual"><option value="">Got it: rate it…</option>' + [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(function (n) { return '<option value="' + n + '">' + n + '/10</option>'; }).join("") + '</select>'
@@ -10268,6 +10278,7 @@
     if (!x || !placedAssignReady) return;
     var akey = x.it.akey, close = function () { placedPick = null; placedPickAll = false; };
     if (act === "change") { placedPick = akey; placedPickAll = false; redrawPlacedAssign(); return; }
+    if (act === "goset") { goToSortSet(placedAssign.items[akey].setId); return; }
     if (act === "all") { placedPickAll = true; redrawPlacedAssign(); return; }
     if (act === "cancel") { close(); redrawPlacedAssign(); return; }
     if (act === "confirm" || act === "choose") {
@@ -10308,9 +10319,10 @@
             + (x.have > 0 ? damagePickerHtml(figDamageRow("build", id, x.p.key, x.p, (b.damage || {})[x.p.key])) : '');
         }).join("") + '<div class="placed-hint">Tap a piece when you have it.</div>'
           : '<div class="placed-hint">' + (slot.error ? 'Couldn’t load its parts: ' + escapeHtml(slot.error) : 'Loading its parts…') + '</div>')
-        + '<div class="placed-btns">'
+        + '<div class="placed-btns placed-status-btns">'
         + (t.done ? btn("done", b.setId ? 'Fig complete: add to set' : 'Send to Add Inventory…', 'sort-tint-green')
           : t.missing.length ? btn("want", '+ ' + t.missing.reduce(function (n, m) { return n + m.qty; }, 0) + ' to Wanted', 'sort-tint-green') : '')
+        + (b.setId && sortFindEntry(b.setId) ? btn("goset", "Go to set") : '')
         + btn("remove", 'Remove', 'sort-tint-red') + '</div></div></div>';
   }
   function handlePlacedBuild(ev) {
@@ -10318,6 +10330,7 @@
     if (!card || !placedAssignReady) return;
     var id = card.getAttribute("data-build"), b = placedAssign.builds[id], act = t.getAttribute("data-fb");
     if (!b) return;
+    if (act === "goset") { goToSortSet(b.setId); return; }
     var st = placedBuildState(id), e = b.setId ? sortFindEntry(b.setId) : null;
     if (act === "have") {
       var x = (st.parts || []).filter(function (y) { return y.p.key === t.getAttribute("data-key"); })[0];
@@ -10433,7 +10446,7 @@
 
   function placedDetailHtml() {
     var slot = placedDetails[placedOpenId] || { loading: true };
-    var back = '&#8592; ' + (placedFromLookup ? 'Order Lookup' : 'Placed');
+    var back = '&#8592; ' + (placedFromSort ? (sortReturnMode === "collect" ? 'Collection' : 'Sort List') : placedFromLookup ? 'Order Lookup' : 'Placed');
     var top = '<button type="button" class="reset-btn placed-back">' + back + '</button>';
     if (slot.loading) return top + '<div class="state-block">Loading order…</div>';
     if (slot.error) return top + '<div class="state-block error">' + escapeHtml(slot.error) + '<br><button class="reset-btn" id="placedRetryBtn">Retry</button></div>';
@@ -10485,6 +10498,12 @@
     ordersPlacedView.querySelectorAll(".placed-back").forEach(function (btn) {
       btn.addEventListener("click", function () {
         placedOpenId = null;
+        if (placedFromSort) {
+          placedFromSort = false;
+          if (sortReturnMode === "collect") goToCollection(); else goToSortList();
+          restoreScrollPosition(sortReturnScrollY);
+          return;
+        }
         if (placedFromLookup) { placedFromLookup = false; goToOrderLookup(); } else goToOrdersPlaced();
         window.scrollTo(0, placedListScrollY);
       });
@@ -10531,7 +10550,8 @@
     if (currentView !== "orders-placed" && placedAutoShown) placedAutoNote = "";
     currentView = "orders-placed";
     placedOpenId = openId || null;
-    placedFromLookup = !!(openId && fromLookup);
+    placedFromSort = !!openId && fromLookup === "sort"; // opened from a set's card: Back returns there
+    placedFromLookup = !!(openId && fromLookup) && !placedFromSort;
     [ordersView, orderView, inventoryView, labelPrepView, manageInventoryView, statsView, orderLookupView, setFigLookupView, wantedListView, sortListView, figsView]
       .forEach(function (v) { v.classList.add("hidden"); });
     ordersPlacedView.classList.remove("hidden");
@@ -11053,7 +11073,15 @@
   function figProgressBlocks() {
     var ids = Object.keys(placedAssign.builds).sort(function (a, b) { return placedAssign.builds[b].at - placedAssign.builds[a].at; });
     if (!ids.length) return [["empty", '<div class="state-block">No figs in progress. Build one from the Bench, or confirm a fig piece under Orders › Placed.</div>']];
-    return ids.map(function (id) { return ["g" + id, placedBuildCardHtml(id)]; });
+    var done = ids.filter(function (id) { return placedBuildState(id).done; }), going = ids.filter(function (id) { return done.indexOf(id) === -1; }), out = [];
+    var part = function (key, title, list) {
+      if (!list.length) return;
+      if (done.length) out.push([key, '<div class="fig-bin">' + title + ' <span>' + list.length + '</span></div>']);
+      list.forEach(function (id) { out.push(["g" + id, placedBuildCardHtml(id)]); });
+    };
+    part("done", "Every piece in hand", done);
+    part("going", "Still needs pieces", going);
+    return out;
   }
 
   function redrawFigs() {
@@ -14881,8 +14909,122 @@
       }).join("") + '</div>'
       + (e.collected ? '' : sortWhyHtml(e, a) + sortComboHtml(e))
       + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown))
+      + sortComingHtml(e)
       + sortQuickRowHtml(e, shown)
       + sortPartsBoxHtml(e);
+  }
+
+  // ---- What's coming for a set, and what's ready ----
+  //
+  // Read from the confirmed items under Orders Placed and the figs in progress, so nothing extra is kept but e.gotAt (when
+  // something last arrived for the set) and e.readyDone (when it was cleared from the Ready list).
+  function sortComingHtml(e) {
+    if (!placedAssignReady) return '';
+    var orders = {}, rows = [], pieces = 0;
+    var row = function (act, id, text, cls) { return '<button type="button" class="reset-btn sort-coming-btn ' + (cls || '') + '" data-act="' + act + '" data-id="' + escapeHtml(id) + '"><span>' + text + '</span><span>›</span></button>'; };
+    Object.keys(placedAssign.items).forEach(function (k) {
+      var a = placedAssign.items[k];
+      if (a.setId !== e.id || a.got || a.kind === "build" || a.kind === "stock") return;
+      var o = orders[a.orderId] = orders[a.orderId] || { figs: [], parts: 0, manual: false };
+      if (a.kind === "manual") o.manual = true; else if (a.kind === "setfig") o.figs.push(a.itemNo + (a.qty > 1 ? " ×" + a.qty : "")); else o.parts += a.qty;
+      pieces += a.qty;
+    });
+    Object.keys(orders).sort().forEach(function (id) {
+      var o = orders[id], what = o.figs.concat(o.parts ? [o.parts + " part" + (o.parts === 1 ? "" : "s")] : [], o.manual ? ["manual"] : []);
+      rows.push(row("coming-order", id, "Order #" + escapeHtml(id) + ": " + escapeHtml(what.join(", "))));
+    });
+    Object.keys(placedAssign.builds).forEach(function (id) {
+      var b = placedAssign.builds[id];
+      if (b.setId !== e.id) return;
+      var t = placedBuildState(id);
+      pieces++;
+      rows.push(row("coming-build", id, t.done ? "Building " + escapeHtml(b.figNo) + ": every piece in hand" : "Building " + escapeHtml(b.figNo) + (t.parts ? ": " + t.have + " of " + t.need + " pieces" : ""), t.done ? "sort-tint-green" : ""));
+    });
+    return rows.length ? '<div class="sort-figbox sort-coming"><div class="sort-figbox-title">On the way (' + pieces + ')</div>' + rows.join("") + '</div>' : '';
+  }
+  // A set is ready when something has arrived for it since it was last cleared, and it's waiting for nothing more.
+  function sortSetReady(e) {
+    if (!placedAssignReady || e.status === "loading" || sortMissingOf(e) || sortHasWantedMarks(e)) return false;
+    var at = e.gotAt || 0;
+    Object.keys(placedAssign.items).forEach(function (k) { var a = placedAssign.items[k]; if (a.setId === e.id && a.got) at = Math.max(at, a.got.at || 0); });
+    return at > (e.readyDone || 0) && !Object.keys(placedAssign.builds).some(function (k) { return placedAssign.builds[k].setId === e.id; });
+  }
+  var sortReadyOpen = false;
+  function renderSortReady() {
+    var box = document.getElementById("sortReady");
+    if (!box || currentView !== "sort-list") return;
+    var figs = !placedAssignReady ? [] : Object.keys(placedAssign.builds).filter(function (id) {
+      var b = placedAssign.builds[id], e = b.setId ? sortFindEntry(b.setId) : null;
+      return (e ? !!e.collected : false) === (sortMode === "collect") && placedBuildState(id).done;
+    });
+    var sets = sortScope().filter(sortSetReady), bits = [];
+    if (sets.length) bits.push(sets.length + " set" + (sets.length === 1 ? "" : "s"));
+    if (figs.length) bits.push(figs.length + " fig" + (figs.length === 1 ? "" : "s"));
+    var btn = function (act, id, label, cls) { return '<button type="button" class="reset-btn placed-btn ' + cls + '" data-act="' + act + '" data-id="' + escapeHtml(id) + '">' + label + '</button>'; };
+    var line = function (type, no, name, sub, btns) {
+      return '<div class="item-row placed-item"><div class="item-thumb">' + thumbHtml({ type: type, itemNo: no, colorId: 0, newOrUsed: "U" }) + '</div><div class="item-body"><div class="item-line1"><span class="item-no mono">' + escapeHtml(no) + '</span></div>'
+        + '<div class="item-name">' + escapeHtml(decodeHtmlEntities(name || "")) + '</div><div class="item-color">' + escapeHtml(sub) + '</div></div><div class="placed-assign"><div class="placed-btns">' + btns + '</div></div></div>';
+    };
+    var html = !bits.length ? '' : '<button type="button" class="damage-bar sort-ready-bar' + (sortReadyOpen ? ' open' : '') + '" data-act="readytoggle" aria-expanded="' + sortReadyOpen + '">Ready: ' + bits.join(", ") + '</button>'
+      + (!sortReadyOpen ? '' : figs.map(function (id) {
+        var b = placedAssign.builds[id];
+        return line("MINIFIG", b.figNo, b.name, "Every piece in hand" + (b.setId ? " · for " + b.setLabel : " · loose fig"), btn("coming-build", id, "Go to fig", "sort-tint-green"));
+      }).join("") + sets.map(function (e) {
+        return line("SET", e.setNo, e.name, "Everything it was waiting for is here", btn("readyset", e.id, "Go to set", "sort-tint-green") + btn("readydone", e.id, "Clear", ""));
+      }).join(""));
+    if (box._html === html) return;
+    box._html = html; box.innerHTML = html;
+    wireThumbLinks(box);
+  }
+  // Once the orders and figs in progress are in: fills in the open cards and the Ready list.
+  function patchSortComing() {
+    if (currentView !== "sort-list" || sortPartsOpenId || !sortList) return;
+    sortScope().forEach(function (e) {
+      var card = !sortIsCompact(e) && sortListView.querySelector('.sort-card[data-id="' + e.id + '"]');
+      var head = card && card.querySelector(".sort-head-body"), old = head && head.querySelector(".sort-coming"), html = head ? sortComingHtml(e) : "";
+      if (!head || (old ? old.outerHTML : "") === html) return;
+      if (old) old.remove();
+      var quick = head.querySelector(".sort-quick");
+      if (html && quick) quick.insertAdjacentHTML("beforebegin", html);
+    });
+    renderSortReady();
+  }
+  function goToSortSet(id) {
+    var e = sortFindEntry(id);
+    if (!e) { window.alert("That set isn’t on your Sort or Collect list any more."); return; }
+    sortOpen[id] = true;
+    if (sortCardFilter && !e[sortCardFilter]) sortCardFilter = "";
+    if (e.collected) goToCollection(); else goToSortList();
+    ensureSortLoaded().then(function () { setTimeout(function () { renderSortTally(); renderSortReady(); sortGoToCard(id); }, 0); }); // what sits above the list is drawn first, so it doesn't push the card down
+  }
+  function handleSortComing(act, id) {
+    if (act === "readytoggle") { sortReadyOpen = !sortReadyOpen; renderSortReady(); return true; }
+    if (act === "readydone") { var d = sortFindEntry(id); if (d) { d.readyDone = Date.now(); saveSortList(); } renderSortReady(); return true; }
+    if (act === "readyset") {
+      var e = sortFindEntry(id);
+      if (e) { sortOpen[id] = true; if (!sortPassesFilter(e)) { sortCardFilter = ""; sortSearch = ""; var box = document.getElementById("sortAddInput"); if (box) box.value = ""; } renderSortList(); sortGoToCard(id); }
+      return true;
+    }
+    if (act !== "coming-order" && act !== "coming-build") return false;
+    sortReturnScrollY = window.scrollY;
+    sortReturnMode = sortMode;
+    if (act === "coming-order") { goToOrdersPlaced(id, "sort"); window.scrollTo(0, 0); }
+    else goToFigBuild(id);
+    return true;
+  }
+  function goToFigBuild(id) {
+    goToFigs("progress");
+    window.scrollTo(0, 0);
+    loadFigBench().then(loadPlacedAssign).then(function () {
+      if (currentView !== "figs" || figsPage !== "progress") return;
+      redrawFigs();
+      var card = Array.prototype.filter.call(figsView.querySelectorAll("[data-build]"), function (x) { return x.getAttribute("data-build") === id; })[0];
+      if (!card) return;
+      var bar = document.querySelector("header.topbar");
+      window.scrollTo(0, Math.max(0, card.getBoundingClientRect().top + window.scrollY - (bar ? bar.getBoundingClientRect().height : 0) - 10));
+      card.classList.add("sort-flash");
+      setTimeout(function () { card.classList.remove("sort-flash"); }, 1800);
+    });
   }
 
   function sortComboNoteHtml(e) {
@@ -15541,6 +15683,7 @@
       figsEl.innerHTML = sortFigsHtml(e);
       wireThumbLinks(figsEl);
     }
+    renderSortReady();
     scheduleSortOutputs();
   }
 
@@ -17203,11 +17346,14 @@
         + sortFigMatchPanelHtml()
         + sortThemeDatalistHtml()
         + '<div class="sort-save-status" id="sortSaveStatus">' + escapeHtml(sortSaveStatus) + '</div>'
+        + '<div id="sortReady"></div>'
         + '<div id="sortTally"></div>'
         + sortSettingsHtml()
         + '<div id="sortListWrap"></div>'
         + '<div id="sortOutputs"></div>';
       renderSortList();
+      renderSortReady();
+      loadPlacedAssign().then(function () { if (placedAssignReady) loadPlacedBuildParts(); patchSortComing(); });
       reguessSortThemes();
       refreshSortFigStock();
       sortAttachAllRbImages();
@@ -17256,6 +17402,7 @@
       var t = ev.target.closest("button");
       if (!t) return;
       if (t.id === "sortAddBtn") { handleSortAdd(); return; }
+      if (handleSortComing(t.getAttribute("data-act"), t.getAttribute("data-id"))) return;
       var jumpId = t.getAttribute("data-jump");
       if (jumpId) { sortJumpTo(jumpId); return; }
       if (t.id === "sortMoveToCollectBtn") { handleMoveToCollection(); return; }
@@ -18009,7 +18156,7 @@
     else if (currentView === "manage-inventory") goToManageInventory();
     else if (currentView === "stats") goToStats();
     else if (currentView === "order-lookup") goToOrderLookup();
-    else if (currentView === "orders-placed") goToOrdersPlaced(placedOpenId, placedFromLookup);
+    else if (currentView === "orders-placed") goToOrdersPlaced(placedOpenId, placedFromSort ? "sort" : placedFromLookup);
     else if (currentView === "figs") goToFigs();
     else if (currentView === "set-fig-lookup") goToSetFigLookup();
     else if (currentView === "wanted-list") goToWantedList();

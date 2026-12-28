@@ -900,6 +900,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **On the way and Ready on Sort / Collect (Dec 2026)** — an open set card lists what's coming under **On the way**: each placed order
+  with its confirmed figs, parts or manual, and each fig being built with its piece count. A tap opens that order (Back returns
+  to the list) or that fig. A **Ready** bar at the top lists figs with every piece in hand and sets that have everything they
+  were waiting for: every fig in hand, no Wanted / on-order marks left, and something arrived (`gotAt`) since the set was last
+  cleared (`readyDone`). Arrived items and figs in progress have **Go to set**, and Figs › In progress puts finished figs first.
 - **Confirm all matches (Dec 2026)** — an ordered item is now matched to what the sets and figs in progress themselves say they're
   waiting for (`figsWanted`, `partsWanted`, `manualWanted`, a build's `wanted`, less what's already confirmed), not the Wanted
   line's text. **Confirm all matches (n)**, in each placed order and on **On the way**, lists the clear ones and confirms them
