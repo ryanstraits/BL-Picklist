@@ -1639,6 +1639,7 @@
   .reset-btn.placed-btn, .reset-btn.placed-wide { height: 36px; box-sizing: border-box; min-width: 0; padding: 0 8px; font-size: 13px; font-weight: 600; text-align: center; }
   .reset-btn.placed-btn:not([class*="sort-tint"]) { color: var(--text); }
   .reset-btn.placed-wide { display: block; width: 100%; margin-top: 8px; }
+  .reset-btn.placed-wide.placed-confirm-all { margin: 10px 0 12px; }
   .reset-btn.placed-wide:disabled { opacity: .65; cursor: default; }
   .placed-head { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 10px; }
   .reset-btn.placed-back { height: 36px; margin-top: 10px; color: var(--text); font-weight: 600; }
@@ -9729,8 +9730,7 @@
   function placedWantFits(w, setNo, nos) { // is this line for that set / fig? A line that names only others stays.
     var src = realSources(w), mine = setNo ? String(setNo).replace(/-1$/, "") : "";
     return !src.length || src.some(function (x) {
-      var figs = (String(x).toLowerCase().match(/(^|[^0-9a-z])[a-z]{2,4}\d{2,5}[a-z]?(?![0-9a-z])/g) || []).map(function (y) { return y.replace(/^[^0-9a-z]/, ""); });
-      var sets = (String(x).match(/(^|[^0-9A-Za-z])\d{3,7}(-\d+)?(?![0-9A-Za-z])/g) || []).map(function (y) { return y.replace(/^[^0-9]/, "").replace(/-1$/, ""); });
+      var names = wantedNoteNames(x), figs = names.figs, sets = names.sets;
       if (sets.length) return !!mine && sets.indexOf(mine) !== -1;
       return !figs.length || figs.some(function (y) { return nos.indexOf(y) !== -1; });
     });
@@ -10009,8 +10009,47 @@
     });
     return by;
   }
+  // What sets and figs in progress are waiting for is kept on them (figsWanted, partsWanted, manualWanted, a build's
+  // wanted), so that, not the Wanted line's text, is what ties an ordered item to where it goes.
+  function placedCovered(except) { // "set|field|key" -> how many confirmed items already answer for
+    var covered = {};
+    var cover = function (setId, field, key, n) { var k = setId + "|" + field + "|" + key; covered[k] = (covered[k] || 0) + n; };
+    Object.keys(placedAssign.items).forEach(function (k) {
+      var a = placedAssign.items[k];
+      if (a.got || !a.setId || k === except) return;
+      if (a.kind === "manual") cover(a.setId, "manual", "", 1);
+      else if (a.kind !== "build" && a.mark) cover(a.setId, a.mark.ordF, a.mark.key, a.qty);
+    });
+    Object.keys(placedAssign.builds).forEach(function (k) { var b = placedAssign.builds[k]; if (b.mark) cover(b.setId, b.mark.ordF, b.mark.key, 1); });
+    return covered;
+  }
+  function placedSpoken(e, field, key, cov) { return (cov[e.id + "|" + field + "|" + key] || 0) + ((e.ordElse || {})[field + "|" + key] || 0); }
+  // Still wanted by a set and not answered for: { want, miss } (miss: lacking, whether or not it was put on the Wanted list).
+  function placedFigNeed(e, f, cov) {
+    var want = 0, spoken = 0;
+    sortFigVariants(f).forEach(function (v) { want += (e.figsWanted || {})[v.itemNo] || 0; spoken += placedSpoken(e, "figsOrdered", v.itemNo, cov); });
+    var miss = Math.max(0, (f.qty || 1) - (f.have || 0) - spoken);
+    return { want: Math.min(miss, Math.max(0, want - spoken)), miss: miss };
+  }
+  function placedPartNeed(e, key, cov) { return Math.max(0, ((e.partsWanted || {})[key] || 0) - placedSpoken(e, "partsOrdered", key, cov)); }
+  function placedManualNeed(e, cov) {
+    var miss = sortNum(e.manual) === 0 && !placedSpoken(e, "manual", "", cov) ? 1 : 0;
+    return { want: e.manualWanted ? miss : 0, miss: miss };
+  }
+  function placedBuildNeed(id, key, except) {
+    var b = placedAssign.builds[id], own = placedAssign.items[except], c = placedBuildCount(id, key);
+    var on = c.have + c.ordered - (own && own.buildId === id && !own.got ? own.qty : 0);
+    return { want: Math.max(0, ((b.wanted || {})[key] || 0) - on), miss: on < 1 ? 1 : 0 };
+  }
+  // The set and fig numbers a Wanted note mentions.
+  function wantedNoteNames(x) {
+    var pick = function (re, t) { return (t.match(re) || []).map(function (y) { return y.replace(/^[^0-9a-z]/, ""); }); };
+    return { figs: pick(/(^|[^0-9a-z])[a-z]{2,4}\d{2,5}[a-z]?(?![0-9a-z])/g, String(x).toLowerCase()),
+      sets: pick(/(^|[^0-9a-z])\d{3,7}(-\d+)?(?![0-9a-z])/g, String(x).toLowerCase()).map(function (y) { return y.replace(/-1$/, ""); }) };
+  }
+
   function placedSuggest(it, shared) {
-    var out = [], key = placedPartKey(it), sets = sortList || [];
+    var out = [], key = placedPartKey(it), sets = sortList || [], cov = placedCovered(it.akey);
     var was = ((placedAssign.items[it.akey] || {}).bank || [])[0]; // choosing again: the line it was taken off
     var bank = was ? was.e : wantedListBank[wantedListBankKey(it.type, it.itemNo, it.colorId || 0)];
     var notes = bank ? realSources(bank).join(" | ") : "";
@@ -10018,11 +10057,13 @@
     var missing = function (e, no) { var f = placedFindFig(e, no); return f && (f.qty || 1) > (f.have || 0); };
     if (it.type === "INSTRUCTION") {
       sets.forEach(function (e) {
-        if (e.setNo === it.itemNo && sortNum(e.manual) === 0) out.push({ kind: "manual", setId: e.id, label: "Manual for " + sortSetLabel(e), sub: decodeHtmlEntities(e.name || ""), score: 80 + (e.manualWanted ? 5 : 0), thumb: { type: "SET", itemNo: e.setNo } });
+        if (e.setNo === it.itemNo && sortNum(e.manual) === 0) out.push({ kind: "manual", setId: e.id, label: "Manual for " + sortSetLabel(e), sub: decodeHtmlEntities(e.name || ""), need: placedManualNeed(e, cov), score: 80 + (e.manualWanted ? 5 : 0), thumb: { type: "SET", itemNo: e.setNo } });
       });
     } else if (it.type === "MINIFIG") {
       sets.forEach(function (e) {
-        if (missing(e, it.itemNo)) out.push({ kind: "setfig", setId: e.id, label: sortSetLabel(e), sub: decodeHtmlEntities(e.name || "") + " · missing this fig", score: 80 + ((e.figsWanted || {})[it.itemNo] ? 5 : 0) + noted(e.setNo), thumb: { type: "SET", itemNo: e.setNo } });
+        if (!missing(e, it.itemNo)) return;
+        var need = placedFigNeed(e, placedFindFig(e, it.itemNo), cov);
+        out.push({ kind: "setfig", setId: e.id, label: sortSetLabel(e), need: need, sub: decodeHtmlEntities(e.name || "") + (need.want ? " · on your Wanted list for it" : need.miss ? " · missing this fig" : " · already has one on order"), score: 80 - (need.miss ? 0 : 50) + ((e.figsWanted || {})[it.itemNo] ? 5 : 0) + noted(e.setNo), thumb: { type: "SET", itemNo: e.setNo } });
       });
     } else if (it.type === "PART") {
       var slot = placedFigs[key] || { figs: [], sets: [] };
@@ -10032,7 +10073,14 @@
         var add = function (e) {
           var sid = e ? e.id : null, lacking = placedBuildLacking(f.no, sid, key), going = Object.keys(placedAssign.builds).some(function (id) { return placedAssign.builds[id].figNo === f.no && (placedAssign.builds[id].setId || null) === sid; }), score = e ? 80 + noted(e.setNo, f.no) : (slot.figs.length === 1 ? 45 : 10) + noted(null, f.no);
           score += Math.min(also, 5) * 10 + (!e && also ? 25 : 0) + (lacking ? 30 : going ? -40 : 0); // one in progress wants it / already has it
-          out.push({ kind: "build", setId: e ? e.id : null, figNo: f.no, figName: name, label: f.no + (e ? " for " + sortSetLabel(e) : ""), sub: name + (e ? " · that set is missing it" : " · loose fig") + alsoText, score: score, thumb: { type: "MINIFIG", itemNo: f.no } });
+          var need = { want: 0, miss: 0 };
+          Object.keys(placedAssign.builds).forEach(function (id) {
+            var b = placedAssign.builds[id];
+            if (b.figNo !== f.no || (b.setId || null) !== sid) return;
+            var n = placedBuildNeed(id, key, it.akey);
+            need.want = Math.max(need.want, n.want); need.miss = Math.max(need.miss, n.miss);
+          });
+          out.push({ kind: "build", need: need, setId: e ? e.id : null, figNo: f.no, figName: name, label: f.no + (e ? " for " + sortSetLabel(e) : ""), sub: name + (e ? " · that set is missing it" : " · loose fig") + alsoText, score: score, thumb: { type: "MINIFIG", itemNo: f.no } });
         };
         var hits = sets.filter(function (e) { return missing(e, f.no); });
         hits.forEach(add);
@@ -10040,12 +10088,75 @@
         if (hits.length) out[out.length - 1].score = Math.min(out[out.length - 1].score, 20);
       });
       sets.forEach(function (e) {
-        var want = (e.partsWanted || {})[key] > 0;
+        var want = placedPartNeed(e, key, cov);
         if (!want && slot.sets.indexOf(e.setNo) === -1) return;
-        out.push({ kind: "setpart", setId: e.id, label: sortSetLabel(e), sub: decodeHtmlEntities(e.name || "") + (want ? " · its parts check needs this" : " · this part comes in the set"), score: want ? 130 : slot.figs.length ? 5 : 50, thumb: { type: "SET", itemNo: e.setNo } });
+        out.push({ kind: "setpart", need: { want: want, miss: 0 }, setId: e.id, label: sortSetLabel(e), sub: decodeHtmlEntities(e.name || "") + (want ? " · its parts check needs this" : " · this part comes in the set"), score: want ? 130 : slot.figs.length ? 5 : 50, thumb: { type: "SET", itemNo: e.setNo } });
       });
     }
+    // Notes on the Wanted line itself ("Piece for 75333 sw1220 legs"), for pieces added by hand.
+    out.elsewhere = false; // a note names something that isn't among the choices
+    (bank ? realSources(bank) : []).forEach(function (x) {
+      var names = wantedNoteNames(x), found = false;
+      if (!names.sets.length && !names.figs.length) return;
+      out.forEach(function (c) {
+        var e = c.setId ? sortFindEntry(c.setId) : null, no = e ? String(e.setNo).replace(/-1$/, "") : "";
+        if (names.sets.length ? names.sets.indexOf(no) === -1 : e && c.kind === "build") return;
+        if (names.figs.length ? names.figs.indexOf(c.figNo || it.itemNo) === -1 : c.kind === "build") return;
+        found = c.noted = true;
+      });
+      // a set on your list that has all it asked for doesn't count as somewhere else
+      if (!found && !sets.some(function (e) { return names.sets.indexOf(String(e.setNo).replace(/-1$/, "")) !== -1 && !names.figs.length; })) out.elsewhere = true;
+    });
+    out.forEach(function (c) { if (c.need.want) c.score += 100; });
     return out.sort(function (a, b) { return b.score - a.score; });
+  }
+
+  // -- confirming every clear match at once --
+  //
+  // Clear means one place only: the one set or fig that has it on the Wanted list (or is noted on the line), or, if none
+  // does, the one that's missing it. A lot bigger than what's needed, or with two possible homes, is left to choose.
+  function placedClearMatch(it, shared, used) {
+    var slot = placedFigs[placedPartKey(it)];
+    if (it.type === "PART" && (!slot || slot.loading || slot.error)) return null;
+    var list = placedSuggest(it, shared), n = function (c, f) { return f === "want" ? c.need.want || (c.noted && (c.need.miss || c.kind !== "setfig") ? it.qty : 0) : c.need.miss; };
+    if (list.elsewhere) return null;
+    var f = list.some(function (c) { return n(c, "want") > 0; }) ? "want" : "miss";
+    var hits = list.filter(function (c) { return n(c, f) > 0; });
+    if (hits.length !== 1) return null;
+    var c = hits[0], tag = [c.kind, c.setId, c.figNo || "", it.type, c.kind === "setfig" ? placedFindFig(sortFindEntry(c.setId), it.itemNo).itemNo : placedPartKey(it)].join("|");
+    if ((used[tag] || 0) + it.qty > n(c, f)) return null;
+    used[tag] = (used[tag] || 0) + it.qty;
+    return c;
+  }
+  function placedMatchPlan() {
+    if (!placedAssignReady || (!placedOpenId && placedFilter !== "all" && placedFilter !== "todo")) return [];
+    var used = {}, shared = placedSharedFigs(), out = [];
+    placedShownItems().forEach(function (it) {
+      if (placedAssign.items[it.akey]) return;
+      var c = placedClearMatch(it, shared, used);
+      if (c) out.push({ it: it, c: c });
+    });
+    return out;
+  }
+  function patchPlacedConfirmAll() {
+    var btn = document.getElementById("placedConfirmAll");
+    if (!btn) return;
+    var n = placedMatchPlan().length;
+    btn.classList.toggle("hidden", !n);
+    btn.textContent = "Confirm all matches (" + n + ")";
+  }
+  function handlePlacedConfirmAll() {
+    var plan = placedMatchPlan();
+    if (!plan.length) return;
+    var lines = plan.map(function (x) {
+      var name = decodeHtmlEntities(x.it.name || "") || x.it.itemNo;
+      return "• " + (x.it.qty > 1 ? x.it.qty + " × " : "") + (name.length > 32 ? name.slice(0, 31) + "…" : name) + " → " + x.c.label;
+    });
+    if (!window.confirm("Confirm " + (plan.length === 1 ? "this match" : "these " + plan.length + " matches") + "?\n\n" + lines.slice(0, 15).join("\n") + (lines.length > 15 ? "\n…and " + (lines.length - 15) + " more" : ""))) return;
+    plan.forEach(function (x) { var y = placedFindItem(x.it.akey); if (y) placedConfirm(y.it, y.orderId, x.c); });
+    placedAutoGot();
+    placedPick = null; placedPickAll = false;
+    placedCommit();
   }
 
   // -- the block under each item --
@@ -10110,6 +10221,7 @@
       wireThumbLinks(box);
     });
     patchPlacedProgress();
+    patchPlacedConfirmAll();
     var note = ordersPlacedView.querySelector(".placed-note:not(.placed-auto)");
     if (note) note.innerHTML = placedNoteText();
     var gotAll = document.getElementById("placedGotAll");
@@ -10315,6 +10427,7 @@
     return (failed ? '<div class="state-block error">Couldn’t load ' + failed + ' order' + (failed === 1 ? '' : 's') + '.<br><button class="reset-btn" id="placedRetryBtn">Retry</button></div>' : '')
       + '<div class="placed-filter"><div class="placed-note"></div><select class="manage-inventory-sort-select" id="placedFilter" aria-label="Show">'
       + [["all", "Show: All"], ["todo", "Show: To confirm"], ["confirmed", "Show: On order"], ["got", "Show: Got it"]].map(function (o) { return '<option value="' + o[0] + '"' + (placedFilter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("") + '</select></div>'
+      + '<button type="button" class="reset-btn sort-tint-green placed-wide placed-confirm-all hidden" id="placedConfirmAll"></button>'
       + (html || (failed ? '' : '<div class="state-block">' + (placedFilter === "all" ? 'Nothing on the way.' : 'None right now.') + '</div>'));
   }
 
@@ -10341,7 +10454,7 @@
       + '<a class="reset-btn placed-bl-link" href="https://www.bricklink.com/orderDetail.asp?ID=' + encodeURIComponent(d.orderId) + '" target="_blank" rel="noopener noreferrer">Open on BrickLink</a>'
       + placedStatusBtnsHtml(d, true)
       + '</div>'
-      + (d.items.length ? '<button type="button" class="reset-btn sort-tint-green placed-wide" id="placedGotAll"></button>' : '')
+      + (d.items.length ? '<button type="button" class="reset-btn sort-tint-green placed-wide hidden" id="placedConfirmAll"></button><button type="button" class="reset-btn sort-tint-green placed-wide" id="placedGotAll"></button>' : '')
       + (d.items.map(function (it) { return placedItemHtml(it, placedFactor(d)); }).join("")
         || '<div class="state-block">BrickLink no longer has this order’s items.</div>')
       + '<button type="button" class="reset-btn placed-back">' + back + '</button>';
@@ -10394,6 +10507,7 @@
   ordersPlacedView.addEventListener("click", function (ev) {
     var dmgBtn = ev.target.closest("[data-dmg]");
     var stBtn = ev.target.closest("[data-pstatus]");
+    if (ev.target.closest("#placedConfirmAll")) { handlePlacedConfirmAll(); return; }
     var logBtn = ev.target.closest("[data-plog]");
     if (logBtn) {
       var logId = logBtn.getAttribute("data-plog");
@@ -12430,15 +12544,7 @@
   var wantedNoOrderUi = { open: false, state: "", shown: 20 }; // state of the order check: "", "loading", "ready", "failed"
   function wantedNoOrderRows() {
     if (!placedAssignReady) return [];
-    var out = [], covered = {};
-    var cover = function (setId, field, key, n) { var k = setId + "|" + field + "|" + key; covered[k] = (covered[k] || 0) + n; };
-    Object.keys(placedAssign.items).forEach(function (k) {
-      var a = placedAssign.items[k];
-      if (a.got || !a.setId) return;
-      if (a.kind === "manual") cover(a.setId, "manual", "", 1);
-      else if (a.kind !== "build" && a.mark) cover(a.setId, a.mark.ordF, a.mark.key, a.qty);
-    });
-    Object.keys(placedAssign.builds).forEach(function (k) { var b = placedAssign.builds[k]; if (b.mark) cover(b.setId, b.mark.ordF, b.mark.key, 1); });
+    var out = [], covered = placedCovered();
     (sortList || []).forEach(function (e) {
       var add = function (field, key, n, item) {
         n -= (covered[e.id + "|" + field + "|" + key] || 0) + ((e.ordElse || {})[field + "|" + key] || 0);
@@ -12534,11 +12640,34 @@
     redrawWantedNoOrder();
   }
 
-  function wantedListBankRowHtml(key, entry, colorsMap) {
+  // Wanted line key -> the sets / figs in progress waiting for it, e.g. ["7000-1_SW", "sw0469 for 9491-1_SW (2)"].
+  function wantedTies() {
+    var out = {};
+    if (!placedAssignReady) return out;
+    var cov = placedCovered(), tie = function (type, no, colorId, label, n) {
+      if (n > 0) (out[wantedListBankKey(type, no, colorId)] = out[wantedListBankKey(type, no, colorId)] || []).push(label + (n > 1 ? " (" + n + ")" : ""));
+    };
+    (sortList || []).forEach(function (e) {
+      (e.figs || []).forEach(function (f) {
+        var left = placedFigNeed(e, f, cov).want;
+        sortFigVariants(f).forEach(function (v) { var n = Math.min(left, (e.figsWanted || {})[v.itemNo] || 0); tie("MINIFIG", v.itemNo, 0, sortSetLabel(e), n); left -= n; });
+      });
+      Object.keys(e.partsWanted || {}).forEach(function (k) { var at = k.lastIndexOf(":"); tie("PART", k.slice(0, at), Number(k.slice(at + 1)) || 0, sortSetLabel(e), placedPartNeed(e, k, cov)); });
+      tie("INSTRUCTION", e.setNo, 0, sortSetLabel(e), placedManualNeed(e, cov).want);
+    });
+    Object.keys(placedAssign.builds).forEach(function (id) {
+      var b = placedAssign.builds[id];
+      Object.keys(b.wanted || {}).forEach(function (k) { var at = k.lastIndexOf(":"); tie("PART", k.slice(0, at), Number(k.slice(at + 1)) || 0, b.figNo + (b.setId ? " for " + b.setLabel : ""), placedBuildNeed(id, k).want); });
+    });
+    return out;
+  }
+
+  function wantedListBankRowHtml(key, entry, colorsMap, ties) {
     var pseudoItem = { type: entry.type, itemNo: entry.itemNo, colorId: entry.colorId, newOrUsed: "N" };
     var colorName = entry.colorId ? (colorsMap[entry.colorId] || null) : null;
     var allSources = realSources(entry);
     var sources = allSources.filter(function (x) { return !/^Piece for /.test(x); });
+    if (ties) sources = sources.filter(function (x) { return x !== "Sort List" && !ties.some(function (t) { return x.indexOf(t.replace(/ \(\d+\)$/, "")) === 0; }); });
     var forNotes = allSources.filter(function (x) { return /^Piece for /.test(x); });
     var k = escapeHtml(key);
     return '<div class="item-row wanted-bank-row">'
@@ -12550,6 +12679,7 @@
       + '</div>'
       + '<div class="item-name">' + escapeHtml(entry.name || "") + '</div>'
       + (isRealColorName(colorName) ? '<div class="item-color">' + escapeHtml(colorName) + '</div>' : '')
+      + (ties ? '<div class="item-color">For ' + escapeHtml(ties.slice(0, 4).join(", ") + (ties.length > 4 ? " and " + (ties.length - 4) + " more" : "")) + '</div>' : '')
       + (sources.length ? '<div class="item-color">From: ' + escapeHtml(sources.join(", ")) + '</div>' : '')
       + (wantedUploaded(entry) ? '<div class="item-color">' + (wantedUploaded(entry) < entry.quantity ? wantedUploaded(entry) + ' of ' + entry.quantity + ' uploaded' : 'Uploaded') + (entry.upAt ? ' ' + escapeHtml(formatDate(new Date(entry.upAt).toISOString())) : '') + '</div>' : '')
       // which set / fig a hand-added piece is for: chips you can remove, and a box to add another
@@ -12579,7 +12709,7 @@
       return;
     }
     rows = wantedSortedEntries(rows, colorsMap);
-    var toUpload = wantedToUpload();
+    var toUpload = wantedToUpload(), ties = wantedTies();
     var totalQty = rows.reduce(function (sum, r) { return sum + r.entry.quantity; }, 0);
     wantedListView.innerHTML = ''
       + '<div class="set-fig-lookup-intro">Everything added from Set/Fig Lookup — or imported — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
@@ -12597,7 +12727,7 @@
       + '</div>'
       + '<div class="manage-inventory-hint" >Uploaded the list to BrickLink? Tap <b>Mark as uploaded</b> to keep track of what’s new since. Things show as on order once you confirm the order they’re in, under Orders › Placed.</div>'
       + '<div id="wantedNoOrder">' + wantedNoOrderHtml(colorsMap) + '</div>'
-      + rows.map(function (r) { return wantedListBankRowHtml(r.key, r.entry, colorsMap); }).join("");
+      + rows.map(function (r) { return wantedListBankRowHtml(r.key, r.entry, colorsMap, ties[r.key]); }).join("");
 
     wireWantedBankImport(colorsMap);
     document.getElementById("wantedBankExportBtn").addEventListener("click", downloadWantedListBankXml);
@@ -12694,7 +12824,8 @@
       var was = JSON.stringify(wantedListBank);
       loadPlacedAssign().then(function () {
         if (currentView !== "wanted-list") return;
-        if (JSON.stringify(wantedListBank) !== was) renderWantedListResults(colorsMap); else redrawWantedNoOrder();
+        var typing = wantedListView.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+        if (!typing || JSON.stringify(wantedListBank) !== was) renderWantedListResults(colorsMap); else redrawWantedNoOrder();
       });
     }).catch(function (err) {
       wantedListView.innerHTML = '<div class="state-block error">Couldn’t load colors: ' + escapeHtml(err.message) + '</div>';

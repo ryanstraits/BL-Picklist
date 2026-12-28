@@ -900,6 +900,12 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Confirm all matches (Dec 2026)** — an ordered item is now matched to what the sets and figs in progress themselves say they're
+  waiting for (`figsWanted`, `partsWanted`, `manualWanted`, a build's `wanted`, less what's already confirmed), not the Wanted
+  line's text. **Confirm all matches (n)**, in each placed order and on **On the way**, lists the clear ones and confirms them
+  together. Clear = one possible home: the only set / fig that has it on the Wanted list (or named in the line's note), else the
+  only one missing it. Two homes, a lot bigger than the need, or a note naming something not on your lists is left to choose.
+  Want page lines say **For** which sets / figs, in place of "Sort List".
 - **Only real orders count as on order (Dec 2026)** — the Want page's **Mark as submitted** is now **Mark as uploaded**: it records
   how many of each line were uploaded and when (`upQty` / `upAt`; "2 of 3 uploaded", "1 to upload"; tap **Uploaded ✓** to undo)
   and no longer marks sets. A set shows on order once the item is confirmed under Orders Placed. Older marks stay, and a bar on
