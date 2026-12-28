@@ -147,6 +147,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/item-figs"
+  to = "/.netlify/functions/item-figs"
+  status = 200
+
+[[redirects]]
   from = "/api/item-lookup"
   to = "/.netlify/functions/item-lookup"
   status = 200

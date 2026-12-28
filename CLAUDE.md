@@ -58,6 +58,8 @@ they're touched. Before adding a control, find the existing one that does the sa
   block buttons (the summary jump links, Go to set, ↑ Summary, etc. are all buttons).
 - **Search / add boxes**: 42px tall, 1.5px `--text-secondary` border, 14px text, with the green-tinted Add button
   beside it. Dropdowns that open a panel (Rates & assumptions, fig list check) are thin 32px bars.
+- **Pick, don't type**: Ryan would much rather choose from a list of suggestions than type a set / fig / part number. Offer
+  likely matches first (then a dropdown of what's already in the app), and let him confirm; never assign silently.
 - **Spacing**: 12px between a page's blocks, 10px between elements inside a block; no doubled margins.
 - **Rows of controls** wrap as equal-size grids (e.g. the 2×2 actions on the Want page), not ragged flex lines.
 - **Colors** come from the CSS variables (`--info`, `--success`, `--danger`, `--accent`, `--purple`, `--sky`,

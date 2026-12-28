@@ -900,10 +900,16 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **What each ordered item is for (Dec 2026)** — every item under Placed gets a suggestion (from the sets on Sort / Collect still
+  missing it, Wanted list notes, the figs BrickLink says the part belongs to, and other pieces ordered for the same fig) with
+  **Confirm** / **Change**; Change is a pick list, never a number to type. Nothing is assigned until confirmed. A whole fig, manual
+  or set part is then marked on order on its set, and **Got it** checks it in (a manual asks for its rating); **Undo** / **Clear** put
+  the set back. Single fig pieces go to **Figs in progress** (Placed › **Figs**), for a set or loose: tick pieces you have, send the
+  rest to Wanted, and add the finished fig to its set or to Add Inventory. An order has **Got it all**. A lot goes to one place, even
+  when it holds several pieces. Uses `/api/item-figs` and the shared `orderAssign` slot.
 - **Orders Placed (Dec 2026)** — the Orders pages are now **Received** (was Order List), **Placed**, **Order Lookup** and
   **Label Prep**. **Placed** shows your open purchases as order cards, or every item **On the way** in one list; tapping an order
-  shows its tracking, costs and items, with each item's price once shipping and tax are spread over the order. Items that match
-  something a Sort / Collect set still needs say **Looks like it's for …** (a suggestion only — nothing is marked). Order Lookup
+  shows its tracking, costs and items, with each item's price once shipping and tax are spread over the order. Order Lookup
   has a **Received / Placed** switch covering the full history; BrickLink no longer has the items of purged orders. Read-only, via
   `/api/orders-placed` (`direction=out`). The sub-page buttons also fit narrower phones now.
 - **Interrupted price fetches finish themselves (Dec 2026)** — a Sort / Collect set whose price fetch was cut off by closing the
