@@ -900,6 +900,11 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Split a lot (Dec 2026)** — an ordered lot of more than one has **Split this lot…**: − / + for each set or fig it could go to,
+  and stock, starting from what each still needs; leftovers stay to confirm. Each part then acts as an item of its own (key
+  `akey~n`, sizes in `orderAssign.splits`): confirmed, checked in, undone, counted in the bar and split again separately.
+  More pieces than one fig takes start another fig in progress. **Put the lot of n back together** (under Change) clears its
+  parts. On the Bench, **Use one on order** now takes only what the fig needs from a bigger lot.
 - **On the way and Ready on Sort / Collect (Dec 2026)** — an open set card lists what's coming under **On the way**: each placed order
   with its confirmed figs, parts or manual, and each fig being built with its piece count. A tap opens that order (Back returns
   to the list) or that fig. A **Ready** bar at the top lists figs with every piece in hand and sets that have everything they
@@ -954,8 +959,7 @@ Token Secret as sensitive as an API key that can move money.
   **Confirm** / **Change**; Change is a pick list, never a number to type. Nothing is assigned until confirmed. A whole fig, manual
   or set part is then marked on order on its set, and **Got it** checks it in (a manual asks for its rating); **Undo** / **Clear** put
   the set back. Single fig pieces go to **Figs in progress** (Figs › **In progress**), for a set or loose: tick pieces you have, send the
-  rest to Wanted, and add the finished fig to its set or to Add Inventory. An order has **Got it all**. A lot goes to one place, even
-  when it holds several pieces. Uses `/api/item-figs` and the shared `orderAssign` slot.
+  rest to Wanted, and add the finished fig to its set or to Add Inventory. An order has **Got it all**. Uses `/api/item-figs` and the shared `orderAssign` slot.
 - **Orders Placed (Dec 2026)** — the Orders pages are now **Received** (was Order List), **Placed**, **Order Lookup** and
   **Label Prep**. **Placed** shows your open purchases as order cards, or every item **On the way** in one list; tapping an order
   shows its tracking, costs and items, with each item's price once shipping and tax are spread over the order. Order Lookup
