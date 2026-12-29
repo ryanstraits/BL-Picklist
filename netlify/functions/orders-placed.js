@@ -59,6 +59,8 @@ async function orderDetail(id) {
       itemNo: item.no,
       name: item.name || '',
       type: item.type,
+      categoryId: item.category_id || 0,
+      weight: num(entry.weight), // grams each
       colorId: entry.color_id || 0,
       qty: entry.quantity || 0,
       newOrUsed: entry.new_or_used,
@@ -69,6 +71,7 @@ async function orderDetail(id) {
   return {
     ...orderRow(o, !!o.is_filed),
     grandTotal: num(cost.grand_total),
+    weightG: num(o.total_weight),
     shippingMethod: shipping.method || '',
     trackingNo: shipping.tracking_no || '',
     cost: {

@@ -900,6 +900,9 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Contents summary on placed orders (Dec 2026)** — a placed order's page has the same summary as a received one: total weight,
+  minifigs / fig parts / gen parts with the parts' weights, and how many lots are confirmed. `orders-placed.js` now passes on
+  `weightG` and each item's `categoryId` and `weight`. A weight BrickLink doesn't give is left out rather than shown as 0.
 - **Split a lot (Dec 2026)** — an ordered lot of more than one has **Split this lot…**: − / + for each set or fig it could go to,
   and stock, starting from what each still needs; leftovers stay to confirm. Each part then acts as an item of its own (key
   `akey~n`, sizes in `orderAssign.splits`): confirmed, checked in, undone, counted in the bar and split again separately.

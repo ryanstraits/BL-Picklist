@@ -464,6 +464,7 @@
     font-size: 13px;
     color: var(--text-secondary);
   }
+  #placedConfirmedCount:empty { display: none; }
   .picked-count strong { color: var(--text); }
 
   .jump-to-items-btn {
@@ -4265,7 +4266,7 @@
       var labels = ITEM_TYPE_LABELS[type] || [type.toLowerCase(), type.toLowerCase() + "s"];
       var n = counts[type];
       var text = n + " " + (n === 1 ? labels[0] : labels[1]);
-      if (weights[type] !== undefined) text += " (" + formatWeightLbOz(weights[type]) + ")";
+      if (weights[type]) text += " (" + formatWeightLbOz(weights[type]) + ")";
       return text;
     });
     return '<div class="order-type-summary">' + escapeHtml(parts.join(" · ")) + '</div>';
@@ -10371,6 +10372,8 @@
     topbarProgressFill.style.width = Math.round(100 * done / items.length) + "%";
     topbarProgressFill.classList.toggle("done", done === items.length);
     topbarProgressLabel.textContent = done + "/" + items.length + " confirmed";
+    var count = document.getElementById("placedConfirmedCount");
+    if (count) count.innerHTML = '<strong>' + done + ' of ' + items.length + '</strong> lots confirmed';
     ordersPlacedView.querySelectorAll(".placed-assign").forEach(function (box) {
       box.parentNode.classList.toggle("needs-review", !placedAssign.items[box.getAttribute("data-akey")]);
     });
@@ -10600,6 +10603,9 @@
       + '<div class="order-top-row"><span class="order-id-group"><span class="order-id mono">#' + escapeHtml(d.orderId) + '</span>' + statusBadgeHtml(placedStatus(d)) + loggedIconHtml(d.orderId) + '</span>'
       + '<span class="order-date">' + escapeHtml(formatDate(d.date)) + '</span></div>'
       + '<div class="order-buyer"><span>' + escapeHtml(decodeHtmlEntities(d.store || d.seller)) + (d.store && d.seller ? ' (' + escapeHtml(d.seller) + ')' : '') + '</span></div>'
+      + (d.weightG ? '<div class="order-weight mono">' + escapeHtml(formatWeightLbOz(d.weightG)) + '</div>' : '')
+      + orderTypeSummaryHtml(d.items)
+      + '<div class="picked-count" id="placedConfirmedCount"></div>'
       + '<div class="contact-section">'
       + (d.trackingNo ? row('Tracking', url ? '<a class="mono tracking-number-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(d.trackingNo) + '</a>' : '<span class="mono">' + escapeHtml(d.trackingNo) + '</span>') : '')
       + (d.shippingMethod ? row('Ships by', '<span>' + escapeHtml(decodeHtmlEntities(d.shippingMethod)) + '</span>') : '')
@@ -10706,6 +10712,7 @@
     if (placedRows) loadPlacedNeeded();
     else { fetchPlacedOrders().then(loadPlacedNeeded); if (placedOpenId) loadPlacedNeeded(); }
     getColors().then(function () { if (currentView === "orders-placed") renderOrdersPlacedView(); }).catch(function () { /* items just show without a color */ });
+    if (!categoriesById) getCategories().then(function () { if (currentView === "orders-placed" && placedOpenId) renderOrdersPlacedView(); }).catch(function () { /* parts just aren't split into fig and gen */ });
     if (!placedAssignReady) loadPlacedAssign().then(function () {
       if (placedAssignReady) loadPlacedBuildParts();
       if (currentView === "orders-placed") renderOrdersPlacedView();
