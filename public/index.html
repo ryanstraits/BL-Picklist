@@ -1653,6 +1653,8 @@
   .reset-btn.placed-wide { display: block; width: 100%; margin-top: 8px; }
   .reset-btn.placed-wide.placed-confirm-all { margin: 10px 0 12px; }
   .reset-btn.placed-wide:disabled { opacity: .65; cursor: default; }
+  .placed-tracking { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
+  .reset-btn.placed-track-btn { flex: none; display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; margin: 0; padding: 0 12px; font-size: 12px; font-weight: 600; color: var(--text); text-decoration: none; }
   .placed-head { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-top: 10px; }
   .reset-btn.placed-back { height: 36px; margin-top: 10px; color: var(--text); font-weight: 600; }
   .placed-bl-link { display: flex; align-items: center; justify-content: center; height: 36px; box-sizing: border-box; margin-top: 10px; color: var(--text); font-weight: 600; text-decoration: none; }
@@ -9641,6 +9643,7 @@
       .then(function () {
         slot.loading = false;
         if (currentView !== "orders-placed" || (placedOpenId && placedOpenId !== id)) return;
+        if (!placedOpenId && placedTab === "orders") { patchPlacedTracking(id); return; }
         renderOrdersPlacedView();
         loadPlacedFigs(placedShownItems());
       });
@@ -10531,8 +10534,26 @@
       + '<div class="order-buyer"><span>' + escapeHtml(decodeHtmlEntities(o.store || o.seller)) + '</span>'
       + (o.grandTotal ? '<span class="order-total mono">' + escapeHtml(formatCurrency(o.grandTotal, o.currencyCode)) + '</span>' : '') + '</div>'
       + '<div class="order-lots-items">' + o.uniqueCount + ' lot' + (o.uniqueCount === 1 ? '' : 's') + ' · ' + o.totalCount + ' item' + (o.totalCount === 1 ? '' : 's') + '</div>'
-      + (currentView === "orders-placed" ? placedStatusBtnsHtml(o) : '')
+      + (currentView === "orders-placed" ? placedTrackingHtml(o) + placedStatusBtnsHtml(o) : '')
       + '</div>';
+  }
+
+  function trackingNumberHtml(no) {
+    var url = trackingUrl(no);
+    return url ? '<a class="mono tracking-number-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(no) + '</a>' : '<span class="mono">' + escapeHtml(no) + '</span>';
+  }
+  // A shipped order's tracking number. BrickLink's list leaves it out, so it comes from the order's own details.
+  function placedTrackingHtml(o) {
+    if (placedStatus(o) !== "SHIPPED") return '';
+    var slot = placedDetails[o.orderId] || { loading: true }, no = slot.data ? slot.data.trackingNo : '', url = no ? trackingUrl(no) : '';
+    return '<div class="placed-tracking"><span>' + (slot.loading ? 'Loading tracking…' : slot.error ? 'Couldn’t load tracking'
+      : no ? 'Tracking <span class="mono">' + escapeHtml(no) + '</span>' : 'No tracking number given') + '</span>'
+      + (url ? '<a class="reset-btn placed-track-btn" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Track</a>' : '') + '</div>'; // a button at the edge: a linked number mid-card catches taps meant to open the order
+  }
+  function patchPlacedTracking(id) {
+    var o = (placedRows || []).filter(function (x) { return x.orderId === id; })[0];
+    var el = ordersPlacedView.querySelector('.order-card[data-order="' + id + '"] .placed-tracking');
+    if (o && el) el.outerHTML = placedTrackingHtml(o);
   }
 
   function wirePlacedCards(container, fromLookup) {
@@ -10542,7 +10563,7 @@
         goToOrdersPlaced(card.getAttribute("data-order"), fromLookup);
         window.scrollTo(0, 0);
       };
-      card.addEventListener("click", function (e) { if (!e.target.closest(".placed-status-btns")) open(); });
+      card.addEventListener("click", function (e) { if (!e.target.closest(".placed-status-btns, a")) open(); });
       card.addEventListener("keydown", function (e) { if (e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } });
     });
   }
@@ -10595,7 +10616,7 @@
     var top = '<button type="button" class="reset-btn placed-back">' + back + '</button>';
     if (slot.loading) return top + '<div class="state-block">Loading order…</div>';
     if (slot.error) return top + '<div class="state-block error">' + escapeHtml(slot.error) + '<br><button class="reset-btn" id="placedRetryBtn">Retry</button></div>';
-    var d = slot.data, c = d.cost, cur = d.currencyCode, url = d.trackingNo ? trackingUrl(d.trackingNo) : '';
+    var d = slot.data, c = d.cost, cur = d.currencyCode;
     var row = function (label, value) { return '<div class="contact-row"><span class="contact-label">' + label + '</span>' + value + '</div>'; };
     var money = function (label, n, sign) { return n > 0 ? row(label, '<span class="mono">' + (sign || '') + escapeHtml(formatCurrency(n, cur)) + '</span>') : ''; };
     return top
@@ -10607,7 +10628,7 @@
       + orderTypeSummaryHtml(d.items)
       + '<div class="picked-count" id="placedConfirmedCount"></div>'
       + '<div class="contact-section">'
-      + (d.trackingNo ? row('Tracking', url ? '<a class="mono tracking-number-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(d.trackingNo) + '</a>' : '<span class="mono">' + escapeHtml(d.trackingNo) + '</span>') : '')
+      + (d.trackingNo ? row('Tracking', trackingNumberHtml(d.trackingNo)) : '')
       + (d.shippingMethod ? row('Ships by', '<span>' + escapeHtml(decodeHtmlEntities(d.shippingMethod)) + '</span>') : '')
       + money('Items', c.subtotal) + money('Shipping', c.shipping) + money('Other fees', c.extra) + money('Tax', c.tax) + money('Credit', c.credit, '−')
       + '<div class="contact-row financial-total"><span class="contact-label">Total</span><span class="mono">' + escapeHtml(formatCurrency(c.grandTotal, cur)) + '</span></div>'
@@ -10689,9 +10710,11 @@
   function loadPlacedNeeded() {
     if (placedOpenId) { loadPlacedDetail(placedOpenId).then(function () { loadPlacedFigs(placedShownItems()); }); return; }
     if (placedAssignReady) loadPlacedBuildParts();
-    if (placedTab !== "items" || !placedRows) return;
-    loadPlacedFigs(placedShownItems());
-    runPool(placedOnTheWay().map(function (o) { return function () { return loadPlacedDetail(o.orderId); }; }), 3);
+    if (!placedRows) return;
+    var some = placedOnTheWay();
+    if (placedTab === "items") loadPlacedFigs(placedShownItems());
+    else some = some.filter(function (o) { return placedStatus(o) === "SHIPPED"; }); // just for their tracking numbers
+    runPool(some.map(function (o) { return function () { return loadPlacedDetail(o.orderId); }; }), 3);
   }
 
   function goToOrdersPlaced(openId, fromLookup) {

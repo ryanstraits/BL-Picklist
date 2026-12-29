@@ -900,6 +900,9 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Tracking on shipped placed orders (Dec 2026)** — a shipped order's card under Placed shows its tracking number, with a **Track**
+  button for USPS / UPS numbers. BrickLink's order list leaves the number out, so each shipped order's details are loaded
+  once (again on Refresh).
 - **Contents summary on placed orders (Dec 2026)** — a placed order's page has the same summary as a received one: total weight,
   minifigs / fig parts / gen parts with the parts' weights, and how many lots are confirmed. `orders-placed.js` now passes on
   `weightG` and each item's `categoryId` and `weight`. A weight BrickLink doesn't give is left out rather than shown as 0.
