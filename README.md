@@ -900,6 +900,9 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Collapsible figs in progress (Dec 2026)** — cards under Figs › In progress start short (count, set, and how many pieces are
+  needed / on order / on Wanted) and open with the same arrow and **Expand all** as Sort. A finished fig keeps its green button
+  when short. A fig just started from the Bench, or jumped to from a set, is opened.
 - **Add a fig by number on the Bench (Dec 2026)** — type a minifig number (no scan needed) to see what it sells for, its pieces and its
   verdict, then answer the pieces, add it to the pull list or build it. Figs your sets lack, and ones your bench pieces fit, are
   suggested while typing (by number or name). Kept in `figBench.checks` with no starting piece (`typed: true`, id `>sw0469`),

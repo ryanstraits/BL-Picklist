@@ -10037,6 +10037,7 @@
     if (!finished) placedWantBack(b);
     if (b.setId) placedUnmark(sortFindEntry(b.setId), b.mark);
     delete placedAssign.builds[id];
+    delete figProgressOpen[id];
   }
 
   // -- confirming, arriving, undoing --
@@ -10450,16 +10451,21 @@
   }
 
   // -- a fig in progress (Figs › In progress) --
+  // Short by default, like the Sort cards: the arrow opens one. A finished fig keeps its green button either way.
+  var figProgressOpen = {}; // build id -> true
   function placedBuildCardHtml(id) {
       var b = placedAssign.builds[id], t = placedBuildState(id), slot = placedBuildParts[b.figNo] || { loading: true };
       var btn = function (act, label, cls) { return '<button type="button" class="reset-btn placed-btn ' + (cls || '') + '" data-fb="' + act + '">' + label + '</button>'; };
+      var open = !!figProgressOpen[id], doneBtn = function () { return btn("done", b.setId ? 'Fig complete: add to set' : 'Send to Add Inventory…', 'sort-tint-green'); };
       return '<div class="item-row placed-item placed-build" data-build="' + escapeHtml(id) + '">'
         + '<div class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: b.figNo, colorId: 0, newOrUsed: "U" }) + '</div>'
         + '<div class="item-body"><div class="item-line1"><span class="item-no mono">' + escapeHtml(b.figNo) + '</span>'
         + (t.parts ? '<span class="item-line1-right"><span class="item-type-tag">' + t.have + '/' + t.need + '</span></span>' : '') + '</div>'
-        + '<div class="item-name">' + escapeHtml(b.name) + '</div>'
-        + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) : 'Loose fig') + '</div></div>'
-        + '<div class="placed-build-parts">'
+        + '<div class="sort-name-row"><div class="item-name">' + escapeHtml(b.name) + '</div>'
+        + '<button type="button" class="sort-caret" data-fb="open" aria-expanded="' + open + '" aria-label="' + (open ? 'Show less' : 'Show its pieces') + '">' + (open ? '▴' : '▾') + '</button></div>'
+        + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) : 'Loose fig') + '</div>'
+        + (open ? '' : '<div class="sort-compact-info">' + (slot.error ? 'Couldn’t load its parts' : !t.parts ? 'Loading its parts…' : placedBuildShort(t)) + '</div>') + '</div>'
+        + (!open ? (t.done ? '<div class="placed-build-parts"><div class="placed-btns placed-status-btns">' + doneBtn() + '</div></div>' : '') + '</div>' : '<div class="placed-build-parts">'
         + (t.parts ? t.parts.map(function (x) {
           var color = x.p.colorId && colorsMap ? colorsMap[x.p.colorId] : null, on = x.have >= x.p.qty;
           var word = on ? 'Have it' : x.ordered ? 'On order' : x.wanted ? 'On Wanted list' : 'Need';
@@ -10470,16 +10476,27 @@
         }).join("") + '<div class="placed-hint">Tap a piece when you have it.</div>'
           : '<div class="placed-hint">' + (slot.error ? 'Couldn’t load its parts: ' + escapeHtml(slot.error) : 'Loading its parts…') + '</div>')
         + '<div class="placed-btns placed-status-btns">'
-        + (t.done ? btn("done", b.setId ? 'Fig complete: add to set' : 'Send to Add Inventory…', 'sort-tint-green')
+        + (t.done ? doneBtn()
           : t.missing.length ? btn("want", '+ ' + t.missing.reduce(function (n, m) { return n + m.qty; }, 0) + ' to Wanted', 'sort-tint-green') : '')
         + (b.setId && sortFindEntry(b.setId) ? btn("goset", "Go to set") : '')
-        + btn("remove", 'Remove', 'sort-tint-red') + '</div></div></div>';
+        + btn("remove", 'Remove', 'sort-tint-red') + '</div></div></div>');
+  }
+  // Where the pieces still to come are: "Need 2 · On order 1".
+  function placedBuildShort(t) {
+    if (t.done) return 'Every piece in hand';
+    var n = { need: 0, order: 0, want: 0 };
+    t.parts.forEach(function (x) {
+      var left = Math.max(0, x.p.qty - x.have), o = Math.min(left, x.ordered || 0), w = Math.min(left - o, x.wanted || 0);
+      n.order += o; n.want += w; n.need += left - o - w;
+    });
+    return [["Need", n.need], ["On order", n.order], ["On Wanted", n.want]].filter(function (r) { return r[1]; }).map(function (r) { return '<span>' + r[0] + ' <b>' + r[1] + '</b></span>'; }).join("");
   }
   function handlePlacedBuild(ev) {
     var t = ev.target.closest("[data-fb]"), card = t && t.closest("[data-build]");
     if (!card || !placedAssignReady) return;
     var id = card.getAttribute("data-build"), b = placedAssign.builds[id], act = t.getAttribute("data-fb");
     if (!b) return;
+    if (act === "open") { if (figProgressOpen[id]) delete figProgressOpen[id]; else figProgressOpen[id] = true; redrawFigs(); return; }
     if (act === "goset") { goToSortSet(b.setId); return; }
     var st = placedBuildState(id), e = b.setId ? sortFindEntry(b.setId) : null;
     if (act === "have") {
@@ -11338,6 +11355,8 @@
       if (done.length) out.push([key, '<div class="fig-bin">' + title + ' <span>' + list.length + '</span></div>']);
       list.forEach(function (id) { out.push(["g" + id, placedBuildCardHtml(id)]); });
     };
+    var allOpen = ids.every(function (id) { return figProgressOpen[id]; });
+    out.push(["expand", '<div class="sort-list-header"><button type="button" class="reset-btn sort-refresh-all" data-fg="expandall">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button></div>']);
     part("done", "Every piece in hand", done);
     part("going", "Still needs pieces", going);
     return out;
@@ -11448,6 +11467,7 @@
     var c = figBench.checks[id] || { piece: id.split(">")[0], figNo: id.split(">")[1], ans: {} }, parts = (benchFigParts(c.figNo).parts || []), e = setId ? sortFindEntry(setId) : null;
     var bid = placedNewBuild(c.figNo, figCheckName(c), e), b = placedAssign.builds[bid];
     b.bench = {};
+    figProgressOpen[bid] = true; // just started: shown in full
     parts.forEach(function (p) {
       var a = p.key === c.piece ? "got" : c.ans[p.key] || "", n = 0;
       if (a === "got") {
@@ -11497,6 +11517,13 @@
       renderFigsShell(); window.scrollTo(0, 0); return;
     }
     if (act === "close") { figBenchOpen = null; renderFigsShell(); window.scrollTo(0, placedListScrollY); return; }
+    if (act === "expandall") {
+      var bids = Object.keys(placedAssign.builds), shut = bids.every(function (k) { return figProgressOpen[k]; });
+      figProgressOpen = {};
+      if (!shut) bids.forEach(function (k) { figProgressOpen[k] = true; });
+      redrawFigs();
+      return;
+    }
     if (act === "pickfig") { if (!ev.target.closest(".thumb-link")) addFigByNumber(key); return; }
     if (act === "dropfig") {
       if (!window.confirm("Remove " + figBench.checks[id].figNo + " from the bench?" + (Object.keys(figBench.checks[id].ans).length ? "\nYour answers for its pieces go with it." : ""))) return;
@@ -15291,6 +15318,7 @@
     return true;
   }
   function goToFigBuild(id) {
+    figProgressOpen[id] = true;
     goToFigs("progress");
     window.scrollTo(0, 0);
     loadFigBench().then(loadPlacedAssign).then(function () {
@@ -18322,6 +18350,7 @@
       placedTab: placedTab,
       figsPage: figsPage,
       figBenchOpen: figBenchOpen,
+      figProgressOpen: Object.keys(figProgressOpen),
       sortRank: { sort: sortRanks.sort, collect: sortRanks.collect },
       sortExpanded: Object.keys(sortExpanded).filter(function (id) { return sortExpanded[id]; }),
       sortOpen: Object.keys(sortOpen).filter(function (id) { return sortOpen[id]; }),
@@ -18384,6 +18413,7 @@
       if (validRank(snap.sortRank.collect)) sortRanks.collect = snap.sortRank.collect;
     }
     (snap.sortExpanded || []).forEach(function (id) { sortExpanded[id] = true; });
+    (snap.figProgressOpen || []).forEach(function (id) { figProgressOpen[id] = true; });
     (snap.sortOpen || []).forEach(function (id) { sortOpen[id] = true; });
 
     var after = function () { restoreScrollPosition(snap.scrollY); };
