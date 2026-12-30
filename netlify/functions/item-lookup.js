@@ -21,16 +21,18 @@ exports.handler = requireAuth(async (event) => {
     // supersets list — the Sort page's rarity index needs it. A failure just
     // leaves it out rather than failing the whole lookup.
     let setCount = null;
+    let sets = null; // the same sets by number and name, for the fig cards
     if (itemType === 'MINIFIG' && params.sets === '1') {
       try {
         const supersets = await blGet(`/items/MINIFIG/${encodeURIComponent(itemNo)}/supersets`);
-        const sets = new Set();
+        const found = new Map();
         (Array.isArray(supersets) ? supersets : []).forEach((group) => {
           ((group && group.entries) || []).forEach((e) => {
-            if (e && e.item && e.item.type === 'SET') sets.add(e.item.no);
+            if (e && e.item && e.item.type === 'SET') found.set(e.item.no, e.item.name || '');
           });
         });
-        setCount = sets.size;
+        setCount = found.size;
+        sets = [...found].map(([no, name]) => ({ no, name }));
       } catch (e) { /* leave setCount null */ }
     }
 
@@ -46,6 +48,7 @@ exports.handler = requireAuth(async (event) => {
         // Year BrickLink lists the item as released (0 when unknown).
         yearReleased: Number(itemData && itemData.year_released) || 0,
         setCount,
+        sets,
       },
     });
   } catch (err) {

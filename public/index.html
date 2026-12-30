@@ -756,6 +756,11 @@
   .sort-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-family: inherit; font-size: 12px; font-weight: 600; color: var(--text-secondary); background: none; }
   .sort-pill.have { color: var(--success); border-color: var(--success); cursor: pointer; }
   .sort-pill.wanted { color: var(--accent); border-color: var(--accent); }
+  .sort-pill.set { cursor: pointer; max-width: 100%; min-height: 30px; box-sizing: border-box; }
+  .sort-pill.set > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sort-pill.set > i { flex: none; margin-left: 5px; font-style: normal; }
+  .fig-sets { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+  .fig-sets .sort-pills { margin-top: 4px; }
   .sort-pill.dim { font-weight: 500; opacity: .75; }
   .sort-fig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
   .sort-fig-actions .sort-use-mine { margin-top: 0; }
@@ -10569,6 +10574,107 @@
 
   // Short by default, like the Sort cards: the arrow opens one. A finished fig keeps its green button either way.
   var figProgressOpen = {}; // build id -> true
+
+  // ---- The sets a fig comes in (BrickLink's supersets) ----
+  // Looked up the first time a card shows the fig, then remembered on this device. The Sets page's
+  // Refresh prices renews its figs' lists (that call already returns them); anything else is
+  // looked up again after 30 days.
+  var FIG_SETS_CACHE = "fig-sets-v1", figSets = null, figSetsBusy = {}, figSetsFailed = {}, figSetsAll = {}, figSetsQueue = [], figSetsRunning = 0, figSetsTimer = null;
+  function figSetsStore() {
+    if (!figSets) {
+      try { figSets = JSON.parse(window.localStorage.getItem(FIG_SETS_CACHE) || "{}") || {}; } catch (err) { figSets = {}; }
+    }
+    return figSets;
+  }
+  function figSetsPut(no, sets) {
+    if (!Array.isArray(sets)) return; // the lookup failed: keep what's known
+    figSetsStore()[no] = { at: Date.now(), sets: sets.map(function (x) { return [x.no, decodeHtmlEntities(x.name || "")]; }).sort(function (a, b) { return a[0].localeCompare(b[0], undefined, { numeric: true }); }) };
+    figSetsChanged();
+  }
+  function figSetsChanged() { // several arrive together: one save and one redraw
+    if (figSetsTimer) return;
+    figSetsTimer = setTimeout(function () {
+      figSetsTimer = null;
+      try { window.localStorage.setItem(FIG_SETS_CACHE, JSON.stringify(figSets)); } catch (err) { /* not remembered */ }
+      if (currentView === "set-fig-lookup") patchFigSets();
+      redrawFigs();
+    }, 250);
+  }
+  function patchFigSets() {
+    setFigLookupView.querySelectorAll("[data-figsets]").forEach(function (el) { el.innerHTML = figSetsInner(el.getAttribute("data-figsets"), el.getAttribute("data-not")); });
+  }
+  function wantFigSets(no) {
+    var known = figSetsStore()[no];
+    if (figSetsBusy[no] || figSetsFailed[no] || (known && Date.now() - known.at < 30 * 24 * 60 * 60 * 1000)) return known;
+    figSetsBusy[no] = true;
+    figSetsQueue.push(no);
+    runFigSets();
+    return known;
+  }
+  function runFigSets() {
+    while (figSetsRunning < 3 && figSetsQueue.length) (function (no) {
+      figSetsRunning++;
+      fetchJSON("/api/item-figs?type=MINIFIG&no=" + encodeURIComponent(no)).then(function (d) {
+        if (!Array.isArray(d.setList)) throw new Error("no list");
+        figSetsPut(no, d.setList);
+      }).catch(function () { figSetsFailed[no] = true; figSetsChanged(); }).then(function () {
+        figSetsRunning--;
+        delete figSetsBusy[no];
+        runFigSets();
+      });
+    })(figSetsQueue.shift());
+  }
+  function figSetMine(setNo, figNo) { // your copy of that set: one that lacks the fig first
+    var mine = (sortList || []).filter(function (e) { return e.setNo === setNo; });
+    return mine.filter(function (e) { return figNeededBy(figNo).indexOf(e) !== -1; })[0] || mine[0] || null;
+  }
+  function figSetShort(no) { return no.replace(/-1$/, ""); }
+  // One line for a closed card.
+  function figSetsLine(no) {
+    var k = wantFigSets(no);
+    if (!k) return figSetsFailed[no] ? "Couldn’t load its sets" : "Finding its sets…";
+    if (!k.sets.length) return "Not in any set on BrickLink";
+    return "Comes in " + k.sets.slice(0, 3).map(function (x) { return figSetShort(x[0]); }).join(", ") + (k.sets.length > 3 ? " +" + (k.sets.length - 3) + " more" : "");
+  }
+  // Every set, as buttons; yours are green and come first. not: the set already being looked at.
+  function figSetsInner(no, not) {
+    var k = wantFigSets(no);
+    if (!k) return figSetsFailed[no] ? "Couldn’t load its sets." : "Finding its sets…";
+    var list = k.sets.filter(function (x) { return x[0] !== not; }).map(function (x) { return { no: x[0], name: x[1], mine: figSetMine(x[0], no) }; });
+    if (!list.length) return not && k.sets.length ? "Only comes in this set." : "Not in any set on BrickLink.";
+    list = list.filter(function (x) { return x.mine; }).concat(list.filter(function (x) { return !x.mine; }));
+    var all = figSetsAll[no] || list.length <= 4;
+    return (not ? "Also comes in " : "Comes in ") + list.length + (not ? " other" : "") + " set" + (list.length === 1 ? "" : "s")
+      + '<div class="sort-pills">' + (all ? list : list.slice(0, 3)).map(function (x) {
+        return '<button type="button" class="sort-pill set' + (x.mine ? ' have' : '') + '" data-figset="' + escapeHtml(x.no) + '" data-fig="' + escapeHtml(no) + '"><span>' + escapeHtml(figSetShort(x.no) + (x.name ? " " + x.name : "")) + '</span><i>' + (x.mine ? '· yours ›' : '›') + '</i></button>';
+      }).join("") + (list.length > 4 ? '<button type="button" class="sort-pill set" data-figsetall="' + escapeHtml(no) + '"><span>' + (all ? 'Show fewer' : 'Show all ' + list.length) + '</span></button>' : '') + '</div>';
+  }
+  function figSetsHtml(no, not) {
+    return '<div class="fig-sets" data-figsets="' + escapeHtml(no) + '"' + (not ? ' data-not="' + escapeHtml(not) + '"' : '') + '>' + figSetsInner(no, not) + '</div>';
+  }
+  // Your set opens its card; any other opens in Search, with Back returning here.
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest && ev.target.closest("[data-figset], [data-figsetall]");
+    if (!t) return;
+    var no = t.getAttribute("data-figsetall");
+    if (no) { figSetsAll[no] = !figSetsAll[no]; if (currentView === "figs") redrawFigs(); else patchFigSets(); return; }
+    var setNo = t.getAttribute("data-figset"), mine = figSetMine(setNo, t.getAttribute("data-fig"));
+    if (mine) { goToSortSet(mine.id); return; }
+    if (currentView === "figs") {
+      figSetsReturnY = window.scrollY;
+      setFigLookupNavStack = [];
+      setFigLookupCameFromSort = "figs";
+    } else {
+      setFigLookupNavStack.push({ type: setFigLookupType, no: normalizeSetFigNo(setFigLookupType, setFigLookupQuery), query: setFigLookupQuery });
+    }
+    setFigLookupType = "SET";
+    setFigLookupQuery = setNo;
+    runSetFigLookup();
+    if (currentView === "figs") goToSetFigLookup(); else renderSetFigLookupView();
+    window.scrollTo(0, 0);
+  });
+  var figSetsReturnY = 0;
+
   function placedBuildCardHtml(id) {
       var b = placedAssign.builds[id], t = placedBuildState(id), slot = placedBuildParts[b.figNo] || { loading: true };
       var btn = function (act, label, cls) { return '<button type="button" class="reset-btn placed-btn ' + (cls || '') + '" data-fb="' + act + '">' + label + '</button>'; };
@@ -10580,7 +10686,7 @@
         + '<button type="button" class="sort-caret" data-fb="open" aria-expanded="' + open + '" aria-label="' + (open ? 'Show less' : 'Show its pieces') + '">' + (open ? '▴' : '▾') + '</button></span></div>'
         + '<div class="item-name">' + escapeHtml(b.name) + '</div>'
         + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) + (b.asFig ? ' as its ' + escapeHtml(b.asFig) : '') : 'Loose fig') + '</div>'
-        + (open ? '' : '<div class="sort-compact-info">' + (slot.error ? 'Couldn’t load its parts' : !t.parts ? 'Loading its parts…' : placedBuildShort(t)) + '</div>') + '</div>'
+        + (open ? '' : '<div class="sort-compact-info">' + (slot.error ? 'Couldn’t load its parts' : !t.parts ? 'Loading its parts…' : placedBuildShort(t)) + '</div>') + (open ? figSetsHtml(b.figNo) : '<div class="fig-sets">' + escapeHtml(figSetsLine(b.figNo)) + '</div>') + '</div>'
         + (!open ? (t.done ? '<div class="placed-build-parts"><div class="placed-btns placed-status-btns">' + doneBtn() + '</div></div>' : '') + '</div>' : '<div class="placed-build-parts">'
         + (figLink && figLink.id === id ? '<div class="fig-link">' + figLinkHtml(id) + '</div>' : '<button type="button" class="reset-btn placed-btn placed-wide fig-link" data-fb="link">' + (b.setId ? 'Change its set…' : 'Link to a set…') + '</button>')
         + (t.parts ? t.parts.map(function (x) {
@@ -11253,7 +11359,7 @@
   function figTypedCardHtml(id) {
     var c = figBench.checks[id], v = figVerdict("", c.figNo), n = (v.parts || []).length;
     return '<div class="fig-card" role="button" tabindex="0" data-fg="open" data-key="' + escapeHtml(id) + '">'
-      + figHeadHtml(c.figNo, c.name, benchFigPrice(c.figNo), figNeededBy(c.figNo), n ? '<span class="item-type-tag">' + (n - v.unanswered) + '/' + n + ' checked</span>' : '')
+      + figHeadHtml(c.figNo, c.name, benchFigPrice(c.figNo), figNeededBy(c.figNo), n ? '<span class="item-type-tag">' + (n - v.unanswered) + '/' + n + ' checked</span>' : '', true)
       + figVerdictHtml(v) + (c.pull ? '<div class="placed-hint">On the pull list</div>' : '') + '</div>';
   }
   function figTypedBlocks(id) {
@@ -11368,12 +11474,13 @@
     return figNeededBy(no).slice(0, 2).map(function (e) { return '<div class="placed-btns">' + btn("build", "Build for " + escapeHtml(sortSetLabel(e)), "sort-tint-green", e.id) + '</div>'; }).join("")
       + '<div class="placed-btns">' + btn("build", "Build to sell", "sort-tint-green") + (c && c.pull ? btn("unpull", "Off pull list", "") : btn("pull", "Add to pull list", "")) + '</div>';
   }
-  function figHeadHtml(no, name, price, sets, right) {
+  function figHeadHtml(no, name, price, sets, right, short) { // short: a card that opens when tapped
     return '<div class="fig-head"><div class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: no, colorId: 0, newOrUsed: "U" }) + '</div><div class="item-body">'
       + '<div class="item-line1"><span class="item-no mono">' + escapeHtml(no) + '</span><span class="item-line1-right">' + (right || '') + '</span></div>'
       + '<div class="item-name">' + escapeHtml(name) + '</div>'
       + '<div class="item-color">' + (price.loading ? 'Finding its price…' : price.sold ? 'Sells for <b>' + sortMoney(price.sold) + '</b> · ' + price.n + ' sale' + (price.n === 1 ? '' : 's') : 'No used sales') + '</div>'
-      + (sets.length ? '<div class="fig-hint">' + escapeHtml(sets.slice(0, 3).map(sortSetLabel).join(", ")) + (sets.length > 1 ? ' are' : ' is') + ' missing this fig</div>' : '') + '</div></div>';
+      + (sets.length ? '<div class="fig-hint">' + escapeHtml(sets.slice(0, 3).map(sortSetLabel).join(", ")) + (sets.length > 1 ? ' are' : ' is') + ' missing this fig</div>' : '')
+      + (short ? '<div class="fig-sets">' + escapeHtml(figSetsLine(no)) + '</div>' : figSetsHtml(no)) + '</div></div>';
   }
 
   // -- screens, as blocks that are only redrawn when they change --
@@ -11583,6 +11690,7 @@
     setTopbarNav("inventory");
     refreshBtn.style.display = "none";
     brandSub.textContent = figsPage === "pull" ? "Pull List" : figsPage === "progress" ? "Figs in Progress" : "Fig Bench";
+    figSetsFailed = {};
     [benchPrices, placedBuildParts, placedFigs].forEach(function (m) { Object.keys(m).forEach(function (k) { if (m[k].error) delete m[k]; }); }); // another go at anything that failed
     renderFigsShell();
     Promise.all([loadFigBench(), loadPlacedAssign()]).then(function () {
@@ -11775,6 +11883,7 @@
   }
 
   function runSetFigLookup() {
+    figSetsFailed = {}; // another go at anything that failed
     var no = normalizeSetFigNo(setFigLookupType, setFigLookupQuery);
     if (!no) return;
     var key = setFigLookupKey(setFigLookupType, no);
@@ -11842,7 +11951,7 @@
     var backHtml = setFigLookupNavStack.length
       ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackBtn">← Back to ' + escapeHtml(setFigLookupBackLabel()) + '</button>'
       : (setFigLookupCameFromSort
-        ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackToSortBtn">← Back to ' + (sortReturnMode === "collect" ? 'Collection' : 'Sets') + '</button>'
+        ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackToSortBtn">← Back to ' + (setFigLookupCameFromSort === "figs" ? 'Figs' : sortReturnMode === "collect" ? 'Collection' : 'Sets') + '</button>'
         : '');
     var fromSortTop = !setFigLookupNavStack.length && setFigLookupCameFromSort;
     setFigLookupView.innerHTML = ""
@@ -11862,7 +11971,9 @@
     var backToSortBtn = document.getElementById("setFigBackToSortBtn");
     if (backToSortBtn) {
       backToSortBtn.addEventListener("click", function () {
+        var toFigs = setFigLookupCameFromSort === "figs";
         setFigLookupCameFromSort = false;
+        if (toFigs) { goToFigs(); restoreScrollPosition(figSetsReturnY); return; }
         if (sortReturnMode === "collect") goToCollection(); else goToSortList();
         restoreScrollPosition(sortReturnScrollY); // back to where the list was
       });
@@ -12079,6 +12190,7 @@
       + (isRealColorName(colorName) ? '<div class="item-color">' + escapeHtml(colorName) + '</div>' : '')
       + '<div class="item-stock-count">Needs ' + e.quantity + stockLine + '</div>'
       + setFigLookupAvgCostHtml(e)
+      + (e.type === "MINIFIG" ? figSetsHtml(e.itemNo, setFigLookupType === "SET" ? normalizeSetFigNo("SET", setFigLookupQuery) : "") : '')
       + drillBtnHtml
       + manageBtnHtml
       + manualFieldHtml
@@ -12126,6 +12238,7 @@
       + '</div>'
       + '<div class="item-name">' + escapeHtml(decodeHtmlEntities(item.name) || "(name unknown)") + '</div>'
       + setFigLookupAvgCostHtml(item)
+      + (item.type === "MINIFIG" ? figSetsHtml(item.itemNo) : '')
       // Up beside the picture, under the title, rather than on a row of its own.
       + (item.type === "SET"
         ? '<div class="sort-list-add-row">'
@@ -14975,6 +15088,7 @@
             c.yearReleased = (r.item && r.item.yearReleased) || 0;
             c.setCount = r.item && r.item.setCount > 0 ? r.item.setCount : null;
             if (r.item && r.item.name) c.name = decodeHtmlEntities(r.item.name);
+            if (r.item) figSetsPut(f.itemNo, r.item.sets);
           }).catch(function () { warnings++; }).then(function () { f.weightG = c.weightG; f.yearReleased = c.yearReleased; f.setCount = c.setCount; if (!f.name) f.name = c.name; tick(); });
         });
         tasks.push(function () {
