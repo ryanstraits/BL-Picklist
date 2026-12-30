@@ -1589,6 +1589,8 @@
     border-radius: 8px;
   }
   .sale-select-whole-row input { width: 19px; height: 19px; }
+  /* The open list of any dropdown. Without this a see-through select's choices get the browser's white behind the theme's text. */
+  select option, select optgroup { background-color: var(--surface); color: var(--text); text-align: left; }
   /* ---- Orders Placed ---- */
   .placed-item { cursor: default; }
   .placed-item:active { background: var(--surface); }
