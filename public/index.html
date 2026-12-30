@@ -209,10 +209,14 @@
     padding: 5px 9px;
     border-radius: 6px;
   }
-  @media (max-width: 440px) {
+  @media (max-width: 460px) {
     .topbar-row-subnav { gap: 4px; }
-    .topbar-row-subnav .nav-tab-btn { font-size: 12px; padding: 5px 6px; }
+    .topbar-row-subnav .nav-tab-btn { font-size: 12px; padding: 5px 5px; }
     .topbar-row-subnav .wanted-list-badge { margin-left: 3px; padding: 0 3px; }
+  }
+  @media (max-width: 425px) {
+    .topbar-row-subnav .nav-tab-btn { font-size: 11.5px; padding: 5px 4px; }
+    .topbar-row-subnav .wanted-list-badge { margin-left: 2px; padding: 0 2px; font-size: 9.5px; min-width: 13px; }
   }
   @media (max-width: 370px) {
     .topbar-row-subnav { gap: 3px; }
@@ -220,6 +224,7 @@
     .topbar-row-subnav .wanted-list-badge { margin-left: 2px; padding: 0 2px; font-size: 9.5px; min-width: 13px; }
   }
   @media (max-width: 340px) {
+    .topbar-row-subnav { gap: 2px; }
     .topbar-row-subnav .nav-tab-btn { font-size: 10.5px; padding: 5px 2px; }
   }
   .topbar-row-subnav .nav-tab-btn:active { background: var(--surface-alt); }
@@ -233,6 +238,11 @@
      the "active" button would render with no fill and no border, nearly
      invisible text floating with nothing around it. */
   .topbar-row-subnav .nav-tab-btn.active { background: var(--accent); border-color: transparent; }
+  /* "+ Add" is an action, so it's green and sits apart at the end of the row; just "+" on narrow phones. */
+  .topbar-row-subnav #addInventoryBtn { margin-left: auto; flex: none; }
+  .topbar-row-subnav #addInventoryBtn:not(.active) { background: color-mix(in srgb, var(--success) 16%, transparent); border-color: var(--success); color: var(--success); }
+  @media (max-width: 385px) { .nav-add-word { display: none; } .topbar-row-subnav #addInventoryBtn { min-width: 28px; } }
+  @media (max-width: 370px) { .topbar-row-subnav #addInventoryBtn { min-width: 20px; padding-left: 2px; padding-right: 2px; } }
   .wanted-list-badge {
     display: inline-block;
     margin-left: 5px;
@@ -1420,9 +1430,7 @@
     font-size: 14.5px;
     margin-top: 4px;
   }
-    .reset-btn.manage-add-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
   .inventory-back-btn { margin-bottom: 10px; }
-  .reset-btn.manage-add-wide { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 10px 14px; font-size: 14px; }
   .manage-search-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
   .manage-search-row .manage-inventory-search { flex: 1; width: auto; min-width: 0; margin-top: 0; }
   .manage-clear-btn { flex: none; }
@@ -1723,8 +1731,6 @@
   .set-fig-type-btn, .set-fig-subview-btn { border: 1px solid var(--border); color: var(--text-secondary); font-weight: 600; padding: 0 12px; height: 34px; }
   .set-fig-type-btn.active, .set-fig-subview-btn.active { background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid var(--accent); color: var(--accent); }
   .manage-clear-btn { height: 42px; box-sizing: border-box; background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: var(--danger); color: var(--danger); font-weight: 600; }
-  .reset-btn.manage-add-btn.manage-add-wide { display: block; width: auto; margin: 0 0 0 auto; height: 30px; padding: 0 14px; font-size: 12.5px; font-weight: 600;
-    background: color-mix(in srgb, var(--success) 16%, transparent); border: 1px solid var(--success); color: var(--success); }
   /* Lookup: one even rhythm — 12px between the blocks, 10px between the toggles and the search row. */
   #view-set-fig-lookup .set-fig-lookup-intro { margin: 0; }
   #view-set-fig-lookup .set-fig-lookup-type-row { margin-top: 12px; gap: 8px; }
@@ -2571,7 +2577,7 @@
       <button class="nav-tab-btn" id="figsBtn">Figs<span class="wanted-list-badge hidden" id="figsBadge">0</span></button>
       <button class="nav-tab-btn" id="sortListBtn">Sets<span class="wanted-list-badge hidden" id="sortListBadge">0</span></button>
       <button class="nav-tab-btn" id="collectBtn">Collection</button>
-      <button class="nav-tab-btn" id="addInventoryBtn">+ Add</button>
+      <button class="nav-tab-btn" id="addInventoryBtn" aria-label="Add to inventory">+<span class="nav-add-word"> Add</span></button>
       <button class="nav-tab-btn" id="statsSalesBtn">Sales</button>
       <button class="nav-tab-btn" id="statsCollectionBtn">Collection</button>
     </div>
@@ -3416,7 +3422,7 @@
     labelPrepBtn.style.display = (category === "orders") ? "" : "none";
     labelPrepBtn.classList.toggle("active", currentView === "label-prep");
     manageInventoryBtn.style.display = (category === "inventory") ? "" : "none";
-    manageInventoryBtn.classList.toggle("active", currentView === "manage-inventory" || currentView === "inventory");
+    manageInventoryBtn.classList.toggle("active", currentView === "manage-inventory");
     setFigLookupBtn.classList.toggle("active", currentView === "set-fig-lookup");
     wantedListBtn.style.display = (category === "inventory") ? "" : "none";
     wantedListBtn.classList.toggle("active", currentView === "wanted-list");
@@ -3428,7 +3434,7 @@
     statsSalesBtn.classList.toggle("active", currentView === "stats" && statsMode === "sales");
     statsCollectionBtn.style.display = (category === "stats") ? "" : "none";
     statsCollectionBtn.classList.toggle("active", currentView === "stats" && statsMode === "collection");
-    addInventoryBtn.style.display = "none"; // reached from the Manage page's "+ Add to inventory" button
+    addInventoryBtn.style.display = (category === "inventory") ? "" : "none";
     addInventoryBtn.classList.toggle("active", currentView === "inventory");
     // Search has no pages under it, so it has no second row.
     topbarSubNavRow.style.display = category === "search" ? "none" : "";
@@ -8423,8 +8429,6 @@
     if (!activeSales) ensureActiveSalesLoaded();
 
     manageInventoryView.innerHTML = ""
-      // "+ Add" no longer fits in the phone's tab row, so it's the first thing on this page.
-      + '<button type="button" class="reset-btn manage-add-btn manage-add-wide">+ Add to inventory</button>'
       + '<div class="manage-search-row">'
       + '<input type="search" class="manage-inventory-search" id="manageInventorySearchInput" placeholder="Search by item name or number…" value="' + escapeHtml(manageInventorySearchQuery) + '" autocomplete="off">'
       + '<button type="button" class="reset-btn manage-clear-btn' + (manageInventorySearchQuery ? '' : ' hidden') + '" id="manageInventoryClearBtn">Clear</button>'
@@ -18257,8 +18261,6 @@
     goToManageInventory();
   }
   manageInventoryBtn.addEventListener("click", goToManageInventoryFresh);
-  // the Add to inventory button is redrawn with every Manage result list, so it is
-  // handled from the page
   sortListView.addEventListener("click", function (ev) {
     var btn = ev.target.closest("[data-figdmg]"), card = btn && btn.closest(".sort-card"), e = card && sortFindEntry(card.getAttribute("data-id"));
     var f = e && (e.figs || []).filter(function (x) { return x.itemNo === btn.getAttribute("data-figdmg"); })[0];
@@ -18267,9 +18269,6 @@
     btn.parentNode.remove();
     saveSortList();
     patchSortCard(e.id);
-  });
-  manageInventoryView.addEventListener("click", function (ev) {
-    if (ev.target.closest(".manage-add-btn")) { inventoryCameFromSort = false; goToInventory(); }
   });
   // Any edit on the review screen (price, qty, description…) is saved, redrawn or not.
   inventoryView.addEventListener("change", saveInventoryDraft);
@@ -18298,7 +18297,7 @@
   statsSalesBtn.addEventListener("click", function () { goToStats("sales"); });
   statsCollectionBtn.addEventListener("click", function () { goToStats("collection"); });
   wireSortListView();
-  addInventoryBtn.addEventListener("click", goToInventory);
+  addInventoryBtn.addEventListener("click", function () { inventoryCameFromSort = false; goToInventory(); window.scrollTo(0, 0); });
   // Wired once here rather than per-render like the in-page submit
   // buttons — these topbar mirrors are static DOM nodes that live inside
   // <header>, never rebuilt by innerHTML, so a listener attached once
