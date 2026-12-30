@@ -1631,6 +1631,9 @@
   #figNoNote:empty, #figNoMatches:empty { display: none; }
   .placed-build-parts > .fig-link { margin: 0 0 10px; }
   div.fig-link { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .placed-build .item-line1 { align-items: center; }
+  .placed-build .item-line1-right { display: flex; align-items: center; gap: 8px; }
+  .placed-build .sort-caret { margin: -4px 0; } /* taller than the line it's on */
   .fig-card.answered { opacity: .7; }
   .fig-head, .fig-piece-main { display: flex; align-items: flex-start; gap: 12px; }
   .fig-piece-main .item-thumb { width: 52px; height: 52px; }
@@ -10520,9 +10523,9 @@
       return '<div class="item-row placed-item placed-build" data-build="' + escapeHtml(id) + '">'
         + '<div class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: b.figNo, colorId: 0, newOrUsed: "U" }) + '</div>'
         + '<div class="item-body"><div class="item-line1"><span class="item-no mono">' + escapeHtml(b.figNo) + '</span>'
-        + (t.parts ? '<span class="item-line1-right"><span class="item-type-tag">' + t.have + '/' + t.need + '</span></span>' : '') + '</div>'
-        + '<div class="sort-name-row"><div class="item-name">' + escapeHtml(b.name) + '</div>'
-        + '<button type="button" class="sort-caret" data-fb="open" aria-expanded="' + open + '" aria-label="' + (open ? 'Show less' : 'Show its pieces') + '">' + (open ? '▴' : '▾') + '</button></div>'
+        + '<span class="item-line1-right">' + (t.parts ? '<span class="item-type-tag">' + t.have + '/' + t.need + '</span>' : '')
+        + '<button type="button" class="sort-caret" data-fb="open" aria-expanded="' + open + '" aria-label="' + (open ? 'Show less' : 'Show its pieces') + '">' + (open ? '▴' : '▾') + '</button></span></div>'
+        + '<div class="item-name">' + escapeHtml(b.name) + '</div>'
         + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) + (b.asFig ? ' as its ' + escapeHtml(b.asFig) : '') : 'Loose fig') + '</div>'
         + (open ? '' : '<div class="sort-compact-info">' + (slot.error ? 'Couldn’t load its parts' : !t.parts ? 'Loading its parts…' : placedBuildShort(t)) + '</div>') + '</div>'
         + (!open ? (t.done ? '<div class="placed-build-parts"><div class="placed-btns placed-status-btns">' + doneBtn() + '</div></div>' : '') + '</div>' : '<div class="placed-build-parts">'
