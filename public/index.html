@@ -187,6 +187,9 @@
     border-radius: 7px;
     cursor: pointer;
   }
+  /* The top row is in capitals so it reads as the main sections, apart from the pages under it. */
+  #topbarCategoryRow .nav-tab-btn { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+  @media (max-width: 370px) { #topbarCategoryRow .nav-tab-btn:not(.nav-search-btn) { padding-left: 4px; padding-right: 4px; } }
   .nav-tab-btn.nav-search-btn { flex: 0 0 46px; display: inline-flex; align-items: center; justify-content: center; padding-left: 0; padding-right: 0; }
   .nav-tab-btn:active { background: var(--surface-alt); }
   /* Category row (Orders/Inventory) is the persistent top-level switch —
