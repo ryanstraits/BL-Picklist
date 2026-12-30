@@ -1434,6 +1434,9 @@
   .manage-search-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
   .manage-search-row .manage-inventory-search { flex: 1; width: auto; min-width: 0; margin-top: 0; }
   .manage-clear-btn { flex: none; }
+  .desc-count { margin-top: 2px; text-align: right; font-size: 11px; color: var(--text-secondary); }
+  .description-field.over .desc-count, .description-field.full .desc-count { color: var(--danger); font-weight: 600; }
+  .description-field.over textarea { border-color: var(--danger); }
   .manage-inventory-hint { color: var(--text-secondary); font-size: 13px; margin-top: 14px; }
   /* Everything stacked in the Manage results (stats, sale tools, hint, breadcrumb, tiles,
      cards) is 10px apart, whichever view it is. */
@@ -5279,6 +5282,29 @@
   var DEFAULT_DESCRIPTION_USED = "Typical light playwear, otherwise excellent condition. Fast shipping!";
   var DEFAULT_DESCRIPTION_NEW = "Taken straight out of packaging. Fast shipping!";
 
+  // BrickLink refuses a listing whose description is longer than this. The box won't take more
+  // typing past it; text the app fills in itself (an import, the damage picker, a set's
+  // write-up) can still run over, and is shown in red and held back at submit, never cut.
+  var DESCRIPTION_MAX = 255;
+  function descriptionCountText(n) {
+    return n + " / " + DESCRIPTION_MAX + (n > DESCRIPTION_MAX ? " · " + (n - DESCRIPTION_MAX) + " too many" : n === DESCRIPTION_MAX ? " · full" : "");
+  }
+  function descriptionFieldHtml(row, disabled) {
+    var n = (row.description || "").length;
+    return '<div class="inventory-field description-field' + (n > DESCRIPTION_MAX ? ' over' : n === DESCRIPTION_MAX ? ' full' : '') + '"><label>Description <span class="field-hint">(shown to buyer)</span></label>'
+      + '<textarea rows="2" class="inv-input" maxlength="' + DESCRIPTION_MAX + '" data-key="' + escapeHtml(row.key) + '" data-field="description"' + (disabled ? ' disabled' : '') + '>' + escapeHtml(row.description) + '</textarea><div class="desc-count">' + descriptionCountText(n) + '</div></div>';
+  }
+  function patchDescriptionCount(el) {
+    var box = el.closest(".description-field"), count = box && box.querySelector(".desc-count"), n = el.value.length;
+    if (!count) return;
+    count.textContent = descriptionCountText(n);
+    box.classList.toggle("over", n > DESCRIPTION_MAX);
+    box.classList.toggle("full", n === DESCRIPTION_MAX);
+  }
+  document.addEventListener("input", function (ev) {
+    if (ev.target.getAttribute && ev.target.getAttribute("data-field") === "description") patchDescriptionCount(ev.target);
+  });
+
   // Light, deterministic cleanup for a BrickScan condition note that came
   // in non-blank — not a full grammar checker, just the handful of things
   // actually worth fixing automatically on short condition write-ups:
@@ -5681,7 +5707,7 @@
     if (next) {
       ui.note = !setRowDamage(row, next);
       var descEl = card.querySelector('[data-field="description"]'), desEl = card.querySelector('[data-field="designation"]');
-      if (descEl) descEl.value = row.description;
+      if (descEl) { descEl.value = row.description; patchDescriptionCount(descEl); }
       if (desEl) desEl.value = row.designation;
       saveInventoryDraft();
     }
@@ -6599,7 +6625,7 @@
         + '<option value="B"' + (row.stockRoomId === "B" ? ' selected' : '') + '>B</option>'
         + '<option value="C"' + (row.stockRoomId === "C" ? ' selected' : '') + '>C</option>'
         + '</select></div>'
-        + '<div class="inventory-field description-field"><label>Description <span class="field-hint">(shown to buyer)</span></label><textarea rows="2" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="description"' + (locked ? ' disabled' : '') + '>' + escapeHtml(row.description) + '</textarea></div>'
+        + descriptionFieldHtml(row, locked)
         + '<div class="inventory-field remarks-field"><label>Remarks <span class="field-hint">(private, only you see this)</span></label><textarea rows="2" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="remarks"' + (locked ? ' disabled' : '') + '>' + escapeHtml(row.remarks) + '</textarea></div>'
         + '</div>'
         + (row.fromSortId && !row.removedFromSort && !locked
@@ -6821,6 +6847,15 @@
   function handleInventorySubmit() {
     var toSubmit = inventoryRows.filter(function (r) { return r.include && !(r.result && r.result.success); });
     if (!toSubmit.length) return;
+    var tooLong = toSubmit.filter(function (r) { return (r.description || "").length > DESCRIPTION_MAX; });
+    if (tooLong.length) {
+      window.alert("Nothing was submitted. BrickLink allows " + DESCRIPTION_MAX + " characters in a description, and " + (tooLong.length === 1 ? "this one is" : "these are") + " over:\n\n"
+        + tooLong.slice(0, 10).map(function (r) { return "• " + r.itemNo + (r.name ? " " + decodeHtmlEntities(r.name) : "") + " (" + (r.description.length - DESCRIPTION_MAX) + " too many)"; }).join("\n")
+        + (tooLong.length > 10 ? "\n…and " + (tooLong.length - 10) + " more" : "") + "\n\nShorten " + (tooLong.length === 1 ? "it" : "them") + ", or untick what you don’t want to send yet.");
+      var longEl = Array.prototype.filter.call(inventoryView.querySelectorAll('[data-field="description"]'), function (el) { return el.getAttribute("data-key") === tooLong[0].key; })[0];
+      if (longEl) { longEl.scrollIntoView({ block: "center" }); longEl.focus({ preventScroll: true }); }
+      return;
+    }
     // Same lots-vs-pieces distinction as the submit button itself
     // (computeInventorySubmitLabel) — this confirm was still only ever
     // counting rows, so it could say "18 items" for a batch that was
@@ -8000,7 +8035,7 @@
       + '<div class="inventory-field sale-field"><label>Sale % off <span class="field-hint">(0 = none)</span></label>'
       + '<div class="sale-field-row"><input type="number" min="0" max="99" step="1" inputmode="numeric" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="saleRate" value="' + escapeHtml(row.saleRate) + '"' + fieldsDisabled + '>'
       + '<span class="sale-note">' + escapeHtml(inventorySaleNoteText(row)) + '</span></div></div>'
-      + '<div class="inventory-field description-field"><label>Description <span class="field-hint">(shown to buyer)</span></label><textarea rows="2" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="description"' + fieldsDisabled + '>' + escapeHtml(row.description) + '</textarea></div>'
+      + descriptionFieldHtml(row, !!fieldsDisabled)
       + '<div class="inventory-field remarks-field"><label>Remarks <span class="field-hint">(private, only you see this)</span></label><textarea rows="2" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="remarks"' + fieldsDisabled + '>' + escapeHtml(row.remarks) + '</textarea></div>'
       + '</div>'
       + resultHtml
