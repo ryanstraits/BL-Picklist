@@ -145,7 +145,7 @@ Token Secret as sensitive as an API key that can move money.
 - `/api/item-image?type=&no=&color=&nu=` fetches up to three independent
   BrickLink photo sources concurrently — the official Catalog API's
   `image_url`, the color-specific catalog photo
-  (`img.bricklink.com/ItemImage/{TYPE}{N|U}/{color_id}/{no}.png`), and
+  (`img.bricklink.com/ItemImage/{TYPE}N/{color_id}/{no}.png`; the N isn't "New", used items use it too), and
   BrickLink's own "large" size variant (`www.bricklink.com/{TYPE}L/{no}.jpg`,
   the same one linked from BrickLink's own item pages) — and uses
   whichever comes back with the most bytes, since which source actually

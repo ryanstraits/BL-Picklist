@@ -4132,7 +4132,7 @@
       + '</svg>';
   }
 
-  // v2 busts every cache layer (Netlify's own edge, not just the
+  // The v number busts every cache layer (Netlify's own edge, not just the
   // browser) for item-image URLs cached before the color-priority fix —
   // Cache-Control: public on that response means *any* intermediate
   // cache was allowed to store the old wrong-color bytes under this
@@ -4144,7 +4144,7 @@
       + "&no=" + encodeURIComponent(item.itemNo)
       + "&color=" + encodeURIComponent(item.colorId || 0)
       + "&nu=" + encodeURIComponent(item.newOrUsed === "U" ? "U" : "N")
-      + "&v=2";
+      + "&v=3";
   }
 
   // Same as thumbHtml but for an image at a known address (Rebrickable's own

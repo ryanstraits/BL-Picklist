@@ -49,7 +49,6 @@ exports.handler = requireAuth(async (event) => {
   const itemType = params.type;
   const letter = TYPE_LETTERS[itemType] || "P";
   const colorId = params.color || "0";
-  const newOrUsed = params.nu === "U" ? "U" : "N";
   const no = encodeURIComponent(itemNo);
   const color = encodeURIComponent(colorId);
 
@@ -71,8 +70,12 @@ exports.handler = requireAuth(async (event) => {
   // wrong color entirely. Color-agnostic sources only get used when no
   // color-aware one came back at all (a genuine 404, or colorId 0 for an
   // item color doesn't apply to).
+  //
+  // The "N" in ItemImage/PN is part of the address, not "New": a used item's
+  // photo is there too. Asking for ItemImage/PU found nothing, so every used
+  // item was left with the small thumbnail.
   const urlCandidates = [
-    { tier: "hires", colorAware: true, url: `https://img.bricklink.com/ItemImage/${letter}${newOrUsed}/${color}/${no}.png` },
+    { tier: "hires", colorAware: true, url: `https://img.bricklink.com/ItemImage/${letter}N/${color}/${no}.png` },
     { tier: "small", colorAware: true, url: `https://img.bricklink.com/${letter}/${color}/${no}.jpg` },
     { tier: "large", colorAware: false, url: `https://www.bricklink.com/${letter}L/${no}.jpg` },
     { tier: "large", colorAware: false, url: `https://www.bricklink.com/${letter}L/${no}.gif` },
@@ -86,7 +89,8 @@ exports.handler = requireAuth(async (event) => {
 
     const settled = await Promise.all(fetches);
     const succeeded = settled.filter((s) => s.result);
-    const colorAwareHits = succeeded.filter((s) => s.colorAware);
+    // Color 0 is "no color" (sets, figs), so there the biggest of them all wins.
+    const colorAwareHits = Number(colorId) > 0 ? succeeded.filter((s) => s.colorAware) : [];
     const pool = colorAwareHits.length ? colorAwareHits : succeeded;
 
     let best = null;
