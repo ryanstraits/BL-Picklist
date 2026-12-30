@@ -900,6 +900,10 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Add a fig by number on the Bench (Dec 2026)** — type a minifig number (no scan needed) to see what it sells for, its pieces and its
+  verdict, then answer the pieces, add it to the pull list or build it. Figs your sets lack, and ones your bench pieces fit, are
+  suggested while typing (by number or name). Kept in `figBench.checks` with no starting piece (`typed: true`, id `>sw0469`),
+  listed under **Figs you added**.
 - **Tracking on shipped placed orders (Dec 2026)** — a shipped order's card under Placed shows its tracking number, with a **Track**
   button for USPS / UPS numbers. BrickLink's order list leaves the number out, so each shipped order's details are loaded
   once (again on Refresh).

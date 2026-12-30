@@ -1627,6 +1627,8 @@
   /* ---- Figs ---- */
   #figBlocks .placed-item[role="button"] { cursor: pointer; }
   .fig-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; }
+  .fig-card[role="button"] { cursor: pointer; }
+  #figNoNote:empty, #figNoMatches:empty { display: none; }
   .fig-card.answered { opacity: .7; }
   .fig-head, .fig-piece-main { display: flex; align-items: flex-start; gap: 12px; }
   .fig-piece-main .item-thumb { width: 52px; height: 52px; }
@@ -1813,8 +1815,9 @@
   #view-wanted-list .set-fig-lookup-intro { margin: 0; }
   #view-wanted-list .import-row { margin-top: 12px; }
   #view-wanted-list .wanted-manual-add { margin-top: 10px; }
-  #wantedManualItemNoInput, #inventoryManualItemNoInput { border: 1.5px solid var(--text-secondary); height: 42px; box-sizing: border-box; font-size: 14px; padding: 0 12px; }
-  #wantedManualItemNoInput:focus, #inventoryManualItemNoInput:focus { outline: none; border-color: var(--text); }
+  #figNoBtn { height: 42px; padding: 0 18px; font-size: 14px; }
+  #wantedManualItemNoInput, #inventoryManualItemNoInput, #figNoInput { border: 1.5px solid var(--text-secondary); height: 42px; box-sizing: border-box; font-size: 14px; padding: 0 12px; }
+  #wantedManualItemNoInput:focus, #inventoryManualItemNoInput:focus, #figNoInput:focus { outline: none; border-color: var(--text); }
   #wantedManualAddBtn, #inventoryManualAddBtn { height: 42px; padding: 0 18px; font-size: 14px; font-weight: 600; background: color-mix(in srgb, var(--success) 16%, transparent); border: 1px solid var(--success); color: var(--success); }
   .wanted-bank-clear-btn { color: var(--danger); border-color: var(--danger); }
   .wanted-bank-qty-field {
@@ -10868,7 +10871,7 @@
     if (copy) return copy.d;
     if (c && c.damage && c.damage[key]) return c.damage[key];
     // the same piece already looked at for another of this torso's figs
-    var other = c && Object.keys(figBench.checks).map(function (k) { return figBench.checks[k]; }).filter(function (o) { return o !== c && o.piece === c.piece && o.ans[key] === "got" && o.damage && o.damage[key]; })[0];
+    var other = c && c.piece && Object.keys(figBench.checks).map(function (k) { return figBench.checks[k]; }).filter(function (o) { return o !== c && o.piece === c.piece && o.ans[key] === "got" && o.damage && o.damage[key]; })[0];
     return other ? other.damage[key] : [];
   }
   // Takes n copies off the bench, the picked one first, and hands back what's wrong with them.
@@ -11038,13 +11041,91 @@
     var f = benchFigsFor(key).figs.filter(function (x) { return x.price.sold > 0; });
     return f.filter(function (x) { return x.sets.length; })[0] || f.filter(function (x) { return x.price.n >= FIG_THIN_SALES; })[0] || f[0] || null;
   }
+  // -- figs typed in by number --
+  //
+  // Kept as a check with no starting piece ({ piece: "", figNo, name, typed: true }, id ">sw0469"), so its verdict, answers,
+  // pull list and build are the ones every other fig here uses. Every piece starts unanswered.
+  function figTypedIds() { return Object.keys(figBench.checks).filter(function (id) { return figBench.checks[id].typed; }).sort(function (a, b) { return figBench.checks[b].at - figBench.checks[a].at; }); }
+  function figCheckName(c) {
+    var f = ((placedFigs[c.piece] || {}).figs || []).filter(function (x) { return x.no === c.figNo; })[0];
+    return c.name || (f ? decodeHtmlEntities(f.name) : "");
+  }
+  // Figs the app already knows that match what's typed, by number or name: ones your sets lack first.
+  function figNumberMatches(q) {
+    q = q.trim().toLowerCase();
+    if (q.length < 2) return [];
+    var seen = {}, out = [], add = function (no, name, sub, rank) {
+      name = decodeHtmlEntities(name || "");
+      if (!no || seen[no.toLowerCase()] || (no.toLowerCase().indexOf(q) !== 0 && name.toLowerCase().indexOf(q) === -1)) return;
+      seen[no.toLowerCase()] = true;
+      out.push({ no: no, name: name, sub: sub, rank: rank + (no.toLowerCase().indexOf(q) === 0 ? 0 : 1) });
+    };
+    (sortList || []).forEach(function (e) { (e.figs || []).forEach(function (f) { if ((f.qty || 1) > (f.have || 0)) add(f.itemNo, f.name, sortSetLabel(e) + " is missing it", 0); }); });
+    Object.keys(placedFigs).forEach(function (k) { (placedFigs[k].figs || []).forEach(function (f) { add(f.no, f.name, figBench.pieces[k] ? "Uses a piece on your bench" : "", 2); }); });
+    return out.sort(function (a, b) { return a.rank - b.rank || a.no.localeCompare(b.no, undefined, { numeric: true }); }).slice(0, 5);
+  }
+  function drawFigMatches() {
+    var box = document.getElementById("figNoMatches"), input = document.getElementById("figNoInput");
+    if (!box || !input) return;
+    box.innerHTML = figNumberMatches(input.value).map(function (m) {
+      return '<button type="button" class="placed-choice" data-fg="pickfig" data-key="' + escapeHtml(m.no) + '"><span class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: m.no, colorId: 0, newOrUsed: "U" }) + '</span>'
+        + '<span class="placed-choice-text"><b>' + escapeHtml(m.no) + '</b><span>' + escapeHtml([m.name, m.sub].filter(Boolean).join(" · ")) + '</span></span></button>';
+    }).join("");
+  }
+  var figNoBusy = false;
+  function addFigByNumber(raw) {
+    var no = (raw || "").trim(), note = function (t) { var el = document.getElementById("figNoNote"); if (el) el.textContent = t; };
+    if (!no || figNoBusy) return;
+    if (!figBenchReady || !placedAssignReady) { note("The bench hasn’t loaded yet. Try again in a moment."); return; }
+    var open = function (id) {
+      if (currentView !== "figs" || figsPage !== "bench" || figBenchOpen) return; // moved on: it's on the bench
+      placedListScrollY = 0;
+      figBenchOpen = id;
+      renderFigsShell();
+      window.scrollTo(0, 0);
+    };
+    var have = figTypedIds().filter(function (id) { return figBench.checks[id].figNo.toLowerCase() === no.toLowerCase(); })[0];
+    if (have) { open(have); return; }
+    figNoBusy = true;
+    note("Looking up " + no + "…");
+    // BrickLink's own spelling is used from here on. Most numbers are lower case, so that's the second try.
+    var look = function (n) {
+      return fetchJSON("/api/item-lookup?type=MINIFIG&no=" + encodeURIComponent(n)).then(function (r) { return r.item && r.item.name ? r.item : null; }, function (err) {
+        if (/not.?found/i.test(err.message)) return null;
+        throw err;
+      });
+    };
+    look(no).then(function (item) { return item || no === no.toLowerCase() ? item : look(no.toLowerCase()); }).then(function (item) {
+      figNoBusy = false;
+      if (!item) { note("BrickLink has no minifig numbered " + no + "."); return; }
+      var c = figCheck("", item.itemNo, true);
+      c.typed = true;
+      c.name = decodeHtmlEntities(item.name);
+      saveFigBench();
+      open(figCheckId("", item.itemNo));
+    }).catch(function (err) { figNoBusy = false; note("Couldn’t look up " + no + ": " + err.message); });
+  }
+  function figTypedCardHtml(id) {
+    var c = figBench.checks[id], v = figVerdict("", c.figNo), n = (v.parts || []).length;
+    return '<div class="fig-card" role="button" tabindex="0" data-fg="open" data-key="' + escapeHtml(id) + '">'
+      + figHeadHtml(c.figNo, c.name, benchFigPrice(c.figNo), figNeededBy(c.figNo), n ? '<span class="item-type-tag">' + (n - v.unanswered) + '/' + n + ' checked</span>' : '')
+      + figVerdictHtml(v) + (c.pull ? '<div class="placed-hint">On the pull list</div>' : '') + '</div>';
+  }
+  function figTypedBlocks(id) {
+    var c = figBench.checks[id], v = figVerdict("", c.figNo), n = (v.parts || []).length;
+    return [["back", '<button type="button" class="reset-btn placed-back" data-fg="close">&#8592; Bench</button>'],
+      ["f" + id, '<div class="fig-card">' + figHeadHtml(c.figNo, c.name, benchFigPrice(c.figNo), figNeededBy(c.figNo)) + figVerdictHtml(v)
+        + (v.parts || []).map(function (y) { return figPieceHtml(id, y); }).join("") + (n ? figBuildBtns(id, c.figNo) : '') + '</div>'],
+      ["acts", '<button type="button" class="reset-btn sort-tint-red placed-wide" data-fg="dropfig" data-check="' + escapeHtml(id) + '">Remove from bench</button>']];
+  }
+
   function figCheckId(key, no) { return key + ">" + no; }
   function figCheck(key, no, make) {
     var id = figCheckId(key, no);
     if (!figBench.checks[id] && make) figBench.checks[id] = { piece: key, figNo: no, ans: {}, at: Date.now() };
     return figBench.checks[id];
   }
-  function figPulled() { return Object.keys(figBench.checks).filter(function (id) { var c = figBench.checks[id]; return c.pull && figBench.pieces[c.piece] && benchQty(figBench.pieces[c.piece]) > 0; }); }
+  function figPulled() { return Object.keys(figBench.checks).filter(function (id) { var c = figBench.checks[id]; return c.pull && (c.typed || figBench.pieces[c.piece] && benchQty(figBench.pieces[c.piece]) > 0); }); }
 
   // An unassigned piece on an open order that could be used here.
   function figOnOrder(key) {
@@ -11083,7 +11164,7 @@
     var spent = v.hand * flat + v.ordered;
     v.best = sell - spent - v.missing - v.open * flat;
     v.worst = sell - spent - v.missing - v.openBuy;
-    v.alone = benchAlone(key);
+    v.alone = key ? benchAlone(key) : 0;
     v.spendGood = Math.max(0, sell * (1 - good) - spent);
     v.spendEven = Math.max(0, sell - spent);
     var tone = function (net) { return net < 0 ? "bad" : sell > 0 && net / sell >= good && net > v.alone ? "good" : "ok"; };
@@ -11096,6 +11177,7 @@
   function figVerdictHtml(v) {
     if (v.loading || v.waiting) return '<div class="placed-hint">Working out what it makes…</div>';
     if (v.error) return '<div class="placed-hint">Couldn’t price it: ' + escapeHtml(v.error) + '</div>';
+    if (!v.parts.length) return '<div class="fig-verdict"><b>BrickLink doesn’t list this fig’s pieces</b></div>';
     if (!v.sell) return '<div class="fig-verdict"><b>No used sales to go by</b></div>';
     var head, lines = [];
     if (v.unanswered) {
@@ -11172,8 +11254,14 @@
   }
   function figBenchBlocks() {
     if (figBenchOpen && figBench.pieces[figBenchOpen]) return figPieceBlocks(figBenchOpen);
-    var keys = benchKeys(), score = {}, out = [];
-    if (!keys.length) return [["empty", '<div class="state-block">Scan loose torsos in BrickScan, export the CSV and load it above. Each one shows the figs it could make and what they sell for.</div>']];
+    if (figBenchOpen && (figBench.checks[figBenchOpen] || {}).typed) return figTypedBlocks(figBenchOpen);
+    var keys = benchKeys(), typed = figTypedIds(), score = {}, out = [];
+    if (typed.length) {
+      out.push(["typed", '<div class="fig-bin">Figs you added <span>' + typed.length + '</span></div>']);
+      typed.forEach(function (id) { out.push(["t" + id, figTypedCardHtml(id)]); });
+    }
+    if (!keys.length) return typed.length ? out : [["empty", '<div class="state-block">Scan loose torsos in BrickScan, export the CSV and load it above. Each one shows the figs it could make and what they sell for. Or type a fig’s number to check just that one.</div>']];
+    if (typed.length) out.push(["loose", '<div class="fig-bin">Loose pieces</div>']);
     keys.forEach(function (k) { var b = benchBest(k); score[k] = b ? b.price.sold : 0; });
     keys.sort(function (a, b) {
       var x = figBench.pieces[a], y = figBench.pieces[b];
@@ -11206,11 +11294,10 @@
   var FIG_BINS = [["Heads", /^head$/], ["Hair & headgear", /^(hair|helmet|headgear|hood|crown|mask|cap|hat|visor)$/], ["Torsos", /^torso$/], ["Capes & skirts", /^(cape|skirt)$/], ["Legs", /^legs$/], ["Accessories & other", /./]];
   function figBin(p) { var w = damagePieceWord(p.name); return FIG_BINS.filter(function (b) { return b[1].test(w); })[0][0]; }
   function figPullRows() {
-    var rows = [], names = {};
+    var rows = [];
     figPulled().forEach(function (id) {
-      var c = figBench.checks[id], v = figVerdict(c.piece, c.figNo);
-      ((placedFigs[c.piece] || {}).figs || []).forEach(function (f) { names[f.no] = decodeHtmlEntities(f.name); });
-      (v.parts || []).forEach(function (x) { if (!x.start) rows.push({ id: id, x: x, bin: figBin(x.p), forText: "For " + escapeHtml(c.figNo + (names[c.figNo] ? " " + names[c.figNo] : "")) }); });
+      var c = figBench.checks[id], v = figVerdict(c.piece, c.figNo), name = figCheckName(c);
+      (v.parts || []).forEach(function (x) { if (!x.start) rows.push({ id: id, x: x, bin: figBin(x.p), forText: "For " + escapeHtml(c.figNo + (name ? " " + name : "")) }); });
       if (v.loading) rows.loading = true;
     });
     return rows;
@@ -11225,8 +11312,8 @@
       ids.map(function (id) { return { id: id, c: figBench.checks[id], v: figVerdict(figBench.checks[id].piece, figBench.checks[id].figNo) }; })
         .sort(function (a, b) { return (rank[a.v.tone] === undefined ? 4 : rank[a.v.tone]) - (rank[b.v.tone] === undefined ? 4 : rank[b.v.tone]); })
         .forEach(function (r) {
-          var f = ((placedFigs[r.c.piece] || {}).figs || []).filter(function (x) { return x.no === r.c.figNo; })[0], n = (r.v.parts || []).length;
-          out.push(["v" + r.id, '<div class="fig-card">' + figHeadHtml(r.c.figNo, f ? decodeHtmlEntities(f.name) : "", benchFigPrice(r.c.figNo), figNeededBy(r.c.figNo), n ? '<span class="item-type-tag">' + (n - r.v.unanswered) + '/' + n + ' checked</span>' : '')
+          var n = (r.v.parts || []).length;
+          out.push(["v" + r.id, '<div class="fig-card">' + figHeadHtml(r.c.figNo, figCheckName(r.c), benchFigPrice(r.c.figNo), figNeededBy(r.c.figNo), n ? '<span class="item-type-tag">' + (n - r.v.unanswered) + '/' + n + ' checked</span>' : '')
             + figVerdictHtml(r.v) + figBuildBtns(r.id, r.c.figNo) + '</div>']);
         });
       return out;
@@ -11288,7 +11375,11 @@
   function renderFigsShell() {
     var top = '';
     if (figsPage === "bench" && !figBenchOpen) {
-      top = importPasteHtml({
+      top = '<div class="wanted-manual-add"><div class="wanted-manual-itemno-row">'
+        + '<input type="text" class="wanted-manual-itemno-input" id="figNoInput" placeholder="Add a fig by number" aria-label="Add a fig by number" autocomplete="off" autocapitalize="none" spellcheck="false">'
+        + '<button type="button" class="reset-btn sort-tint-green" id="figNoBtn">Add</button></div>'
+        + '<div id="figNoMatches"></div><div class="placed-note" id="figNoNote" role="status"></div></div>'
+        + importPasteHtml({
         open: figBenchImportError ? figBenchImportOpen : "",
         fileHint: 'Choose a BrickScan CSV export. Its loose parts are added to the bench.',
         fileInput: '<input type="file" accept=".csv,.xml,text/csv,text/xml" class="inventory-file-input" id="figBenchFile">',
@@ -11303,6 +11394,12 @@
     }
     figsView.innerHTML = top + '<div id="figBlocks"></div>';
     wireImportPaste(figsView);
+    var figNo = document.getElementById("figNoInput");
+    if (figNo) {
+      figNo.addEventListener("input", function () { document.getElementById("figNoNote").textContent = ""; drawFigMatches(); });
+      figNo.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); addFigByNumber(figNo.value); } });
+      document.getElementById("figNoBtn").addEventListener("click", function () { addFigByNumber(figNo.value); });
+    }
     var file = document.getElementById("figBenchFile");
     var load = function (text, what, how) {
       figBenchNote = "";
@@ -11349,8 +11446,7 @@
   // Starts a fig in progress from a checked fig, using up the bench pieces that went into it.
   function startFigBuild(id, setId) {
     var c = figBench.checks[id] || { piece: id.split(">")[0], figNo: id.split(">")[1], ans: {} }, parts = (benchFigParts(c.figNo).parts || []), e = setId ? sortFindEntry(setId) : null;
-    var f = ((placedFigs[c.piece] || {}).figs || []).filter(function (x) { return x.no === c.figNo; })[0];
-    var bid = placedNewBuild(c.figNo, f ? decodeHtmlEntities(f.name) : "", e), b = placedAssign.builds[bid];
+    var bid = placedNewBuild(c.figNo, figCheckName(c), e), b = placedAssign.builds[bid];
     b.bench = {};
     parts.forEach(function (p) {
       var a = p.key === c.piece ? "got" : c.ans[p.key] || "", n = 0;
@@ -11369,7 +11465,7 @@
       }
     });
     delete figBench.checks[id];
-    if (!benchQty(figBench.pieces[c.piece])) {
+    if (c.piece && !benchQty(figBench.pieces[c.piece])) {
       Object.keys(figBench.checks).forEach(function (k) { if (figBench.checks[k].piece === c.piece) delete figBench.checks[k]; });
     }
     syncPlacedBuildMark(bid);
@@ -11401,6 +11497,15 @@
       renderFigsShell(); window.scrollTo(0, 0); return;
     }
     if (act === "close") { figBenchOpen = null; renderFigsShell(); window.scrollTo(0, placedListScrollY); return; }
+    if (act === "pickfig") { if (!ev.target.closest(".thumb-link")) addFigByNumber(key); return; }
+    if (act === "dropfig") {
+      if (!window.confirm("Remove " + figBench.checks[id].figNo + " from the bench?" + (Object.keys(figBench.checks[id].ans).length ? "\nYour answers for its pieces go with it." : ""))) return;
+      delete figBench.checks[id];
+      figBenchOpen = null;
+      saveFigBench();
+      renderFigsShell();
+      return;
+    }
     if (act === "more") { figBenchShown[key] = (figBenchShown[key] || 6) + 6; redrawFigs(); return; }
     if (act === "price") { figBenchCap[key] = (figBenchCap[key] || 40) + 40; figBenchShown[key] = (figBenchShown[key] || 6) + 6; redrawFigs(); return; }
     if (act === "pulltab") { figPullTab = t.getAttribute("data-v"); redrawFigs(); return; }
