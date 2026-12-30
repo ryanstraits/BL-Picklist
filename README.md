@@ -900,7 +900,7 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
-- **Sets a fig comes in (Dec 2026)** — shown on Search and Figs cards, sets you have first in green. Tapping one opens your card for it, or Search.
+- **Sets a fig comes in (Dec 2026)** — shown on Search and Figs cards and the fig rows in Sets / Collection, sets you have first in green. Tapping one opens your card for it, or Search.
   One BrickLink call per fig the first time, then kept on the device: renewed by the Sets page's Refresh prices, or after 30 days.
 - **255-character descriptions (Dec 2026)** — BrickLink's limit. Add Inventory and Manage show a live count and stop typing at 255; longer
   text the app fills in (imports, damage, set write-ups) shows red and holds the submit until shortened, never silently cut.

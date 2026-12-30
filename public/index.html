@@ -759,7 +759,7 @@
   .sort-pill.set { cursor: pointer; max-width: 100%; min-height: 30px; box-sizing: border-box; }
   .sort-pill.set > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sort-pill.set > i { flex: none; margin-left: 5px; font-style: normal; }
-  .fig-sets { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+  .fig-sets { width: 0; min-width: 100%; /* a long set name shortens instead of widening the card */ font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
   .fig-sets .sort-pills { margin-top: 4px; }
   .sort-pill.dim { font-weight: 500; opacity: .75; }
   .sort-fig-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
@@ -10596,16 +10596,18 @@
     figSetsTimer = setTimeout(function () {
       figSetsTimer = null;
       try { window.localStorage.setItem(FIG_SETS_CACHE, JSON.stringify(figSets)); } catch (err) { /* not remembered */ }
-      if (currentView === "set-fig-lookup") patchFigSets();
+      if (currentView === "set-fig-lookup" || currentView === "sort-list") patchFigSets();
       redrawFigs();
     }, 250);
   }
   function patchFigSets() {
-    setFigLookupView.querySelectorAll("[data-figsets]").forEach(function (el) { el.innerHTML = figSetsInner(el.getAttribute("data-figsets"), el.getAttribute("data-not")); });
+    (currentView === "sort-list" ? sortListView : setFigLookupView).querySelectorAll("[data-figsets]").forEach(function (el) { el.innerHTML = figSetsInner(el.getAttribute("data-figsets"), el.getAttribute("data-not")); });
   }
   function wantFigSets(no) {
     var known = figSetsStore()[no];
     if (figSetsBusy[no] || figSetsFailed[no] || (known && Date.now() - known.at < 30 * 24 * 60 * 60 * 1000)) return known;
+    // a set being fetched on the Sets page brings its figs' lists with it
+    if ((sortList || []).some(function (e) { return e.status === "loading" && (e.figs || []).some(function (f) { return f.itemNo === no; }); })) return known;
     figSetsBusy[no] = true;
     figSetsQueue.push(no);
     runFigSets();
@@ -10664,13 +10666,18 @@
       figSetsReturnY = window.scrollY;
       setFigLookupNavStack = [];
       setFigLookupCameFromSort = "figs";
+    } else if (currentView === "sort-list") {
+      sortReturnScrollY = window.scrollY;
+      sortReturnMode = sortMode;
+      setFigLookupNavStack = [];
+      setFigLookupCameFromSort = true;
     } else {
       setFigLookupNavStack.push({ type: setFigLookupType, no: normalizeSetFigNo(setFigLookupType, setFigLookupQuery), query: setFigLookupQuery });
     }
     setFigLookupType = "SET";
     setFigLookupQuery = setNo;
     runSetFigLookup();
-    if (currentView === "figs") goToSetFigLookup(); else renderSetFigLookupView();
+    if (currentView === "set-fig-lookup") renderSetFigLookupView(); else goToSetFigLookup();
     window.scrollTo(0, 0);
   });
   var figSetsReturnY = 0;
@@ -10924,7 +10931,7 @@
         if (placedFromSort) {
           placedFromSort = false;
           if (sortReturnMode === "collect") goToCollection(); else goToSortList();
-          restoreScrollPosition(sortReturnScrollY);
+          restoreSortPosition();
           return;
         }
         if (placedFromLookup) { placedFromLookup = false; goToOrderLookup(); } else goToOrdersPlaced();
@@ -11975,7 +11982,7 @@
         setFigLookupCameFromSort = false;
         if (toFigs) { goToFigs(); restoreScrollPosition(figSetsReturnY); return; }
         if (sortReturnMode === "collect") goToCollection(); else goToSortList();
-        restoreScrollPosition(sortReturnScrollY); // back to where the list was
+        restoreSortPosition(); // back to where the list was
       });
     }
 
@@ -14662,7 +14669,7 @@
     sortPartsOpenId = null;
     topbarProgressRow.classList.add("hidden");
     renderSortView();
-    restoreScrollPosition(sortReturnScrollY);
+    restoreSortPosition();
   }
 
   function handleSortPartsClick(t) {
@@ -16078,7 +16085,7 @@
       + (sub ? '<span class="sort-stat-s">' + escapeHtml(sub) + '</span>' : '') + '</div>';
   }
 
-  function sortFigRowHtml(f0) {
+  function sortFigRowHtml(f0, setNo) {
     var f = sortFigActive(f0); // what's shown: the version he has, else the main one
     var qty = f0.qty || 1;
     var unit = sortFigUnitValue(f);
@@ -16103,6 +16110,7 @@
       + sortFigVariantsHtml(f0)
       + stats
       + sortFigStockHtml(f, f0)
+      + (f.rb ? '' : figSetsHtml(f.itemNo, setNo))
       + sortFigTakenHtml(f0)
       + (figDamagedCopies(f0).length ? '<div class="sort-fig-damage">' + figDamagedCopies(f0).map(function (d) { return figDamageNote(damageSentence(d)); }).join("")
         + '<button type="button" class="reset-btn sort-tint-red damage-clear" data-figdmg="' + escapeHtml(f0.itemNo) + '">Clear damage</button></div>' : '')
@@ -16126,7 +16134,7 @@
 
   function sortFigsHtml(e) {
     var figs = (e.figs || []).slice().sort(function (x, y) { return sortFigUnitValue(y) - sortFigUnitValue(x); });
-    if (figs.length) return '<div class="manage-inventory-hint">Figs — tap the ones you have</div>' + figs.map(sortFigRowHtml).join("");
+    if (figs.length) return '<div class="manage-inventory-hint">Figs — tap the ones you have</div>' + figs.map(function (f) { return sortFigRowHtml(f, e.setNo); }).join("");
     return e.status === "ready" ? '<div class="manage-inventory-hint">BrickLink lists no minifigs for this set.</div>' : '';
   }
 
@@ -16204,7 +16212,7 @@
       + (failed ? '' : '<label class="reset-btn sort-review-btn sort-wip-btn' + (e.wip ? ' on' : '') + '"><input type="checkbox" data-sortf="wip"' + (e.wip ? ' checked' : '') + '> WIP</label>')
       + (failed || !e.collected ? '' : '<label class="reset-btn sort-review-btn sort-orig-btn' + (e.original ? ' on' : '') + '" title="A set you\u2019ve had since childhood"><input type="checkbox" data-sortf="original"' + (e.original ? ' checked' : '') + '> Original</label>')
       + (failed ? '' : e.collected
-        ? '<button type="button" class="reset-btn sort-tosort-btn" data-act="tosort" data-id="' + escapeHtml(e.id) + '">Move to Sort</button>'
+        ? '<button type="button" class="reset-btn sort-tosort-btn" data-act="tosort" data-id="' + escapeHtml(e.id) + '">Move to Sets</button>'
         : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
           + SORT_DECISIONS.map(function (d) { return '<option value="' + d.key + '"' + ((e.decision || "") === d.key ? ' selected' : '') + '>' + escapeHtml(d.label) + '</option>'; }).join("")
           + '</select>')
@@ -18402,7 +18410,7 @@
     else if (currentView === "manage-inventory" && manageInventoryCameFromSort) {
       manageInventoryCameFromSort = false;
       if (sortReturnMode === "collect") goToCollection(); else goToSortList();
-      restoreScrollPosition(sortReturnScrollY);
+      restoreSortPosition();
     } else if (currentView === "manage-inventory" && manageInventoryCameFromSetFigLookup) {
       manageInventoryCameFromSetFigLookup = false;
       goToSetFigLookup();
@@ -18444,7 +18452,7 @@
       if (inventoryCameFromSort) {
         inventoryCameFromSort = false;
         if (sortReturnMode === "collect") goToCollection(); else goToSortList();
-        restoreScrollPosition(sortReturnScrollY); // back to where the list was
+        restoreSortPosition(); // back to where the list was
       } else goToManageInventoryFresh();
     }
   });
@@ -18624,6 +18632,11 @@
   // After the page's own content has had a moment to load, scroll back to
   // where it was. Gives up after a few seconds, or the moment Ryan touches
   // the screen, so it never fights him.
+  // Back to where the Sets / Collection list was. What sits above the list is drawn first, so it can't push the spot down.
+  function restoreSortPosition() {
+    var y = sortReturnScrollY;
+    ensureSortLoaded().then(function () { setTimeout(function () { renderSortTally(); renderSortReady(); restoreScrollPosition(y); }, 0); });
+  }
   function restoreScrollPosition(y) {
     if (!(y > 40)) return;
     var tries = 0, cancelled = false;
