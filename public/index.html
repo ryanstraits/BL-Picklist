@@ -209,23 +209,31 @@
     padding: 5px 9px;
     border-radius: 6px;
   }
+  /* On a phone the Orders and Inventory buttons stretch to share the whole row. */
   @media (max-width: 460px) {
     .topbar-row-subnav { gap: 4px; }
-    .topbar-row-subnav .nav-tab-btn { font-size: 12px; padding: 5px 5px; }
+    .topbar-row-subnav .nav-tab-btn { font-size: 13px; padding: 7px 4px; min-height: 33px; }
+    .topbar-row-subnav:not([data-cat="stats"]) .nav-tab-btn { flex-grow: 1; }
+    .topbar-row-subnav[data-cat="stats"] .nav-tab-btn { padding: 7px 14px; }
     .topbar-row-subnav .wanted-list-badge { margin-left: 3px; padding: 0 3px; }
   }
   @media (max-width: 425px) {
-    .topbar-row-subnav .nav-tab-btn { font-size: 11.5px; padding: 5px 4px; }
-    .topbar-row-subnav .wanted-list-badge { margin-left: 2px; padding: 0 2px; font-size: 9.5px; min-width: 13px; }
+    .topbar-row-subnav[data-cat="inventory"] .nav-tab-btn { font-size: 12.5px; padding: 7px 2px; }
+    .topbar-row-subnav .wanted-list-badge { margin-left: 2px; padding: 0 2px; font-size: 10px; min-width: 14px; }
+  }
+  @media (max-width: 398px) {
+    .topbar-row-subnav { gap: 3px; }
+    .topbar-row-subnav[data-cat="inventory"] .nav-tab-btn { font-size: 12px; }
+    .topbar-row-subnav .wanted-list-badge { font-size: 9.5px; min-width: 13px; }
   }
   @media (max-width: 370px) {
-    .topbar-row-subnav { gap: 3px; }
-    .topbar-row-subnav .nav-tab-btn { font-size: 11.5px; padding: 5px 4px; }
-    .topbar-row-subnav .wanted-list-badge { margin-left: 2px; padding: 0 2px; font-size: 9.5px; min-width: 13px; }
+    .topbar-row-subnav .nav-tab-btn { font-size: 12.5px; }
+    .topbar-row-subnav[data-cat="inventory"] .nav-tab-btn { font-size: 11.5px; }
   }
   @media (max-width: 340px) {
     .topbar-row-subnav { gap: 2px; }
-    .topbar-row-subnav .nav-tab-btn { font-size: 10.5px; padding: 5px 2px; }
+    .topbar-row-subnav .nav-tab-btn { font-size: 11.5px; padding: 7px 2px; }
+    .topbar-row-subnav[data-cat="inventory"] .nav-tab-btn { font-size: 10.5px; }
   }
   .topbar-row-subnav .nav-tab-btn:active { background: var(--surface-alt); }
   /* The page you're actually on stays in this row rather than vanishing
@@ -239,10 +247,10 @@
      invisible text floating with nothing around it. */
   .topbar-row-subnav .nav-tab-btn.active { background: var(--accent); border-color: transparent; }
   /* "+ Add" is an action, so it's green and sits apart at the end of the row; just "+" on narrow phones. */
-  .topbar-row-subnav #addInventoryBtn { margin-left: auto; flex: none; }
+  .topbar-row-subnav #addInventoryBtn { margin-left: auto; }
   .topbar-row-subnav #addInventoryBtn:not(.active) { background: color-mix(in srgb, var(--success) 16%, transparent); border-color: var(--success); color: var(--success); }
   @media (max-width: 385px) { .nav-add-word { display: none; } .topbar-row-subnav #addInventoryBtn { min-width: 28px; } }
-  @media (max-width: 370px) { .topbar-row-subnav #addInventoryBtn { min-width: 20px; padding-left: 2px; padding-right: 2px; } }
+  @media (max-width: 370px) { .topbar-row-subnav #addInventoryBtn { min-width: 20px; } }
   .wanted-list-badge {
     display: inline-block;
     margin-left: 5px;
@@ -3441,6 +3449,7 @@
     addInventoryBtn.classList.toggle("active", currentView === "inventory");
     // Search has no pages under it, so it has no second row.
     topbarSubNavRow.style.display = category === "search" ? "none" : "";
+    topbarSubNavRow.setAttribute("data-cat", category); // sized per page group
   }
 
   var appEl = document.getElementById("app");
