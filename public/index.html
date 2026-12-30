@@ -209,14 +209,18 @@
     padding: 5px 9px;
     border-radius: 6px;
   }
-  @media (max-width: 412px) {
+  @media (max-width: 440px) {
     .topbar-row-subnav { gap: 4px; }
     .topbar-row-subnav .nav-tab-btn { font-size: 12px; padding: 5px 6px; }
     .topbar-row-subnav .wanted-list-badge { margin-left: 3px; padding: 0 3px; }
   }
-  @media (max-width: 340px) {
+  @media (max-width: 370px) {
     .topbar-row-subnav { gap: 3px; }
-    .topbar-row-subnav .nav-tab-btn { font-size: 11px; padding: 5px 3px; }
+    .topbar-row-subnav .nav-tab-btn { font-size: 11.5px; padding: 5px 4px; }
+    .topbar-row-subnav .wanted-list-badge { margin-left: 2px; padding: 0 2px; font-size: 9.5px; min-width: 13px; }
+  }
+  @media (max-width: 340px) {
+    .topbar-row-subnav .nav-tab-btn { font-size: 10.5px; padding: 5px 2px; }
   }
   .topbar-row-subnav .nav-tab-btn:active { background: var(--surface-alt); }
   /* The page you're actually on stays in this row rather than vanishing
@@ -2564,9 +2568,9 @@
       <button class="nav-tab-btn" id="labelPrepBtn">Label Prep</button>
       <button class="nav-tab-btn" id="manageInventoryBtn">Manage</button>
       <button class="nav-tab-btn" id="wantedListBtn">Want<span class="wanted-list-badge hidden" id="wantedListBadge">0</span></button>
-      <button class="nav-tab-btn" id="sortListBtn">Sets<span class="wanted-list-badge hidden" id="sortListBadge">0</span></button>
-      <button class="nav-tab-btn" id="collectBtn">Collect</button>
       <button class="nav-tab-btn" id="figsBtn">Figs<span class="wanted-list-badge hidden" id="figsBadge">0</span></button>
+      <button class="nav-tab-btn" id="sortListBtn">Sets<span class="wanted-list-badge hidden" id="sortListBadge">0</span></button>
+      <button class="nav-tab-btn" id="collectBtn">Collection</button>
       <button class="nav-tab-btn" id="addInventoryBtn">+ Add</button>
       <button class="nav-tab-btn" id="statsSalesBtn">Sales</button>
       <button class="nav-tab-btn" id="statsCollectionBtn">Collection</button>
@@ -3381,7 +3385,7 @@
   var orderDetailReadOnly = false;
 
   // Top level: Orders (received, placed, Order Lookup, Label Prep), Inventory
-  // (Manage, Want, Sets — "sort" in the code —, Collect, Figs), Stats, and
+  // (Manage, Want, Figs, Sets — "sort" in the code —, Collection), Stats, and
   // Search (the magnifying glass: set/fig lookup on BrickLink, tied to neither).
   // Figs' own pages are tabs on its page. Every page gets its own persistent
   // button here, including each category's own "home" page (Received,
@@ -9171,7 +9175,7 @@
       if (currentView !== "stats" || statsMode !== "collection") return;
       var t = sortCollectionStats();
       if (!t.sets) {
-        statsView.innerHTML = '<div class="state-block">Nothing in your collection yet. Add sets on the Collect page, or move sets marked “Add to collection” over from Sort.</div>';
+        statsView.innerHTML = '<div class="state-block">Nothing in your collection yet. Add sets on the Collection page, or move sets marked “Add to collection” over from Sets.</div>';
         return;
       }
       var money = sortMoney;
@@ -10595,7 +10599,7 @@
     } else if (act === "done") {
       var hurt = (st.parts || []).reduce(function (all, y) { return all.concat(damageForFig((b.damage || {})[y.p.key], y.p.key, y.p.name)); }, []);
       if (b.setId) {
-        if (!e) { window.alert(b.setLabel + " isn’t on your Sets or Collect list any more. Remove this fig here if you’re finished with it."); return; }
+        if (!e) { window.alert(b.setLabel + " isn’t on your Sets or Collection list any more. Remove this fig here if you’re finished with it."); return; }
         dropPlacedBuild(id, true);
         if (placedFigArrived(e, b.figNo, 1, b.asFig) && hurt.length) { var sf = placedBuildFig(e, b); sf.dmg = sf.dmg.concat([hurt]); }
       } else {
@@ -15379,7 +15383,7 @@
   }
   function goToSortSet(id) {
     var e = sortFindEntry(id);
-    if (!e) { window.alert("That set isn’t on your Sets or Collect list any more."); return; }
+    if (!e) { window.alert("That set isn’t on your Sets or Collection list any more."); return; }
     sortOpen[id] = true;
     if (sortCardFilter && !e[sortCardFilter]) sortCardFilter = "";
     if (e.collected) goToCollection(); else goToSortList();

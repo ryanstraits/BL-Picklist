@@ -50,7 +50,7 @@ Note: pushing an actual git *tag* to this repo from a session returns a
 
 ## Page names
 
-Ryan sees: Orders · Inventory (Manage, Want, Sets, Collect, Figs) · Stats · magnifying glass (Search BrickLink). "Sets" is the old
+Ryan sees: Orders · Inventory (Manage, Want, Figs, Sets, Collection) · Stats · magnifying glass (Search BrickLink). "Sets" is the old
 Sort page and Search the old Lookup; code, saved data and the notes below still say `sort` / `lookup`. Use the new names in
 anything Ryan reads, and keep the header to two rows (a page's own sub-pages are tabs on the page, like Figs).
 
