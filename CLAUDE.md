@@ -48,6 +48,12 @@ Note: pushing an actual git *tag* to this repo from a session returns a
 403 (branch refs work fine, so a branch was used for the marker instead)
 — worth knowing if this comes up again.
 
+## Page names
+
+Ryan sees: Orders · Inventory (Manage, Want, Sets, Collect, Figs) · Stats · magnifying glass (Search BrickLink). "Sets" is the old
+Sort page and Search the old Lookup; code, saved data and the notes below still say `sort` / `lookup`. Use the new names in
+anything Ryan reads, and keep the header to two rows (a page's own sub-pages are tabs on the page, like Figs).
+
 ## UI consistency (Ryan wants one look and feel across the whole app)
 
 Ryan has asked that new UI be built to match what already exists, and that older screens be brought in line when

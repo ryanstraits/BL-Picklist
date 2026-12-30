@@ -187,6 +187,7 @@
     border-radius: 7px;
     cursor: pointer;
   }
+  .nav-tab-btn.nav-search-btn { flex: 0 0 46px; display: inline-flex; align-items: center; justify-content: center; padding-left: 0; padding-right: 0; }
   .nav-tab-btn:active { background: var(--surface-alt); }
   /* Category row (Orders/Inventory) is the persistent top-level switch —
      solid fill on whichever side is active. */
@@ -1671,6 +1672,8 @@
   .set-fig-lookup-type-row { display: flex; gap: 8px; margin-top: 10px; }
   /* Two equal halves of a "pick one" switch (Received / Placed, Orders / On the way). */
   .seg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .seg-row.fig-tabs { grid-template-columns: repeat(3, 1fr); margin: 12px 0; }
+  .fig-tabs .set-fig-subview-btn { padding: 0 4px; white-space: nowrap; }
   /* The Set/Minifig lookup-type toggle and the Minifigs/Parts results
      sub-toggle share this look on purpose — both are "pick one of two
      modes" controls, just at different levels (which number to look up,
@@ -2551,8 +2554,8 @@
     <div class="topbar-row topbar-row-nav" id="topbarCategoryRow">
       <button class="nav-tab-btn" id="categoryOrdersBtn">Orders</button>
       <button class="nav-tab-btn" id="categoryInventoryBtn">Inventory</button>
-      <button class="nav-tab-btn" id="categoryFigsBtn">Figs</button>
       <button class="nav-tab-btn" id="categoryStatsBtn">Stats</button>
+      <button class="nav-tab-btn nav-search-btn" id="setFigLookupBtn" aria-label="Search BrickLink" title="Search BrickLink"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
     </div>
     <div class="topbar-row topbar-row-nav topbar-row-subnav" id="topbarSubNavRow">
       <button class="nav-tab-btn" id="orderListBtn">Received</button>
@@ -2560,14 +2563,11 @@
       <button class="nav-tab-btn" id="orderLookupBtn">Order Lookup</button>
       <button class="nav-tab-btn" id="labelPrepBtn">Label Prep</button>
       <button class="nav-tab-btn" id="manageInventoryBtn">Manage</button>
-      <button class="nav-tab-btn" id="setFigLookupBtn">Lookup</button>
       <button class="nav-tab-btn" id="wantedListBtn">Want<span class="wanted-list-badge hidden" id="wantedListBadge">0</span></button>
-      <button class="nav-tab-btn" id="sortListBtn">Sort<span class="wanted-list-badge hidden" id="sortListBadge">0</span></button>
+      <button class="nav-tab-btn" id="sortListBtn">Sets<span class="wanted-list-badge hidden" id="sortListBadge">0</span></button>
       <button class="nav-tab-btn" id="collectBtn">Collect</button>
+      <button class="nav-tab-btn" id="figsBtn">Figs<span class="wanted-list-badge hidden" id="figsBadge">0</span></button>
       <button class="nav-tab-btn" id="addInventoryBtn">+ Add</button>
-      <button class="nav-tab-btn" id="figBenchBtn">Bench</button>
-      <button class="nav-tab-btn" id="figPullBtn">Pull list<span class="wanted-list-badge hidden" id="figPullBadge">0</span></button>
-      <button class="nav-tab-btn" id="figProgressBtn">In progress<span class="wanted-list-badge hidden" id="figProgressBadge">0</span></button>
       <button class="nav-tab-btn" id="statsSalesBtn">Sales</button>
       <button class="nav-tab-btn" id="statsCollectionBtn">Collection</button>
     </div>
@@ -3358,6 +3358,7 @@
   var wantedListBtn = document.getElementById("wantedListBtn");
   var sortListBtn = document.getElementById("sortListBtn");
   var collectBtn = document.getElementById("collectBtn");
+  var figsBtn = document.getElementById("figsBtn");
   var statsSalesBtn = document.getElementById("statsSalesBtn");
   var statsCollectionBtn = document.getElementById("statsCollectionBtn");
   var addInventoryBtn = document.getElementById("addInventoryBtn");
@@ -3379,10 +3380,10 @@
   // Order Lookup instead of the main orders list.
   var orderDetailReadOnly = false;
 
-  // Two top-level categories — Orders (order list + Label Prep, since
-  // prepping a shipping label is part of order fulfillment, + Order
-  // Lookup) and Inventory (Manage Inventory + Add Inventory + Set/Fig
-  // Lookup + Wanted List) — every page in both gets its own persistent
+  // Top level: Orders (received, placed, Order Lookup, Label Prep), Inventory
+  // (Manage, Want, Sets — "sort" in the code —, Collect, Figs), Stats, and
+  // Search (the magnifying glass: set/fig lookup on BrickLink, tied to neither).
+  // Figs' own pages are tabs on its page. Every page gets its own persistent
   // button here, including each category's own "home" page (Received,
   // Manage), rather than a single button whose label/handler swapped per
   // view: with several sub-pages per category, a stable, always-visible
@@ -3400,12 +3401,8 @@
     categoryOrdersBtn.classList.toggle("active", category === "orders");
     categoryInventoryBtn.classList.toggle("active", category === "inventory");
     categoryStatsBtn.classList.toggle("active", category === "stats");
-    document.getElementById("categoryFigsBtn").classList.toggle("active", category === "figs");
-    [["figBenchBtn", "bench"], ["figPullBtn", "pull"], ["figProgressBtn", "progress"]].forEach(function (x) {
-      var btn = document.getElementById(x[0]);
-      btn.style.display = category === "figs" ? "" : "none";
-      btn.classList.toggle("active", currentView === "figs" && figsPage === x[1]);
-    });
+    figsBtn.style.display = (category === "inventory") ? "" : "none";
+    figsBtn.classList.toggle("active", currentView === "figs");
     orderListBtn.style.display = (category === "orders") ? "" : "none";
     orderListBtn.classList.toggle("active", currentView === "orders");
     orderLookupBtn.style.display = (category === "orders") ? "" : "none";
@@ -3416,7 +3413,6 @@
     labelPrepBtn.classList.toggle("active", currentView === "label-prep");
     manageInventoryBtn.style.display = (category === "inventory") ? "" : "none";
     manageInventoryBtn.classList.toggle("active", currentView === "manage-inventory" || currentView === "inventory");
-    setFigLookupBtn.style.display = (category === "inventory") ? "" : "none";
     setFigLookupBtn.classList.toggle("active", currentView === "set-fig-lookup");
     wantedListBtn.style.display = (category === "inventory") ? "" : "none";
     wantedListBtn.classList.toggle("active", currentView === "wanted-list");
@@ -3430,9 +3426,8 @@
     statsCollectionBtn.classList.toggle("active", currentView === "stats" && statsMode === "collection");
     addInventoryBtn.style.display = "none"; // reached from the Manage page's "+ Add to inventory" button
     addInventoryBtn.classList.toggle("active", currentView === "inventory");
-    // Stats has no sibling pages to jump to, so the whole row stays
-    // hidden for that category instead of showing nothing clickable.
-    topbarSubNavRow.style.display = (category === "orders" || category === "inventory" || category === "figs" || category === "stats") ? "" : "none";
+    // Search has no pages under it, so it has no second row.
+    topbarSubNavRow.style.display = category === "search" ? "none" : "";
   }
 
   var appEl = document.getElementById("app");
@@ -6032,7 +6027,7 @@
     var note = inventorySortNote ? '<div class="inventory-row-result success">' + escapeHtml(inventorySortNote) + '</div>' : '';
     if (!ids.length) return note;
     return '<label class="inventory-sort-remove inventory-partset-remove"><input type="checkbox" id="invRemovePartSets"' + (inventoryRemovePartSets ? ' checked' : '') + '> Remove the '
-      + ids.length + ' part-out set' + (ids.length === 1 ? '' : 's') + ' from the Sort list once all their figs are added to BrickLink</label>' + note;
+      + ids.length + ' part-out set' + (ids.length === 1 ? '' : 's') + ' from the Sets list once all their figs are added to BrickLink</label>' + note;
   }
   // After a submit: part-out sets whose every fig row went in are taken off the Sort list.
   function inventoryRemoveFinishedPartSets() {
@@ -6050,12 +6045,12 @@
     gone.forEach(function (id) { delete sortExpanded[id]; delete sortOpen[id]; });
     saveSortList();
     updateSortListBadge();
-    inventorySortNote = "Removed " + gone.length + " part-out set" + (gone.length === 1 ? "" : "s") + " from your Sort list ✓";
+    inventorySortNote = "Removed " + gone.length + " part-out set" + (gone.length === 1 ? "" : "s") + " from your Sets list ✓";
   }
 
   function inventoryBackHtml() {
     return '<button type="button" class="reset-btn set-fig-back-btn inventory-back-btn" id="inventoryBackBtn">← Back to '
-      + (inventoryCameFromSort ? (sortReturnMode === "collect" ? 'Collection' : 'Sort List') : 'Manage Inventory') + '</button>';
+      + (inventoryCameFromSort ? (sortReturnMode === "collect" ? 'Collection' : 'Sets') : 'Manage Inventory') + '</button>';
   }
 
   function renderInventoryView() {
@@ -6598,10 +6593,10 @@
         + '<div class="inventory-field remarks-field"><label>Remarks <span class="field-hint">(private, only you see this)</span></label><textarea rows="2" class="inv-input" data-key="' + escapeHtml(row.key) + '" data-field="remarks"' + (locked ? ' disabled' : '') + '>' + escapeHtml(row.remarks) + '</textarea></div>'
         + '</div>'
         + (row.fromSortId && !row.removedFromSort && !locked
-          ? '<label class="inventory-sort-remove"><input type="checkbox" class="inv-sort-remove" data-key="' + escapeHtml(row.key) + '"' + (row.removeFromSort ? ' checked' : '') + '> Remove from the Sort list once it’s added to BrickLink</label>'
+          ? '<label class="inventory-sort-remove"><input type="checkbox" class="inv-sort-remove" data-key="' + escapeHtml(row.key) + '"' + (row.removeFromSort ? ' checked' : '') + '> Remove from the Sets list once it’s added to BrickLink</label>'
           : '')
         + resultHtml
-        + (row.removedFromSort ? '<div class="inventory-row-result success">Removed from your Sort list ✓</div>' : '')
+        + (row.removedFromSort ? '<div class="inventory-row-result success">Removed from your Sets list ✓</div>' : '')
         + '</div>'
         + damagePickerHtml(row)
         + '<div class="inventory-price-guide-block">'
@@ -6833,8 +6828,8 @@
       });
     }
     if (!window.confirm("Add " + confirmCountText + " to your live BrickLink inventory? This makes them visible/purchasable on your store right away."
-      + (alsoRemove ? "\n\n" + alsoRemove + " of these will also be removed from your Sort list once BrickLink accepts them." : "")
-      + (partSetsLeaving ? "\n\n" + partSetsLeaving + " part-out set" + (partSetsLeaving === 1 ? "" : "s") + " will also be removed from your Sort list once all their figs are in." : ""))) return;
+      + (alsoRemove ? "\n\n" + alsoRemove + " of these will also be removed from your Sets list once BrickLink accepts them." : "")
+      + (partSetsLeaving ? "\n\n" + partSetsLeaving + " part-out set" + (partSetsLeaving === 1 ? "" : "s") + " will also be removed from your Sets list once all their figs are in." : ""))) return;
 
     inventorySubmitting = true;
     renderInventoryReview();
@@ -9793,6 +9788,7 @@
   function savePlacedAssign() {
     if (!placedAssignReady) return;
     placedWantSync();
+    updateFigBadges();
     postJSON("/api/pick-state?key=orderAssign", placedAssign).catch(function (err) {
       window.alert("Couldn’t save that match: " + err.message);
     });
@@ -10599,7 +10595,7 @@
     } else if (act === "done") {
       var hurt = (st.parts || []).reduce(function (all, y) { return all.concat(damageForFig((b.damage || {})[y.p.key], y.p.key, y.p.name)); }, []);
       if (b.setId) {
-        if (!e) { window.alert(b.setLabel + " isn’t on your Sort or Collect list any more. Remove this fig here if you’re finished with it."); return; }
+        if (!e) { window.alert(b.setLabel + " isn’t on your Sets or Collect list any more. Remove this fig here if you’re finished with it."); return; }
         dropPlacedBuild(id, true);
         if (placedFigArrived(e, b.figNo, 1, b.asFig) && hurt.length) { var sf = placedBuildFig(e, b); sf.dmg = sf.dmg.concat([hurt]); }
       } else {
@@ -10709,7 +10705,7 @@
 
   function placedDetailHtml() {
     var slot = placedDetails[placedOpenId] || { loading: true };
-    var back = '&#8592; ' + (placedFromSort ? (sortReturnMode === "collect" ? 'Collection' : 'Sort List') : placedFromLookup ? 'Order Lookup' : 'Placed');
+    var back = '&#8592; ' + (placedFromSort ? (sortReturnMode === "collect" ? 'Collection' : 'Sets') : placedFromLookup ? 'Order Lookup' : 'Placed');
     var top = '<button type="button" class="reset-btn placed-back">' + back + '</button>';
     if (slot.loading) return top + '<div class="state-block">Loading order…</div>';
     if (slot.error) return top + '<div class="state-block error">' + escapeHtml(slot.error) + '<br><button class="reset-btn" id="placedRetryBtn">Retry</button></div>';
@@ -11464,9 +11460,10 @@
     Object.keys(old).forEach(function (k) { old[k].remove(); });
   }
   function updateFigBadges() {
-    var set = function (id, n) { var b = document.getElementById(id); b.textContent = String(n); b.classList.toggle("hidden", !n); };
+    var set = function (id, n) { var b = document.getElementById(id); if (!b) return; b.textContent = String(n); b.classList.toggle("hidden", !n); };
     set("figPullBadge", figPulled().length);
     set("figProgressBadge", Object.keys(placedAssign.builds).length);
+    set("figsBadge", Object.keys(placedAssign.builds).length);
   }
   function renderFigsShell() {
     var top = '';
@@ -11488,7 +11485,11 @@
         + '<div class="inventory-field"><label>Good margin <span class="field-hint">(%)</span></label><input type="number" inputmode="decimal" step="1" min="0" max="100" data-fgset="goodMargin" value="' + figSetting("goodMargin") + '"></div>'
         + '</div><div class="manage-inventory-hint">Used in every verdict. Saves automatically. Fees and shipping aren’t counted.</div></details>';
     }
-    figsView.innerHTML = top + '<div id="figBlocks"></div>';
+    var tab = function (page, id, label, badge) {
+      return '<button type="button" class="set-fig-subview-btn' + (figsPage === page ? ' active' : '') + '" id="' + id + '" data-fg="page" data-v="' + page + '"' + (figsPage === page ? ' aria-current="page"' : '') + '>' + label + (badge ? '<span class="wanted-list-badge hidden" id="' + badge + '">0</span>' : '') + '</button>';
+    };
+    figsView.innerHTML = '<div class="seg-row fig-tabs">' + tab("bench", "figBenchBtn", "Bench") + tab("pull", "figPullBtn", "Pull list", "figPullBadge") + tab("progress", "figProgressBtn", "In progress", "figProgressBadge") + '</div>'
+      + top + '<div id="figBlocks"></div>';
     wireImportPaste(figsView);
     var figNo = document.getElementById("figNoInput");
     if (figNo) {
@@ -11523,7 +11524,7 @@
       .forEach(function (v) { v.classList.add("hidden"); });
     figsView.classList.remove("hidden");
     backBtn.style.display = "none";
-    setTopbarNav("figs");
+    setTopbarNav("inventory");
     refreshBtn.style.display = "none";
     brandSub.textContent = figsPage === "pull" ? "Pull List" : figsPage === "progress" ? "Figs in Progress" : "Fig Bench";
     [benchPrices, placedBuildParts, placedFigs].forEach(function (m) { Object.keys(m).forEach(function (k) { if (m[k].error) delete m[k]; }); }); // another go at anything that failed
@@ -11588,6 +11589,7 @@
     if (!t) return;
     var act = t.getAttribute("data-fg"), key = t.getAttribute("data-key"), id = t.getAttribute("data-check");
     if (act === "retry") { goToFigs(); return; }
+    if (act === "page") { goToFigs(t.getAttribute("data-v")); window.scrollTo(0, 0); return; }
     if (!figBenchReady || !placedAssignReady) return;
     if (act === "open") {
       if (ev.target.closest(".thumb-link")) return; // the picture opens by itself
@@ -11784,7 +11786,7 @@
     var backHtml = setFigLookupNavStack.length
       ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackBtn">← Back to ' + escapeHtml(setFigLookupBackLabel()) + '</button>'
       : (setFigLookupCameFromSort
-        ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackToSortBtn">← Back to ' + (sortReturnMode === "collect" ? 'Collection' : 'Sort List') + '</button>'
+        ? '<button type="button" class="reset-btn set-fig-back-btn" id="setFigBackToSortBtn">← Back to ' + (sortReturnMode === "collect" ? 'Collection' : 'Sets') + '</button>'
         : '');
     var fromSortTop = !setFigLookupNavStack.length && setFigLookupCameFromSort;
     setFigLookupView.innerHTML = ""
@@ -12072,7 +12074,7 @@
       + (item.type === "SET"
         ? '<div class="sort-list-add-row">'
           + '<button type="button" class="reset-btn sort-list-add-btn" data-setno="' + escapeHtml(item.itemNo) + '" data-name="' + escapeHtml(item.name || "") + '"'
-          + '>' + (sortListCopyCount(item.itemNo, false) ? '+ Add another copy (' + sortListCopyCount(item.itemNo, false) + ' on sort list)' : '+ Add to sort list') + '</button>'
+          + '>' + (sortListCopyCount(item.itemNo, false) ? '+ Add another copy (' + sortListCopyCount(item.itemNo, false) + ' in Sets)' : '+ Add to Sets') + '</button>'
           + '<button type="button" class="reset-btn sort-list-add-btn collect" data-collect="1" data-setno="' + escapeHtml(item.itemNo) + '" data-name="' + escapeHtml(item.name || "") + '"'
           + '>' + (sortListCopyCount(item.itemNo, true) ? '+ Add another copy (' + sortListCopyCount(item.itemNo, true) + ' in collection)' : '+ Add to collection') + '</button>'
           + '</div>'
@@ -12255,10 +12257,10 @@
         el.disabled = true;
         el.textContent = "Adding…";
         addToSortList(el.getAttribute("data-setno"), el.getAttribute("data-name"), toCollection).then(function (res) {
-          el.textContent = toCollection ? "✓ Added to collection" : "✓ Added to sort list";
+          el.textContent = toCollection ? "✓ Added to collection" : "✓ Added to Sets";
         }).catch(function (err) {
           el.disabled = false;
-          el.textContent = toCollection ? "+ Add to collection" : "+ Add to sort list";
+          el.textContent = toCollection ? "+ Add to collection" : "+ Add to Sets";
           window.alert("Couldn’t add it: " + err.message);
         });
       });
@@ -13080,6 +13082,7 @@
     var allSources = realSources(entry);
     var sources = allSources.filter(function (x) { return !/^Piece for /.test(x); });
     if (ties) sources = sources.filter(function (x) { return x !== "Sort List" && !ties.some(function (t) { return x.indexOf(t.replace(/ \(\d+\)$/, "")) === 0; }); });
+    sources = sources.map(function (x) { return x === "Sort List" ? "Sets" : x; }); // saved under the page's old name
     var forNotes = allSources.filter(function (x) { return /^Piece for /.test(x); });
     var k = escapeHtml(key);
     return '<div class="item-row wanted-bank-row">'
@@ -13114,7 +13117,7 @@
   function renderWantedListResults(colorsMap) {
     var rows = wantedListBankEntries();
     if (!rows.length) {
-      wantedListView.innerHTML = '<div class="set-fig-lookup-intro">Nothing in your wanted list yet. From Set/Fig Lookup, tap “+ Add to wanted list” on anything not in stock — it collects here across as many lookups as you need, so you can place one combined BrickLink order instead of one per set or minifig.</div>'
+      wantedListView.innerHTML = '<div class="set-fig-lookup-intro">Nothing in your wanted list yet. From Search (the magnifying glass), tap “+ Add to wanted list” on anything not in stock — it collects here across as many lookups as you need, so you can place one combined BrickLink order instead of one per set or minifig.</div>'
         + wantedBankImportHtml(colorsMap) + '<div id="wantedNoOrder">' + wantedNoOrderHtml(colorsMap) + '</div>';
       wireWantedBankImport(colorsMap);
       wireThumbLinks(wantedListView);
@@ -13124,7 +13127,7 @@
     var toUpload = wantedToUpload(), ties = wantedTies();
     var totalQty = rows.reduce(function (sum, r) { return sum + r.entry.quantity; }, 0);
     wantedListView.innerHTML = ''
-      + '<div class="set-fig-lookup-intro">Everything added from Set/Fig Lookup — or imported — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
+      + '<div class="set-fig-lookup-intro">Everything added from Search — or imported — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
       + wantedBankImportHtml(colorsMap)
       + '<div class="wanted-toolbar"><span class="wanted-count">' + rows.length + ' part' + (rows.length === 1 ? '' : 's') + '/figs · ' + totalQty + ' pieces' + (toUpload && toUpload < rows.length ? ' · ' + toUpload + ' to upload' : '') + '</span>'
       + '<select class="manage-inventory-sort-select" id="wantedSortSelect" aria-label="Sort the list">'
@@ -13174,7 +13177,7 @@
           || Object.keys(se.partsWanted || {}).some(function (k) { return se.partsWanted[k] > ((se.partsOrdered || {})[k] || 0); });
       });
       if (!window.confirm("Clear all " + rows.length + " item" + (rows.length === 1 ? "" : "s") + " from your wanted list?"
-        + (pendingMarks ? "\n\nSets on the Sort page will still show some figs as on the Wanted list (yellow) until you confirm the order they come in." : ""))) return;
+        + (pendingMarks ? "\n\nSets on the Sets page will still show some figs as on the Wanted list (yellow) until you confirm the order they come in." : ""))) return;
       wantedListBank = {};
       updateWantedListBadge();
       pushWantedBankState();
@@ -13328,7 +13331,7 @@
     manageInventoryView.classList.remove("hidden");
     if (manageInventoryCameFromSetFigLookup || manageInventoryCameFromSort) {
       backBtn.style.display = "inline-flex";
-      backBtnLabel.textContent = manageInventoryCameFromSort ? (sortReturnMode === "collect" ? "Collection" : "Sort List") : "Lookup";
+      backBtnLabel.textContent = manageInventoryCameFromSort ? (sortReturnMode === "collect" ? "Collection" : "Sets") : "Search";
     } else {
       backBtn.style.display = "none";
     }
@@ -14146,7 +14149,7 @@
 
   function sortMoveToCollectionList(movers) {
     if (!movers.length) return;
-    if (!window.confirm("Move " + movers.length + " set" + (movers.length === 1 ? "" : "s") + " to the Collection page?\nThey leave the Sort list (you can move one back from its card)."
+    if (!window.confirm("Move " + movers.length + " set" + (movers.length === 1 ? "" : "s") + " to the Collection page?\nThey leave the Sets list (you can move one back from its card)."
       + "\n\n" + movers.map(function (e) { return "• " + sortSetLabel(e) + (e.name ? " " + e.name : ""); }).join("\n"))) return;
     sortRemoveAnchored(movers.map(function (e) { return e.id; }), function () {
       movers.forEach(function (e) {
@@ -14160,7 +14163,7 @@
   }
 
   function handleMoveToSort(e) {
-    if (!window.confirm("Move " + sortSetLabel(e) + (e.name ? " " + e.name : "") + " back to the Sort list?")) return;
+    if (!window.confirm("Move " + sortSetLabel(e) + (e.name ? " " + e.name : "") + " back to the Sets list?")) return;
     sortRemoveAnchored([e.id], function () {
       e.collected = false; e.decision = "";
       delete sortExpanded[e.id]; delete sortOpen[e.id];
@@ -14408,7 +14411,7 @@
     var e = sortFindEntry(sortPartsOpenId);
     if (!e) { closeSortParts(); return; }
     var cache = sortPartsCache[e.setNo];
-    var back = '<button type="button" class="reset-btn set-fig-back-btn" id="ppBackBtn">← Back to ' + (sortReturnMode === "collect" ? 'Collection' : 'Sort List') + '</button>';
+    var back = '<button type="button" class="reset-btn set-fig-back-btn" id="ppBackBtn">← Back to ' + (sortReturnMode === "collect" ? 'Collection' : 'Sets') + '</button>';
     var title = '<div class="sort-pp-title"><span class="mono">' + escapeHtml(sortSetLabel(e)) + '</span> ' + escapeHtml(e.name || '') + '</div>';
     if (!colorsMap) getColors().then(function () { if (sortPartsOpenId) renderSortPartsView(); }).catch(function () { /* just numbers */ });
     if (!cache || cache.loading) {
@@ -15362,6 +15365,7 @@
   }
   // Once the orders and figs in progress are in: fills in the open cards and the Ready list.
   function patchSortComing() {
+    updateFigBadges();
     if (currentView !== "sort-list" || sortPartsOpenId || !sortList) return;
     sortScope().forEach(function (e) {
       var card = !sortIsCompact(e) && sortListView.querySelector('.sort-card[data-id="' + e.id + '"]');
@@ -15375,7 +15379,7 @@
   }
   function goToSortSet(id) {
     var e = sortFindEntry(id);
-    if (!e) { window.alert("That set isn’t on your Sort or Collect list any more."); return; }
+    if (!e) { window.alert("That set isn’t on your Sets or Collect list any more."); return; }
     sortOpen[id] = true;
     if (sortCardFilter && !e[sortCardFilter]) sortCardFilter = "";
     if (e.collected) goToCollection(); else goToSortList();
@@ -16658,7 +16662,7 @@
   }
 
   function sortPlanEmailHref(plan) {
-    var subject = "Sort List - " + new Date().toLocaleDateString();
+    var subject = "Sets - " + new Date().toLocaleDateString();
     return "mailto:thabrickstud@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + mailtoBody(sortPlanText(plan));
   }
 
@@ -17329,14 +17333,14 @@
     if (!wrap) return;
     scheduleSortOutputs();
     if (sortLoadError) {
-      wrap.innerHTML = '<div class="state-block error">Couldn’t load your sort list: ' + escapeHtml(sortLoadError) + '<br><button class="reset-btn" id="sortRetryBtn">Retry</button></div>';
+      wrap.innerHTML = '<div class="state-block error">Couldn’t load your Sets list: ' + escapeHtml(sortLoadError) + '<br><button class="reset-btn" id="sortRetryBtn">Retry</button></div>';
       return;
     }
     if (!sortList) { wrap.innerHTML = '<div class="state-block">Loading…</div>'; return; }
     if (!sortScope().length) {
       wrap.innerHTML = sortMode === "collect"
-        ? '<div class="set-fig-lookup-intro">Nothing in your collection yet. Add a set above, or mark sets “Add to collection” on the Sort page and move them over from the list at the bottom of that page.</div>'
-        : '<div class="set-fig-lookup-intro">Nothing here yet. Type a set number above, or tap “+ Add to sort list” on a set in Lookup.</div>';
+        ? '<div class="set-fig-lookup-intro">Nothing in your collection yet. Add a set above, or mark sets “Add to collection” on the Sets page and move them over from the list at the bottom of that page.</div>'
+        : '<div class="set-fig-lookup-intro">Nothing here yet. Type a set number above, or tap “+ Add to Sets” on a set in Search (the magnifying glass).</div>';
       return;
     }
     var allOpen = sortVisibleList().every(function (x) { return sortOpen[x.id] || sortExpanded[x.id]; });
@@ -18006,7 +18010,7 @@
         sortKeepAnchored(e.id, function () { sortExpanded[e.id] = !sortExpanded[e.id]; renderSortList(); });
         if (sortExpanded[e.id] && !manageInventoryRows) refreshSortFigStock();
       } else if (act === "remove") {
-        if (!window.confirm("Are you sure you want to remove " + (sortIdComplete(e) ? sortEntryId(e) : e.setNo) + (e.name ? " " + e.name : "") + " from your " + (e.collected ? "collection" : "sort list") + "?\n\nIt's deleted for good — what you paid, the figs you've ticked off and everything else on the card go with it, and it can't be undone.")) return;
+        if (!window.confirm("Are you sure you want to remove " + (sortIdComplete(e) ? sortEntryId(e) : e.setNo) + (e.name ? " " + e.name : "") + " from your " + (e.collected ? "collection" : "Sets list") + "?\n\nIt's deleted for good — what you paid, the figs you've ticked off and everything else on the card go with it, and it can't be undone.")) return;
         sortRemoveAnchored([e.id], function () {
           sortList = sortList.filter(function (x) { return x.id !== e.id; });
           delete sortExpanded[e.id];
@@ -18163,9 +18167,9 @@
     sortListView.classList.add("hidden");
     setFigLookupView.classList.remove("hidden");
     backBtn.style.display = "none";
-    setTopbarNav("inventory");
+    setTopbarNav("search");
     refreshBtn.style.display = "none";
-    brandSub.textContent = "Set/Fig Lookup";
+    brandSub.textContent = "Search BrickLink";
     renderSetFigLookupView();
     if (!sortList) {
       ensureSortLoaded().then(function () {
@@ -18214,7 +18218,7 @@
     backBtn.style.display = "none";
     setTopbarNav("inventory");
     refreshBtn.style.display = "none";
-    brandSub.textContent = sortMode === "collect" ? "Collection" : "Sort List";
+    brandSub.textContent = sortMode === "collect" ? "Collection" : "Sets";
     renderSortView();
   }
 
@@ -18301,10 +18305,7 @@
   categoryOrdersBtn.addEventListener("click", goToOrders);
   categoryInventoryBtn.addEventListener("click", goToManageInventoryFresh);
   categoryStatsBtn.addEventListener("click", function () { goToStats(); });
-  document.getElementById("categoryFigsBtn").addEventListener("click", function () { goToFigs(); });
-  [["figBenchBtn", "bench"], ["figPullBtn", "pull"], ["figProgressBtn", "progress"]].forEach(function (x) {
-    document.getElementById(x[0]).addEventListener("click", function () { goToFigs(x[1]); window.scrollTo(0, 0); });
-  });
+  figsBtn.addEventListener("click", function () { goToFigs(currentView === "figs" ? figsPage : undefined); }); // again while there: back out of an open piece
   // Same button, same spinning/disabled treatment either way — just a
   // different underlying refresh depending on which page it's showing on
   // (only ever one of the two, per goToOrders()/goToManageInventory()
@@ -18363,7 +18364,7 @@
     syncWantedBankFromRemote();
     restoreInventoryDraft();
     restoreManageVerified();
-    ensureSortLoaded().catch(function () { /* the Sort page shows its own error */ });
+    ensureSortLoaded().catch(function () { /* the Sets page shows its own error */ });
     // A fresh launch (iOS dropped the page while it was in the background)
     // goes back to where Ryan was instead of the Orders list.
     if (restoreSnapshot) {

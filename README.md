@@ -900,6 +900,9 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Navigation tidy-up (Dec 2026)** — top level is Orders, Inventory, Stats and a magnifying glass (**Search BrickLink**, formerly
+  Lookup). Inventory holds Manage, Want, **Sets** (formerly Sort), Collect and **Figs**, whose Bench / Pull list / In progress are
+  tabs on its page. Only the names changed: code and saved data still say `sort` / `lookup`, and older notes below use the old names.
 - **Link a fig in progress to a set (Dec 2026)** — an open card has **Link to a set…** / **Change its set…**: sets missing that fig
   first, then any other set with a missing fig, asking which one it fills (`b.asFig`, for another version or a stand-in), or
   back to loose. Its pieces, ordered items, Wanted notes and the set's on-order mark follow.
