@@ -11426,16 +11426,17 @@
   function figProgressBlocks() {
     var ids = Object.keys(placedAssign.builds).sort(function (a, b) { return placedAssign.builds[b].at - placedAssign.builds[a].at; });
     if (!ids.length) return [["empty", '<div class="state-block">No figs in progress. Build one from the Bench, or confirm a fig piece under Orders › Placed.</div>']];
-    var done = ids.filter(function (id) { return placedBuildState(id).done; }), going = ids.filter(function (id) { return done.indexOf(id) === -1; }), out = [];
-    var part = function (key, title, list) {
+    var done = ids.filter(function (id) { return placedBuildState(id).done; }), out = [];
+    var part = function (key, title, list) { // finished ones first
       if (!list.length) return;
-      if (done.length) out.push([key, '<div class="fig-bin">' + title + ' <span>' + list.length + '</span></div>']);
-      list.forEach(function (id) { out.push(["g" + id, placedBuildCardHtml(id)]); });
+      var ready = list.filter(function (id) { return done.indexOf(id) !== -1; });
+      out.push([key, '<div class="fig-bin">' + title + ' <span>' + list.length + (ready.length ? ' · ' + ready.length + ' ready' : '') + '</span></div>']);
+      ready.concat(list.filter(function (id) { return ready.indexOf(id) === -1; })).forEach(function (id) { out.push(["g" + id, placedBuildCardHtml(id)]); });
     };
     var allOpen = ids.every(function (id) { return figProgressOpen[id]; });
     out.push(["expand", '<div class="sort-list-header"><button type="button" class="reset-btn sort-refresh-all" data-fg="expandall">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button></div>']);
-    part("done", "Every piece in hand", done);
-    part("going", "Still needs pieces", going);
+    part("sets", "For sets", ids.filter(function (id) { return placedAssign.builds[id].setId; }));
+    part("loose", "Loose figs", ids.filter(function (id) { return !placedAssign.builds[id].setId; }));
     return out;
   }
 
