@@ -1629,6 +1629,8 @@
   .fig-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-top: 10px; }
   .fig-card[role="button"] { cursor: pointer; }
   #figNoNote:empty, #figNoMatches:empty { display: none; }
+  .placed-build-parts > .fig-link { margin: 0 0 10px; }
+  div.fig-link { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
   .fig-card.answered { opacity: .7; }
   .fig-head, .fig-piece-main { display: flex; align-items: flex-start; gap: 12px; }
   .fig-piece-main .item-thumb { width: 52px; height: 52px; }
@@ -9969,13 +9971,13 @@
       return f.itemNo === no || (f.alts || []).some(function (a) { return a.itemNo === no; });
     })[0];
   }
-  function placedFigArrived(e, no, n) { // returns how many were counted as in hand
-    var f = placedFindFig(e, no);
+  function placedFigArrived(e, no, n, asFig) { // returns how many were counted as in hand
+    var f = placedFindFig(e, asFig || no);
     if (!f) return 0;
     var add = Math.max(0, Math.min(n, (f.qty || 1) - (f.have || 0)));
     if (add) f.dmg = figDamagedCopies(f, f.have || 0); // an old note doesn't pass to the new one
     f.have = (f.have || 0) + add;
-    if (add && f.itemNo !== no) f.variant = no;
+    if (add && f.itemNo !== no && (f.alts || []).some(function (a) { return a.itemNo === no; })) f.variant = no;
     if (add) e.gotAt = Date.now();
     return add;
   }
@@ -10024,7 +10026,7 @@
     var t = b && placedBuildState(id);
     if (!e || !t.parts || t.covered === !!b.mark) return false;
     if (t.covered) {
-      var f = placedFindFig(e, b.figNo);
+      var f = placedBuildFig(e, b);
       if (!f) return false;
       b.mark = placedMark(e, "figsWanted", "figsOrdered", sortFigBuyTarget(f, sortFigUnit(f)).fig.itemNo, 1);
       b.mark.at = Date.now();
@@ -10451,6 +10453,64 @@
   }
 
   // -- a fig in progress (Figs › In progress) --
+  // -- which set it's for --
+  //
+  // b.asFig: the set's own number for the fig this one fills, when they differ (another version, or a stand-in).
+  var figLink = null; // { id, setId }: the card whose choices are open, and the set picked from the dropdown
+  function placedBuildFig(e, b) { return placedFindFig(e, b.asFig || b.figNo); }
+  function linkPlacedBuild(id, e, asFig) { // e: null for a loose fig
+    var b = placedAssign.builds[id], was = b.setId ? sortFindEntry(b.setId) : null;
+    var note = function (x) { return wantedForLabel(x ? String(x.setNo).replace(/-1$/, "") : "", b.figNo); }, from = note(was), to = note(e), noted = false;
+    placedUnmark(was, b.mark);
+    b.mark = null;
+    placedWantBack(b);
+    delete placedAssign.builds[id];
+    var next = placedNewBuild(b.figNo, b.name, e); // the id carries the set
+    b.setId = e ? e.id : null;
+    b.setLabel = e ? sortSetLabel(e) : "";
+    if (e && asFig && asFig !== b.figNo) b.asFig = asFig; else delete b.asFig;
+    placedAssign.builds[next] = b;
+    Object.keys(placedAssign.items).forEach(function (k) {
+      var a = placedAssign.items[k];
+      if (a.buildId !== id) return;
+      a.buildId = next; a.setId = b.setId; a.label = b.figNo + (e ? " for " + b.setLabel : "");
+    });
+    // its pieces on Wanted are noted with the set, so the note follows (unless another fig still uses it)
+    var shared = Object.keys(placedAssign.builds).some(function (k) { var o = placedAssign.builds[k]; return o !== b && o.figNo === b.figNo && (o.setId || null) === (was ? was.id : null); });
+    if (from !== to) Object.keys(b.wanted || {}).forEach(function (k) {
+      var at = k.lastIndexOf(":"), w = wantedListBank[wantedListBankKey("PART", k.slice(0, at), Number(k.slice(at + 1)) || 0)];
+      if (!w || (w.sources || []).indexOf(from) === -1) return;
+      if (!shared) w.sources = w.sources.filter(function (x) { return x !== from; });
+      if (w.sources.indexOf(to) === -1) w.sources.push(to);
+      noted = true;
+    });
+    if (noted) pushWantedBankState();
+    delete figProgressOpen[id];
+    figProgressOpen[next] = true;
+    syncPlacedBuildMark(next);
+  }
+  function figLinkHtml(id) {
+    var b = placedAssign.builds[id], pick = figLink.setId ? sortFindEntry(figLink.setId) : null;
+    var lacks = function (e) { return (e.figs || []).filter(function (f) { return (f.qty || 1) > (f.have || 0); }); };
+    var choice = function (setId, as, type, no, label, sub) {
+      return '<button type="button" class="placed-choice" data-fb="linkset" data-set="' + escapeHtml(setId) + '" data-as="' + escapeHtml(as) + '"><span class="item-thumb">' + thumbHtml({ type: type, itemNo: no, colorId: 0, newOrUsed: "U" }) + '</span>'
+        + '<span class="placed-choice-text"><b>' + escapeHtml(label) + '</b><span>' + escapeHtml(sub) + '</span></span></button>';
+    };
+    var cancel = '<div class="placed-btns">' + (b.setId ? '<button type="button" class="reset-btn placed-btn" data-fb="linkset" data-set="" data-as="">Make it a loose fig</button>' : '') + '<button type="button" class="reset-btn placed-btn" data-fb="link">Cancel</button></div>';
+    if (pick) return '<div class="placed-hint">Which of ' + escapeHtml(sortSetLabel(pick)) + '’s missing figs is it?</div>'
+      + lacks(pick).map(function (f) { return choice(pick.id, f.itemNo, "MINIFIG", f.itemNo, f.itemNo, decodeHtmlEntities(f.name || "")); }).join("") + cancel;
+    var fits = figNeededBy(b.figNo).filter(function (e) { return e.id !== b.setId; });
+    var rest = (sortList || []).filter(function (e) { return fits.indexOf(e) === -1 && lacks(e).length; }).sort(function (x, y) { return String(x.setNo).localeCompare(String(y.setNo), undefined, { numeric: true }); });
+    return '<div class="placed-hint">' + (fits.length ? 'Which set is it for? ' + (fits.length === 1 ? 'This one is' : 'These are') + ' missing ' : (b.setId ? 'No other' : 'No') + ' set on your lists is missing ') + escapeHtml(b.figNo) + '.</div>'
+      + fits.map(function (e) {
+        var busy = Object.keys(placedAssign.builds).some(function (k) { var o = placedAssign.builds[k]; return o.setId === e.id && placedBuildFig(e, o) === placedFindFig(e, b.figNo); });
+        return choice(e.id, "", "SET", e.setNo, sortSetLabel(e), [decodeHtmlEntities(e.name || ""), busy ? "one is already in progress for it" : ""].filter(Boolean).join(" · "));
+      }).join("")
+      + (rest.length ? '<select class="reset-btn placed-btn placed-wide" data-fblink aria-label="Another set"><option value="">' + (fits.length ? 'Another set…' : 'Pick a set that has it under another number…') + '</option>' + rest.map(function (e) {
+        return '<option value="' + escapeHtml(e.id) + '">' + escapeHtml(sortSetLabel(e) + (e.name ? " · " + decodeHtmlEntities(e.name) : "")) + '</option>';
+      }).join("") + '</select>' : '') + cancel;
+  }
+
   // Short by default, like the Sort cards: the arrow opens one. A finished fig keeps its green button either way.
   var figProgressOpen = {}; // build id -> true
   function placedBuildCardHtml(id) {
@@ -10463,9 +10523,10 @@
         + (t.parts ? '<span class="item-line1-right"><span class="item-type-tag">' + t.have + '/' + t.need + '</span></span>' : '') + '</div>'
         + '<div class="sort-name-row"><div class="item-name">' + escapeHtml(b.name) + '</div>'
         + '<button type="button" class="sort-caret" data-fb="open" aria-expanded="' + open + '" aria-label="' + (open ? 'Show less' : 'Show its pieces') + '">' + (open ? '▴' : '▾') + '</button></div>'
-        + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) : 'Loose fig') + '</div>'
+        + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) + (b.asFig ? ' as its ' + escapeHtml(b.asFig) : '') : 'Loose fig') + '</div>'
         + (open ? '' : '<div class="sort-compact-info">' + (slot.error ? 'Couldn’t load its parts' : !t.parts ? 'Loading its parts…' : placedBuildShort(t)) + '</div>') + '</div>'
         + (!open ? (t.done ? '<div class="placed-build-parts"><div class="placed-btns placed-status-btns">' + doneBtn() + '</div></div>' : '') + '</div>' : '<div class="placed-build-parts">'
+        + (figLink && figLink.id === id ? '<div class="fig-link">' + figLinkHtml(id) + '</div>' : '<button type="button" class="reset-btn placed-btn placed-wide fig-link" data-fb="link">' + (b.setId ? 'Change its set…' : 'Link to a set…') + '</button>')
         + (t.parts ? t.parts.map(function (x) {
           var color = x.p.colorId && colorsMap ? colorsMap[x.p.colorId] : null, on = x.have >= x.p.qty;
           var word = on ? 'Have it' : x.ordered ? 'On order' : x.wanted ? 'On Wanted list' : 'Need';
@@ -10496,6 +10557,17 @@
     if (!card || !placedAssignReady) return;
     var id = card.getAttribute("data-build"), b = placedAssign.builds[id], act = t.getAttribute("data-fb");
     if (!b) return;
+    if (act === "link") { figLink = figLink && figLink.id === id ? null : { id: id, setId: null }; redrawFigs(); return; }
+    if (act === "linkset") {
+      var to = t.getAttribute("data-set") ? sortFindEntry(t.getAttribute("data-set")) : null;
+      if (t.getAttribute("data-set") && !to) return;
+      if (ev.target.closest(".thumb-link")) return; // the picture opens by itself
+      figLink = null;
+      linkPlacedBuild(id, to, t.getAttribute("data-as"));
+      placedCommit();
+      redrawFigs();
+      return;
+    }
     if (act === "open") { if (figProgressOpen[id]) delete figProgressOpen[id]; else figProgressOpen[id] = true; redrawFigs(); return; }
     if (act === "goset") { goToSortSet(b.setId); return; }
     var st = placedBuildState(id), e = b.setId ? sortFindEntry(b.setId) : null;
@@ -10524,7 +10596,7 @@
       if (b.setId) {
         if (!e) { window.alert(b.setLabel + " isn’t on your Sort or Collect list any more. Remove this fig here if you’re finished with it."); return; }
         dropPlacedBuild(id, true);
-        if (placedFigArrived(e, b.figNo, 1) && hurt.length) { var sf = placedFindFig(e, b.figNo); sf.dmg = sf.dmg.concat([hurt]); }
+        if (placedFigArrived(e, b.figNo, 1, b.asFig) && hurt.length) { var sf = placedBuildFig(e, b); sf.dmg = sf.dmg.concat([hurt]); }
       } else {
         if (!window.confirm("Add " + b.figNo + " to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
         if (!inventoryRows) inventoryRows = [];
@@ -11439,6 +11511,7 @@
   function figBenchPartItems() { return benchKeys().map(function (k) { return { type: "PART", itemNo: figBench.pieces[k].itemNo, colorId: figBench.pieces[k].colorId }; }); }
 
   function goToFigs(page) {
+    figLink = null;
     if (page) { figsPage = page; figBenchOpen = null; }
     currentView = "figs";
     [ordersView, orderView, inventoryView, labelPrepView, manageInventoryView, statsView, orderLookupView, ordersPlacedView, setFigLookupView, wantedListView, sortListView]
@@ -11498,7 +11571,8 @@
         if (!cc.copy) cc.copy = {};
         cc.copy[t.getAttribute("data-key")] = t.value;
         saveFigBench(); redrawFigs();
-      } else if (t.hasAttribute("data-fgsort")) { figBenchSort = t.value; redrawFigs(); }
+      } else if (t.hasAttribute("data-fblink")) { if (figLink && t.value) { figLink.setId = t.value; redrawFigs(); } }
+      else if (t.hasAttribute("data-fgsort")) { figBenchSort = t.value; redrawFigs(); }
       else if (t.hasAttribute("data-fgset") && figBenchReady) {
         var n = parseFloat(t.value);
         if (n >= 0) { figBench.settings[t.getAttribute("data-fgset")] = n; saveFigBench(); redrawFigs(); }
