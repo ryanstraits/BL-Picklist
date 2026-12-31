@@ -9882,7 +9882,8 @@
 
   // ---- Status of a placed order ----
   //
-  // Received / Completed is sent to BrickLink. If BrickLink won't take it, it's kept here only (placedAssign.status) until
+  // Received / Completed is sent to BrickLink. If BrickLink won't take it (its API answers RESOURCE_NOT_FOUND for orders
+  // placed as a buyer: seen live, Dec 2026), it's kept here only (placedAssign.status) until
   // BrickLink's own status catches up. Either way, and also when the change was made on BrickLink, whatever was confirmed
   // from that order is checked in (placedAutoGot).
   var PLACED_HERE = { RECEIVED: 1, COMPLETED: 2 };
@@ -9920,7 +9921,8 @@
     if (btns.length || now === "RECEIVED") btns.push(btn("COMPLETED", "Mark as completed", "to-completed"));
     if (mine) btns.push(btn("UNDO", "Undo " + STATUS_META[mine].label.toLowerCase(), ""));
     if (withLog) btns.push(placedLogBtnHtml(o));
-    return (mine ? '<div class="placed-hint">Marked in this app only. BrickLink still says ' + escapeHtml((STATUS_META[o.status] || { label: o.status }).label) + '.</div>' : '')
+    return (mine ? '<div class="placed-hint">Marked in this app only. BrickLink still says ' + escapeHtml((STATUS_META[o.status] || { label: o.status }).label) + '.</div>'
+        + (withLog ? '' : '<a class="reset-btn placed-bl-link" href="https://www.bricklink.com/orderDetail.asp?ID=' + encodeURIComponent(o.orderId) + '" target="_blank" rel="noopener noreferrer">Update on BrickLink</a>') : '')
       + (btns.length ? '<div class="placed-btns placed-status-btns">' + btns.join("") + '</div>' : '');
   }
   function handlePlacedStatus(btn) {
@@ -9943,7 +9945,7 @@
     var label = STATUS_META[st].label.replace("Complete", "Completed");
     var ready = mine.filter(function (a) { return !a.got && !a.held && a.kind !== "stock" && a.kind !== "manual"; }).length;
     var manuals = mine.filter(function (a) { return !a.got && a.kind === "manual"; }).length;
-    if (!window.confirm("Mark order #" + id + " as " + label + " on BrickLink?"
+    if (!window.confirm("Mark order #" + id + " as " + label + "?"
       + (ready ? "\n" + ready + " confirmed item" + (ready === 1 ? "" : "s") + " will be checked in as Got it." : "")
       + (manuals ? "\n" + manuals + " manual" + (manuals === 1 ? "" : "s") + " still need" + (manuals === 1 ? "s" : "") + " a rating to check in." : ""))) return;
     placedStatusBusy = id;
@@ -9955,6 +9957,7 @@
       return "";
     }, function (err) {
       placedAssign.status[id] = st;
+      if (/RESOURCE_NOT_FOUND/.test(err.message)) return ""; // how its API answers for orders you placed: the card says so and links there
       return "BrickLink didn’t accept the change (" + err.message + ").\n\nOrder #" + id + " is marked " + label + " in this app, with whatever you confirmed from it checked in. To change it on BrickLink too, use Open on BrickLink in the order.";
     }).then(function (problem) {
       placedStatusBusy = null;
