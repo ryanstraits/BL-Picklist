@@ -1314,6 +1314,8 @@
   .wanted-bank-for-set, #wantedManualForSet { flex: 1 1 100%; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 6px; font-family: inherit; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
   #wantedManualForSet { display: block; width: 100%; margin-bottom: 6px; }
   .wanted-bank-for-input { flex: 1 1 90px; min-width: 0; height: 30px; box-sizing: border-box; padding: 0 9px; font-family: inherit; font-size: 12.5px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+  .reset-btn.wanted-bank-for-open { height: 28px; padding: 0 10px; font-size: 12px; }
+  .wanted-bank-for:empty { display: none; }
   .reset-btn.wanted-bank-for-add { flex: none; height: 30px; padding: 0 12px; font-size: 12.5px; }
   .wanted-manual-name-preview { margin-top: 10px; }
   .wanted-manual-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -13114,6 +13116,7 @@
   // The sets on the Sort list as a dropdown for the "For" notes (so a set is picked, not typed). The Sort list is
   // loaded on demand; the first draw without it asks for it and redraws once it's in.
   var wantedForRedrawn = false;
+  var wantedForOpen = {}; // Wanted line key -> its "For" boxes are showing
   function wantedForSetOptionsHtml(selected) {
     if (!sortList) {
       if (!wantedForRedrawn) {
@@ -13551,14 +13554,19 @@
       + (ties ? '<div class="item-color">For ' + escapeHtml(ties.slice(0, 4).join(", ") + (ties.length > 4 ? " and " + (ties.length - 4) + " more" : "")) + '</div>' : '')
       + (sources.length ? '<div class="item-color">From: ' + escapeHtml(sources.join(", ")) + '</div>' : '')
       + (wantedUploaded(entry) ? '<div class="item-color">' + (wantedUploaded(entry) < entry.quantity ? wantedUploaded(entry) + ' of ' + entry.quantity + ' uploaded' : 'Uploaded') + (entry.upAt ? ' ' + escapeHtml(formatDate(new Date(entry.upAt).toISOString())) : '') + '</div>' : '')
-      // which set / fig a hand-added piece is for: chips you can remove, and a box to add another
+      // which set / fig a hand-added piece is for: chips you can remove; a line with nothing to say what it's for gets a
+      // button that opens the boxes
       + '<div class="wanted-bank-for">'
       + forNotes.map(function (n) {
           return '<span class="wanted-for-chip">' + escapeHtml(n) + '<button type="button" class="wanted-for-x" data-key="' + k + '" data-src="' + escapeHtml(n) + '" aria-label="Remove this note">✕</button></span>';
         }).join("")
-      + '<select class="wanted-bank-for-set" data-key="' + k + '" aria-label="Which set">' + wantedForSetOptionsHtml("") + '</select>'
-      + '<input type="text" class="wanted-bank-for-input" data-key="' + k + '" maxlength="80" placeholder="fig / piece" autocomplete="off">'
-      + '<button type="button" class="reset-btn sort-tint-green wanted-bank-for-add" data-key="' + k + '">Add</button>'
+      + (ties || allSources.some(function (x) { return x !== "Sort List"; }) ? ''
+        : '<button type="button" class="reset-btn wanted-bank-for-open" data-key="' + k + '" aria-expanded="' + !!wantedForOpen[key] + '">' + (wantedForOpen[key] ? 'Cancel' : '+ For a set / fig') + '</button>'
+          + (wantedForOpen[key]
+            ? '<select class="wanted-bank-for-set" data-key="' + k + '" aria-label="Which set">' + wantedForSetOptionsHtml("") + '</select>'
+              + '<input type="text" class="wanted-bank-for-input" data-key="' + k + '" maxlength="80" placeholder="fig / piece" autocomplete="off">'
+              + '<button type="button" class="reset-btn sort-tint-green wanted-bank-for-add" data-key="' + k + '">Add</button>'
+            : ''))
       + '</div>'
       + '<label class="wanted-bank-qty-field"><span>Qty</span><input type="number" class="wanted-bank-qty-input" data-key="' + escapeHtml(key) + '" min="1" value="' + entry.quantity + '"></label>'
       + '</div>'
@@ -13654,9 +13662,17 @@
       if (!entry || !label) return;
       if (!entry.sources) entry.sources = [];
       if (entry.sources.indexOf(label) === -1) entry.sources.push(label);
+      delete wantedForOpen[key];
       pushWantedBankState();
       renderWantedListResults(colorsMap);
     };
+    wantedListView.querySelectorAll(".wanted-bank-for-open").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var key = el.getAttribute("data-key");
+        if (wantedForOpen[key]) delete wantedForOpen[key]; else wantedForOpen[key] = true;
+        renderWantedListResults(colorsMap);
+      });
+    });
     wantedListView.querySelectorAll(".wanted-bank-for-add").forEach(function (el) {
       el.addEventListener("click", function () { addForNote(el.getAttribute("data-key")); });
     });
