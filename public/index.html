@@ -1060,6 +1060,7 @@
   .price-box-row label { display: flex; align-items: center; gap: 6px; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
   .price-box-row label.on { border-color: var(--info); color: var(--info); }
   .price-box-row input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font-family: inherit; font-size: 14px; font-weight: 600; padding: 0; }
+  .price-box-row label:only-child { grid-column: 1 / -1; }
   @media (max-width: 370px) { .price-box-row { grid-template-columns: minmax(0, 1fr); } }
   /* no up/down arrows: on a computer they cover the last digits */
   .price-box-row input, .sort-fig-buy input { appearance: textfield; -moz-appearance: textfield; }
@@ -10983,7 +10984,7 @@
   function placedBuildCardHtml(id) {
       var b = placedAssign.builds[id], t = placedBuildState(id), slot = placedBuildParts[b.figNo] || { loading: true };
       var btn = function (act, label, cls) { return '<button type="button" class="reset-btn placed-btn ' + (cls || '') + '" data-fb="' + act + '">' + label + '</button>'; };
-      var open = !!figProgressOpen[id], doneBtn = function () { return btn("done", b.setId ? 'Fig complete: add to set' : 'Send to Add Inventory…', 'sort-tint-green'); };
+      var open = !!figProgressOpen[id], nums = figBuildNumbers(id), doneBtn = function () { return btn("done", b.setId ? 'Fig complete: add to set' : 'Send to Add Inventory…', 'sort-tint-green'); };
       return '<div class="item-row placed-item placed-build" data-build="' + escapeHtml(id) + '">'
         + '<div class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: b.figNo, colorId: 0, newOrUsed: "U" }) + '</div>'
         + '<div class="item-body"><div class="item-line1"><span class="item-no mono">' + escapeHtml(b.figNo) + '</span>'
@@ -10991,9 +10992,9 @@
         + '<button type="button" class="sort-caret" data-fb="open" aria-expanded="' + open + '" aria-label="' + (open ? 'Show less' : 'Show its pieces') + '">' + (open ? '▴' : '▾') + '</button></span></div>'
         + '<div class="item-name">' + escapeHtml(b.name) + '</div>'
         + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) + (b.asFig ? ' as its ' + escapeHtml(b.asFig) : '') : 'Loose fig') + '</div>'
-        + figNumbersHtml(figBuildNumbers(id))
+        + figNumbersHtml(nums)
         + (open ? '' : '<div class="sort-compact-info">' + (slot.error ? 'Couldn’t load its parts' : !t.parts ? 'Loading its parts…' : placedBuildShort(t)) + '</div>') + (open ? figSetsHtml(b.figNo) : '<div class="fig-sets">' + escapeHtml(figSetsLine(b.figNo)) + '</div>') + '</div>'
-        + (open && !b.setId ? '<div class="placed-build-parts">' + figPriceBoxHtml(b.figNo) + '</div>' : '')
+        + (open ? '<div class="placed-build-parts">' + (b.setId ? '' : figPriceBoxHtml(b.figNo)) + figCostBoxHtml(id, nums) + '</div>' : '')
         + (!open ? (t.done ? '<div class="placed-build-parts"><div class="placed-btns placed-status-btns">' + doneBtn() + '</div></div>' : '') + '</div>' : '<div class="placed-build-parts">'
         + (figLink && figLink.id === id ? '<div class="fig-link">' + figLinkHtml(id) + '</div>' : '<button type="button" class="reset-btn placed-btn placed-wide fig-link" data-fb="link">' + (b.setId ? 'Change its set…' : 'Link to a set…') + '</button>')
         + (t.parts ? t.parts.map(function (x) {
@@ -11323,7 +11324,7 @@
   var FIG_THIN_SALES = 5;
   var BENCH_PRICE_CACHE = "bench-prices-v1", BENCH_PRICE_DAYS = 3;
 
-  function figSetting(k) { var v = figBench.settings[k]; return typeof v === "number" ? v : (k === "pieceCost" ? 0.25 : 30); }
+  function figSetting(k) { var v = figBench.settings[k]; return typeof v === "number" ? v : k === "pieceCost" ? 0.25 : k === "figCostLb" ? 0 : 30; }
   function saveFigBench() {
     if (!figBenchReady) return;
     updateFigBadges();
@@ -11393,6 +11394,42 @@
         return { low: l.length ? l.reduce(function (a, b) { return a + b; }, 0) / l.length : 0 };
       });
     });
+  }
+  function benchFigWeight(no) {
+    return benchPriceSlot("W:" + no, function () {
+      return fetchJSON("/api/item-lookup?type=MINIFIG&no=" + encodeURIComponent(no)).then(function (d) { return { g: Number(d.item && d.item.weightG) || 0 }; });
+    });
+  }
+  // What n of a fig's pieces cost: their share of its weight at Ryan's cost per lb, or the flat price each until that's
+  // entered (or when BrickLink has no weight for the fig). Not sortSettings.figRate, which is what fig parts are worth.
+  function figHandCost(no, n, need) {
+    var rate = figSetting("figCostLb"), w = rate > 0 && n > 0 ? benchFigWeight(no) : {};
+    if (w.g > 0 && need > 0) return { cost: w.g / GRAMS_PER_LB * rate * n / need, how: "lb" };
+    return { cost: n * figSetting("pieceCost"), how: rate > 0 ? "noweight" : "flat", wait: !!w.loading };
+  }
+  // A set fig's part of what the set cost: its value against the whole set's (your price, or complete with every fig).
+  function figSetShare(b, value) {
+    var e = b.setId ? sortFindEntry(b.setId) : null;
+    if (!e || !sortSettings) return null;
+    var a = analyzeSortEntry(e, sortSettings), whole = a.target && a.setOn === "complete" ? a.target : a.parts.completeValue;
+    if (!a.paidKnown) return { label: b.setLabel, why: "Add what you paid for " + b.setLabel + " to use its share of the set." };
+    if (!(value > 0 && whole > 0)) return { label: b.setLabel, why: "No price for " + (whole > 0 ? "this fig" : b.setLabel) + " yet, so its share of the set can’t be worked out." };
+    var share = Math.min(1, value / whole);
+    return { label: b.setLabel, share: share, paid: a.paid, cost: a.paid * share };
+  }
+  function figCostBoxHtml(id, w) {
+    var b = placedAssign.builds[id], mine = typeof b.cost === "number";
+    return '<div class="price-box"><div class="price-box-text"><b>Fig cost' + (w.cost === null || w.cost === undefined || w.wait ? '' : ': ' + sortMoney(w.cost)) + '</b>'
+      + (mine ? '<div>Your cost, for the whole fig.</div>' : w.wait ? '<div>Working it out…</div>' : (w.why || []).map(function (l) { return '<div>' + escapeHtml(l) + '</div>'; }).join("")) + '</div>'
+      + '<div class="price-box-row"><label' + (mine ? ' class="on"' : '') + '>Your cost $<input type="number" aria-label="Your cost for this fig" inputmode="decimal" min="0" step="0.01" data-mine data-figcost="' + escapeHtml(id) + '" value="' + (mine ? b.cost : '') + '"></label>'
+      + (mine ? '<button type="button" class="reset-btn sort-tint-red" data-figcost="' + escapeHtml(id) + '">Clear</button>' : '') + '</div></div>';
+  }
+  function setFigCost(id, v) {
+    var b = placedAssign.builds[id], n = Math.round(parseFloat(v) * 100) / 100;
+    if (!b || !placedAssignReady) return;
+    if (n >= 0) b.cost = n; else delete b.cost; // 0 counts: it was free
+    savePlacedAssign();
+    redrawFigsSoon();
   }
   function figPriceBoxHtml(no) {
     var p = benchFigPrice(no), l = benchFigLow(no);
@@ -11627,9 +11664,10 @@
     return { value: value > 0 ? value : null, sold: sold || 0, cost: cost, profit: known ? value - cost : null, roi: known && cost > 0 ? (value - cost) / cost : null, wait: !!wait };
   }
   function figVerdictNumbers(v) { return v.loading ? { loading: !!v.priceLoading, value: v.sell || null, sold: v.n, profit: null, roi: null, wait: true } : v.error ? figNumbers(0, 0, null) : figNumbers(v.sell, v.n, v.parts.length ? v.sell - v.worst : null, v.waiting); }
-  // A fig in progress: what its ordered pieces cost, the flat cost of the others in hand, and the going price of what's left.
+  // A fig in progress: your own cost for it, or what its ordered pieces cost, the going price of what's left, and for the
+  // others in hand their part of the set's cost (a set's fig) or their weight (a loose one).
   function figBuildNumbers(id) {
-    var b = placedAssign.builds[id], price = benchFigPrice(b.figNo), t = placedBuildState(id), slot = placedBuildParts[b.figNo], cost = 0, wait = !t.parts && !(slot && slot.error);
+    var b = placedAssign.builds[id], price = benchFigPrice(b.figNo), t = placedBuildState(id), slot = placedBuildParts[b.figNo], cost = 0, hand = 0, wait = !t.parts && !(slot && slot.error);
     if (price.loading) return { loading: true, value: null, sold: 0, profit: null, roi: null, wait: true };
     (t.parts || []).forEach(function (x) {
       var got = 0, buy = function (n) {
@@ -11644,10 +11682,23 @@
         if (a.got) got += a.qty;
         if (placedFindItem(k)) cost += figOrderCost(k) * a.qty; else buy(a.qty); // an old order isn't loaded: the going price
       });
-      cost += Math.max(0, x.have - got) * figSetting("pieceCost");
+      hand += Math.max(0, x.have - got);
       buy(x.left);
     });
-    return figNumbers(figTarget(b.figNo) || price.sold, price.n, t.parts && t.parts.length ? cost : null, wait);
+    var value = figTarget(b.figNo) || price.sold;
+    if (typeof b.cost === "number") return figNumbers(value, price.n, b.cost);
+    if (!t.parts || !t.parts.length) return figNumbers(value, price.n, null, wait);
+    var set = figSetShare(b, value), own = set && !set.why ? { cost: set.cost * hand / t.need } : figHandCost(b.figNo, hand, t.need), why = [];
+    var count = hand + " of " + t.need + " pieces in hand";
+    if (set && set.why) why.push(set.why);
+    else if (set) why.push("Its share of " + set.label + ": " + (Math.round(set.share * 1000) / 10) + "% of the " + sortMoney(set.paid) + " paid, " + sortMoney(set.cost));
+    if (hand && !(set && !set.why && hand === t.need)) why.push(count + (own.how === "lb" ? ", by weight" : own.how ? " at " + sortMoney(figSetting("pieceCost")) + " each" : "") + ": " + sortMoney(own.cost));
+    if (hand && own.how === "flat") why.push("Enter your cost per lb under Costs & targets to go by weight.");
+    if (hand && own.how === "noweight" && !own.wait) why.push("BrickLink has no weight for this fig.");
+    if (cost > 0) why.push("Pieces on order or still to buy: " + sortMoney(cost));
+    var out = figNumbers(value, price.n, cost + own.cost, wait || own.wait);
+    out.why = why;
+    return out;
   }
   function figNumbersHtml(w, justValue) {
     if (w.loading) return '<div class="item-color">Finding its price…</div>';
@@ -11786,7 +11837,7 @@
     var price = benchFigPrice(no), slot = benchFigParts(no), c = figCheck(key, no), ans = (c && c.ans) || {};
     if (price.loading || slot.loading) return { loading: true, priceLoading: price.loading, sell: figTarget(no) || price.sold || 0, n: price.n || 0 };
     if (price.error || slot.error) return { error: price.error || slot.error };
-    var flat = figSetting("pieceCost"), good = figSetting("goodMargin") / 100, mine = figTarget(no), sell = mine || price.sold;
+    var good = figSetting("goodMargin") / 100, mine = figTarget(no), sell = mine || price.sold;
     var v = { sell: sell, mine: mine, n: price.n, parts: [], hand: 0, ordered: 0, missing: 0, open: 0, openBuy: 0, noPrice: 0, unanswered: 0, toBuy: 0, damage: [] };
     slot.parts.forEach(function (p) {
       var start = p.key === key, a = start ? "got" : ans[p.key] || "", inHand = start ? 1 : 0;
@@ -11803,8 +11854,10 @@
     });
     // the piece that decides it first
     v.parts.sort(function (a, b) { return (b.start ? 1 : 0) - (a.start ? 1 : 0) || b.buy * b.p.qty - a.buy * a.p.qty; });
-    var spent = v.hand * flat + v.ordered;
-    v.best = sell - spent - v.missing - v.open * flat;
+    var need = slot.parts.reduce(function (n, p) { return n + p.qty; }, 0), inHand = figHandCost(no, v.hand, need), rest = figHandCost(no, v.open, need);
+    if (inHand.wait || rest.wait) v.waiting = true;
+    var spent = inHand.cost + v.ordered;
+    v.best = sell - spent - v.missing - rest.cost;
     v.worst = sell - spent - v.missing - v.openBuy;
     v.alone = key ? benchAlone(key) : 0;
     v.spendGood = Math.max(0, sell * (1 - good) - spent);
@@ -12035,7 +12088,11 @@
     set("figsBadge", Object.keys(placedAssign.builds).length);
   }
   function renderFigsShell() {
-    var top = '';
+    var costs = '<details class="sort-settings"><summary>⚙ Costs &amp; targets</summary><div class="inventory-fields">'
+      + '<div class="inventory-field"><label>Fig parts cost <span class="field-hint">($ per lb)</span></label><input type="number" inputmode="decimal" step="0.01" min="0" data-fgset="figCostLb" value="' + (figSetting("figCostLb") || "") + '"></div>'
+      + '<div class="inventory-field"><label>Good margin <span class="field-hint">(%)</span></label><input type="number" inputmode="decimal" step="1" min="0" max="100" data-fgset="goodMargin" value="' + figSetting("goodMargin") + '"></div>'
+      + '</div><div class="manage-inventory-hint">Pieces you have cost their share of the fig’s weight at your cost per lb. Until you enter one, they count as ' + sortMoney(figSetting("pieceCost")) + ' each. Saves automatically. Fees and shipping aren’t counted.</div></details>';
+    var top = figsPage === "progress" ? costs : '';
     if (figsPage === "bench" && !figBenchOpen) {
       top = '<div class="wanted-manual-add"><div class="wanted-manual-itemno-row">'
         + '<input type="text" class="wanted-manual-itemno-input" id="figNoInput" placeholder="Add a fig by number" aria-label="Add a fig by number" autocomplete="off" autocapitalize="none" spellcheck="false">'
@@ -12049,10 +12106,7 @@
         pasteTextId: "figBenchText", pasteBtnId: "figBenchPasteBtn", pasteBtnLabel: "Add to bench", pastePlaceholder: "Paste a BrickScan CSV export here",
       })
         + (figBenchImportError ? '<div class="state-block error">' + escapeHtml(figBenchImportError) + '</div>' : figBenchNote ? '<div class="placed-note">' + escapeHtml(figBenchNote) + '</div>' : '')
-        + '<details class="sort-settings"><summary>⚙ Costs &amp; targets</summary><div class="inventory-fields">'
-        + '<div class="inventory-field"><label>Each piece you have <span class="field-hint">($)</span></label><input type="number" inputmode="decimal" step="0.05" min="0" data-fgset="pieceCost" value="' + figSetting("pieceCost") + '"></div>'
-        + '<div class="inventory-field"><label>Good margin <span class="field-hint">(%)</span></label><input type="number" inputmode="decimal" step="1" min="0" max="100" data-fgset="goodMargin" value="' + figSetting("goodMargin") + '"></div>'
-        + '</div><div class="manage-inventory-hint">Used in every verdict. Saves automatically. Fees and shipping aren’t counted.</div></details>';
+        + costs;
     }
     var tab = function (page, id, label, badge) {
       return '<button type="button" class="set-fig-subview-btn' + (figsPage === page ? ' active' : '') + '" id="' + id + '" data-fg="page" data-v="' + page + '"' + (figsPage === page ? ' aria-current="page"' : '') + '>' + label + (badge ? '<span class="wanted-list-badge hidden" id="' + badge + '">0</span>' : '') + '</button>';
@@ -12100,7 +12154,10 @@
     [benchPrices, placedBuildParts, placedFigs].forEach(function (m) { Object.keys(m).forEach(function (k) { if (m[k].error) delete m[k]; }); }); // another go at anything that failed
     renderFigsShell();
     Promise.all([loadFigBench(), loadPlacedAssign()]).then(function () {
-      if (figBenchReady) loadPlacedFigs(figBenchPartItems());
+      if (figBenchReady) {
+        figsView.querySelectorAll("[data-fgset]").forEach(function (el) { if (el !== document.activeElement) el.value = figSetting(el.getAttribute("data-fgset")) || ""; }); // drawn before they had loaded
+        loadPlacedFigs(figBenchPartItems());
+      }
       if (placedAssignReady) loadPlacedBuildParts();
       redrawFigs();
     });
@@ -12143,6 +12200,7 @@
     var t = ev.target;
     if (ev.type === "change") {
       if (t.hasAttribute("data-figprice")) { if (sortSettings) { setFigTarget(t.getAttribute("data-figprice"), t.value); redrawFigsSoon(); } }
+      else if (t.hasAttribute("data-figcost")) setFigCost(t.getAttribute("data-figcost"), t.value);
       else if (t.hasAttribute("data-fgcopy") && figBenchReady) {
         var ids = t.getAttribute("data-check").split(">"), cc = figCheck(ids[0], ids[1], true);
         if (!cc.copy) cc.copy = {};
@@ -12152,10 +12210,14 @@
       else if (t.hasAttribute("data-fgsort")) { figSorts[figsPage] = t.value; redrawFigs(); }
       else if (t.hasAttribute("data-fgset") && figBenchReady) {
         var n = parseFloat(t.value);
-        if (n >= 0) { figBench.settings[t.getAttribute("data-fgset")] = n; saveFigBench(); redrawFigs(); }
+        if (n >= 0) figBench.settings[t.getAttribute("data-fgset")] = n;
+        else delete figBench.settings[t.getAttribute("data-fgset")];
+        saveFigBench(); redrawFigs();
       }
       return;
     }
+    var cb = t.closest("button[data-figcost]");
+    if (cb) { setFigCost(cb.getAttribute("data-figcost"), ""); return; }
     var pb = t.closest("button[data-figprice]");
     if (pb) { if (sortSettings) { setFigTarget(pb.getAttribute("data-figprice"), pb.getAttribute("data-price")); redrawFigs(); } return; }
     t = t.closest("[data-fg]");
