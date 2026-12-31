@@ -6117,12 +6117,19 @@
         : items.length ? '<button type="button" class="reset-btn' + (c.due ? ' sort-tint-green' : '') + '" data-partrun="' + (c.due ? 'due' : 'all') + '">' + (c.due ? 'Get prices for ' + partLots(c.due) : 'Refresh prices') + '</button>' : '');
   }
   // The same on a set's card, inside its Parts check box. Refreshing prices that aren't due is left to the picker.
+  function setPartsCounted(e) {
+    if (e.collected) return "";
+    var p = sortPartsToBuy(e) && analyzeSortEntry(e, sortSettings).parts;
+    return '<div class="sort-partsbox-sub">' + (p ? 'Sell complete counts ' + formatCurrency(p.partsCost, "USD") + ' for ' + p.partsPieces + (p.partsPieces === 1 ? ' part' : ' parts') + ', adding ' + formatCurrency(p.partsValue, "USD") + ' in value.'
+      : e.partsDone ? 'Counts in Sell complete once there are prices.' : 'Counts in Sell complete once you finish the check.') + '</div>';
+  }
   function setPartsInner(e) {
     if (!setPartsShown(e)) return "";
     var items = setPartsItems(e), c = partCostSum(items || []);
-    if (items && !items.length) return '<div class="sort-breakdown-line"><span>Missing parts</span><b>All on order</b></div>';
+    if (items && !items.length) return '<div class="sort-breakdown-line"><span>Missing parts</span><b>All on order</b></div>' + setPartsCounted(e);
     return '<div class="sort-breakdown-line"><span>Missing parts, rough cost</span><b>' + c.text + '</b></div>'
       + (items ? '<div class="sort-partsbox-sub">' + escapeHtml(c.sub) + '</div>' : '')
+      + setPartsCounted(e)
       + partNoteHtml(e.id)
       + (partPriceRun ? (partPriceRun.id === e.id ? partRunBtnHtml() : '')
         : !items || c.due ? '<button type="button" class="reset-btn sort-tint-green" data-partrun="due" data-id="' + escapeHtml(e.id) + '">' + (items ? 'Get prices for ' + partLots(c.due) : 'Get prices for the missing parts') + '</button>' : '');
@@ -6180,6 +6187,10 @@
       partPriceRun = null;
       if (failed) partPriceNote = { id: run.id, text: (inRow >= 5 ? "Stopped, BrickLink isn’t answering: " : failed + " couldn’t be priced: ") + last };
       patchPartCostBox();
+      if (currentView === "sort-list" && !sortPartsOpenId) {
+        sortListView.querySelectorAll(".sort-card").forEach(function (el) { patchSortCard(el.getAttribute("data-id")); });
+        renderSortTally();
+      }
     });
   }
   document.addEventListener("click", function (ev) {
@@ -14296,6 +14307,24 @@
     return { total: total, ownLive: usedLive, ownFree: usedFree };
   }
 
+  // The missing parts Sell complete would buy: how many pieces, what they cost, and how complete the set is with them.
+  // Only from a finished parts check, and only the lots with a price; the rest stay missing in the set's value. Parts
+  // on order count too, since what they cost isn't in Paid (the same as figs on order).
+  function sortPartsToBuy(e) {
+    var info = e.partsInfo, known = info && info.pieces > 0 && info.found < info.pieces && setPartsStore()[e.setNo];
+    // a piece arriving re-opens a finished check: that still counts, starting over doesn't
+    if (!known || !(e.partsDone || (e.partsFinal && info.found >= e.partsFinal.found))) return null;
+    var out = { pieces: 0, cost: 0, pct: 0 }, missing = 0;
+    sortPartsMissing(e, known.map(function (p) { return { key: p[0], qty: p[1] }; })).lots.forEach(function (x) {
+      var p = partPricesStore()["PART:" + x.p.key];
+      missing += x.miss;
+      if (p && p.n) { out.pieces += x.miss; out.cost += x.miss * p.avg; }
+    });
+    if (!out.pieces) return null;
+    out.pct = 100 * sortClamp(1 - (missing - out.pieces) / info.pieces, 0, 1);
+    return out;
+  }
+
   function analyzeSortEntry(e, st) {
     var lb = function (g) { return g / GRAMS_PER_LB; };
     var figs = e.figs || [];
@@ -14348,15 +14377,19 @@
     // when the set has none (Manual 0) — its estimated price is a cost of
     // that route. Selling as-is buys nothing further and carries no manual.
     var manualCost = sortNum(e.manual) === 0 && e.manualPrice > 0 ? e.manualPrice : 0;
-    var completeValue = brickAdj + ownedValue + missingValue;
+    // Missing parts work the same way: bought, they bring the brick share up to full, and their price is a cost.
+    var partsBuy = sortPartsToBuy(e), partsCost = partsBuy ? partsBuy.cost : 0;
+    var partsValue = partsBuy ? brickFull * (Math.max(partsBuy.pct - completeness, 0) / 100) * qualityF * premium : 0;
+    var completeValue = brickAdj + partsValue + ownedValue + missingValue;
     var asIsNet = brickAdj + ownedValue;
-    var fullNet = completeValue - missingBuy - manualCost;
-    var buyMissing = missingCount > 0 && fullNet > asIsNet;
+    var fullNet = completeValue - missingBuy - partsCost - manualCost;
+    var toBuy = missingCount > 0 || !!partsBuy;
+    var buyMissing = toBuy && fullNet > asIsNet;
     var setRoute;
-    if (missingCount === 0 || buyMissing) {
+    if (!toBuy || buyMissing) {
       setRoute = {
         key: "set", variant: "complete", label: "Sell complete",
-        value: completeValue, cost: (buyMissing ? missingBuy : 0) + manualCost,
+        value: completeValue, cost: (buyMissing ? missingBuy + partsCost : 0) + manualCost,
         net: fullNet,
       };
     } else {
@@ -14436,7 +14469,8 @@
       value: best.net,
       flags: flags, hasData: hasData, demandTip: demandTip, preferTip: preferTip, buyMissing: buyMissing,
       parts: { setValue: setValue, figsAll: figsAll, brickFull: brickFull, brickAdj: brickAdj, qualityF: qualityF, premium: premium,
-        ownedValue: ownedValue, ownedCount: ownedCount, ownUsed: ownLiveUsed + ownFreeUsed, manualCost: manualCost, missingCount: missingCount, missingBuy: missingBuy, missingValue: missingValue, remainderG: remainderG, generalG: generalG, figPartsG: figPartsG, bulkParts: bulkParts },
+        ownedValue: ownedValue, ownedCount: ownedCount, ownUsed: ownLiveUsed + ownFreeUsed, manualCost: manualCost, partsPieces: partsBuy ? partsBuy.pieces : 0, partsCost: partsCost, partsValue: partsValue,
+        buyWords: [missingCount ? missingCount + (missingCount === 1 ? " fig" : " figs") : "", partsBuy ? partsBuy.pieces + (partsBuy.pieces === 1 ? " part" : " parts") : ""].filter(Boolean).join(" + "), missingCount: missingCount, missingBuy: missingBuy, missingValue: missingValue, remainderG: remainderG, generalG: generalG, figPartsG: figPartsG, bulkParts: bulkParts },
     };
   }
 
@@ -14604,7 +14638,7 @@
       if (a.paidKnown) { t.paid += a.paid; t.paidValue += value; t.paidSets++; }
       t.figsHave += c.have; t.figsNeed += c.need;
       if (c.need > 0 && c.have >= c.need) t.completeSets++;
-      if (c.have < c.need && a.hasData) t.upside += Math.max(0, a.complete.net - a.now.net);
+      if (c.have < c.need && a.hasData) t.upside += Math.max(0, a.complete.net - (a.parts.partsValue - a.parts.partsCost) - a.now.net);
       if (sortNum(e.box) > 0) t.withBox++;
       if (sortNum(e.manual) > 0) t.withManual++;
       var code = e.theme || "??";
@@ -15500,7 +15534,7 @@
       if (d.figD !== null) lines.push("Figs " + sortDemandWord(d.figD, "rare", "common") + " · rarity " + Math.round(d.figD));
     } else if (key === "roi") {
       lines.push(a.paidKnown ? "Profit " + sortMoney(a.profit) + " · paid " + sortMoney(a.paid) : "Add Paid");
-      if (a.parts.missingCount > 0 && a.paidKnown && a.now.roi !== null && a.complete.roi !== null) {
+      if (a.parts.buyWords && a.paidKnown && a.now.roi !== null && a.complete.roi !== null) {
         lines.push("As is " + Math.round(a.now.roi * 100) + "% → complete " + Math.round(a.complete.roi * 100) + "%");
       }
     } else if (key === "profit") {
@@ -15513,11 +15547,11 @@
     } else {
       if (e.collected) {
         lines.push(a.paidKnown ? "Paid " + sortMoney(a.paid) : "Add Paid");
-        if (a.parts.missingCount > 0) lines.push("Complete: " + sortMoney(a.complete.net) + " · " + a.parts.missingCount + " fig" + (a.parts.missingCount === 1 ? "" : "s") + " to buy");
+        if (a.parts.buyWords) lines.push("Complete: " + sortMoney(a.complete.net) + " · " + a.parts.buyWords + " to buy");
         return lines;
       }
       lines.push((a.picked ? "Your pick: " : "") + a.best.label);
-      if (a.parts.missingCount > 0 && a.best.key === "set" && a.best.variant === "complete") lines.push(a.parts.missingCount + " fig" + (a.parts.missingCount === 1 ? "" : "s") + " to buy · " + sortMoney(a.parts.missingBuy));
+      if (a.parts.buyWords && a.best.key === "set" && a.best.variant === "complete") lines.push(a.parts.buyWords + " to buy · " + sortMoney(a.parts.missingBuy + a.parts.partsCost));
     }
     return lines;
   }
@@ -16012,10 +16046,10 @@
     } else if (a.demandTip) {
       var d = a.demandTip;
       reason = "Demand favors it (set " + (d.setDem === null ? "unknown" : Math.round(d.setDem)) + " vs. fig rarity " + (d.figDem === null ? "unknown" : Math.round(d.figDem)) + "); on profit alone it would be " + d.plain.label + ".";
-    } else if (best.key === "set" && p.missingCount > 0 && best.variant === "complete") {
-      reason = "Completing costs " + money(p.missingBuy + p.manualCost) + " (" + figsWord(p.missingCount) + " to buy" + (p.manualCost > 0 ? " + manual" : "") + ") and adds " + money(p.missingValue) + " in value — " + money(a.complete.net - a.now.net) + " more than selling as-is.";
-    } else if (best.key === "set" && p.missingCount > 0) {
-      reason = "Completing would cost " + money(p.missingBuy + p.manualCost) + " (" + figsWord(p.missingCount) + " to buy" + (p.manualCost > 0 ? " + manual" : "") + ") but add only " + money(p.missingValue) + " in value — selling as-is earns " + money(a.now.net - a.complete.net) + " more.";
+    } else if (best.key === "set" && p.buyWords && best.variant === "complete") {
+      reason = "Completing costs " + money(p.missingBuy + p.partsCost + p.manualCost) + " (" + p.buyWords + " to buy" + (p.manualCost > 0 ? " + manual" : "") + ") and adds " + money(p.missingValue + p.partsValue) + " in value — " + money(a.complete.net - a.now.net) + " more than selling as-is.";
+    } else if (best.key === "set" && p.buyWords) {
+      reason = "Completing would cost " + money(p.missingBuy + p.partsCost + p.manualCost) + " (" + p.buyWords + " to buy" + (p.manualCost > 0 ? " + manual" : "") + ") but add only " + money(p.missingValue + p.partsValue) + " in value — selling as-is earns " + money(a.now.net - a.complete.net) + " more.";
     } else {
       reason = bestWord + " earns " + amt(best) + " against " + amt(other) + " for " + (best.key === "set" ? "parting out" : other.label.toLowerCase()) + ".";
     }
@@ -16026,7 +16060,7 @@
     var routeTile = function (r) {
       var sub = r.key === "part"
         ? money(r.figsValue) + " figs · " + money(r.bulkValue) + " bulk"
-        : (r.variant === "complete" && p.missingCount > 0 ? figsWord(p.missingCount) + " to buy" + (p.manualCost > 0 ? " + manual" : "") : (r.variant === "complete" && p.manualCost > 0 ? "manual to buy" : ""));
+        : (r.variant === "complete" && p.buyWords ? p.buyWords + " to buy" + (p.manualCost > 0 ? " + manual" : "") : (r.variant === "complete" && p.manualCost > 0 ? "manual to buy" : ""));
       // two different picks: the app's (green) and yours, from the Decision
       // dropdown (blue) — a tile can carry both when they agree
       var isApp = r === best;
@@ -16085,7 +16119,8 @@
             + sortBreakdownLine('Rest of set', sortMoney(p.brickFull))
             + sortBreakdownLine('Condition factor', '×' + p.qualityF.toFixed(2))
             + sortBreakdownLine('Box/manual factor', '×' + p.premium.toFixed(2))
-            + sortBreakdownLine('Rest, adjusted', sortMoney(p.brickAdj)))
+            + sortBreakdownLine('Rest, adjusted', sortMoney(p.brickAdj))
+            + (p.partsPieces && !e.collected ? sortBreakdownLine('Complete: missing parts add', sortMoney(p.partsValue)) + sortBreakdownLine('Complete: ' + p.partsPieces + (p.partsPieces === 1 ? ' part costs' : ' parts cost'), sortMoney(p.partsCost)) : ''))
           + sortDemandBreakdownHtml(e)
           + (e.collected ? '' : sortQuickBreakdownHtml(e))
         : '');
@@ -16993,7 +17028,7 @@
           }
         });
         if (!incomplete && e.status === "ready") {
-          plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.complete.net + a.parts.missingBuy + a.parts.manualCost, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
+          plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.now.net + a.parts.missingValue, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
         } else {
           plan.waiting++;
         }
@@ -17483,7 +17518,7 @@
     return {
       id: e.id, label: sortSetLabel(e), setNo: e.setNo, name: e.name || "",
       value: asis ? a.now.net : a.complete.net,
-      listPrice: asis ? a.now.net : a.complete.net + a.parts.missingBuy + a.parts.manualCost,
+      listPrice: asis ? a.now.net : a.now.net + a.parts.missingValue,
       complete: asis ? false : sortNum(src.completeness) >= 100,
       desc: sortSetDescription(src), paid: a.paidKnown ? a.paid : null, asis: asis ? missing : 0, from: (src._from && src._from.length) ? src._from : src.tradedFrom,
     };
