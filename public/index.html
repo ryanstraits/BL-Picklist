@@ -1716,6 +1716,10 @@
   .fig-hint { font-size: 12.5px; color: var(--success); }
   .fig-for { color: var(--text); }
   .fig-bin { display: flex; justify-content: space-between; align-items: baseline; margin-top: 18px; font-size: 15px; font-weight: 700; }
+  button.fig-bin { width: 100%; height: 40px; box-sizing: border-box; align-items: center; margin-top: 12px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); font-family: inherit; cursor: pointer; }
+  .item-type-tag.pieces-none { border-color: var(--danger); color: var(--danger); }
+  .item-type-tag.pieces-some { border-color: var(--onlist); color: var(--onlist); }
+  .item-type-tag.pieces-all { border-color: var(--success); color: var(--success); }
   .fig-bin span { font-size: 12.5px; font-weight: 400; color: var(--text-secondary); }
   .fig-verdict { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px; color: var(--text-secondary); }
   .fig-verdict b { display: block; font-size: 14px; color: var(--text); }
@@ -10839,7 +10843,7 @@
     });
     if (noted) pushWantedBankState();
     delete figProgressOpen[id];
-    figProgressOpen[next] = true;
+    openFigBuild(next);
     syncPlacedBuildMark(next);
   }
   function figLinkHtml(id) {
@@ -10866,6 +10870,8 @@
 
   // Short by default, like the Sort cards: the arrow opens one. A finished fig keeps its green button either way.
   var figProgressOpen = {}; // build id -> true
+  var figSectionShut = {}; // "sets" / "loose" -> true: that part of In progress is folded away
+  function openFigBuild(id) { figProgressOpen[id] = true; delete figSectionShut[id.split("|")[1] ? "sets" : "loose"]; }
 
   // ---- The sets a fig comes in (BrickLink's supersets) ----
   // Looked up the first time a card shows the fig, then remembered on this device. The Sets page's
@@ -10981,7 +10987,7 @@
       return '<div class="item-row placed-item placed-build" data-build="' + escapeHtml(id) + '">'
         + '<div class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: b.figNo, colorId: 0, newOrUsed: "U" }) + '</div>'
         + '<div class="item-body"><div class="item-line1"><span class="item-no mono">' + escapeHtml(b.figNo) + '</span>'
-        + '<span class="item-line1-right">' + (t.parts ? '<span class="item-type-tag">' + t.have + '/' + t.need + '</span>' : '')
+        + '<span class="item-line1-right">' + (t.parts ? '<span class="item-type-tag ' + (t.done ? 'pieces-all' : t.have ? 'pieces-some' : 'pieces-none') + '">' + t.have + '/' + t.need + '</span>' : '')
         + '<button type="button" class="sort-caret" data-fb="open" aria-expanded="' + open + '" aria-label="' + (open ? 'Show less' : 'Show its pieces') + '">' + (open ? '▴' : '▾') + '</button></span></div>'
         + '<div class="item-name">' + escapeHtml(b.name) + '</div>'
         + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) + (b.asFig ? ' as its ' + escapeHtml(b.asFig) : '') : 'Loose fig') + '</div>'
@@ -11985,10 +11991,12 @@
     var part = function (key, title, list) { // finished ones first, unless sorted by something
       if (!list.length) return;
       var ready = list.filter(function (id) { return done.indexOf(id) !== -1; });
-      out.push([key, '<div class="fig-bin">' + title + ' <span>' + list.length + (ready.length ? ' · ' + ready.length + ' ready' : '') + '</span></div>']);
+      var shut = !!figSectionShut[key];
+      out.push([key, '<button type="button" class="fig-bin" data-fg="section" data-v="' + key + '" aria-expanded="' + !shut + '">' + title + ' <span>' + list.length + (ready.length ? ' · ' + ready.length + ' ready' : '') + ' ' + (shut ? '▾' : '▴') + '</span></button>']);
+      if (shut) return;
       (figSorts.progress === "newest" ? ready.concat(list.filter(function (id) { return ready.indexOf(id) === -1; })) : list).forEach(function (id) { out.push(["g" + id, placedBuildCardHtml(id)]); });
     };
-    var allOpen = ids.every(function (id) { return figProgressOpen[id]; });
+    var allOpen = !Object.keys(figSectionShut).length && ids.every(function (id) { return figProgressOpen[id]; });
     out.push(["expand", '<div class="sort-list-header"><button type="button" class="reset-btn sort-refresh-all" data-fg="expandall">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button>' + figSortHtml(["newest", "roi", "profit", "value", "sold", "figno"]) + '</div><div class="placed-note">' + figTotals(rows) + '</div>']);
     part("sets", "For sets", ids.filter(function (id) { return placedAssign.builds[id].setId; }));
     part("loose", "Loose figs", ids.filter(function (id) { return !placedAssign.builds[id].setId; }));
@@ -12108,7 +12116,7 @@
     var c = figBench.checks[id] || { piece: id.split(">")[0], figNo: id.split(">")[1], ans: {} }, parts = (benchFigParts(c.figNo).parts || []), e = setId ? sortFindEntry(setId) : null;
     var bid = placedNewBuild(c.figNo, figCheckName(c), e), b = placedAssign.builds[bid];
     b.bench = {};
-    figProgressOpen[bid] = true; // just started: shown in full
+    openFigBuild(bid); // just started: shown in full
     parts.forEach(function (p) {
       var a = p.key === c.piece ? "got" : c.ans[p.key] || "", n = 0;
       if (a === "got") {
@@ -12163,9 +12171,15 @@
       renderFigsShell(); window.scrollTo(0, 0); return;
     }
     if (act === "close") { figBenchOpen = null; renderFigsShell(); window.scrollTo(0, placedListScrollY); return; }
+    if (act === "section") {
+      var sec = t.getAttribute("data-v");
+      if (figSectionShut[sec]) delete figSectionShut[sec]; else figSectionShut[sec] = true;
+      redrawFigs();
+      return;
+    }
     if (act === "expandall") {
-      var bids = Object.keys(placedAssign.builds), shut = bids.every(function (k) { return figProgressOpen[k]; });
-      figProgressOpen = {};
+      var bids = Object.keys(placedAssign.builds), shut = !Object.keys(figSectionShut).length && bids.every(function (k) { return figProgressOpen[k]; });
+      figProgressOpen = {}; figSectionShut = {};
       if (!shut) bids.forEach(function (k) { figProgressOpen[k] = true; });
       redrawFigs();
       return;
@@ -16070,7 +16084,7 @@
     return true;
   }
   function goToFigBuild(id) {
-    figProgressOpen[id] = true;
+    openFigBuild(id);
     goToFigs("progress");
     window.scrollTo(0, 0);
     loadFigBench().then(loadPlacedAssign).then(function () {
@@ -19139,6 +19153,7 @@
       figSorts: figSorts,
       figBenchOpen: figBenchOpen,
       figProgressOpen: Object.keys(figProgressOpen),
+      figSectionShut: Object.keys(figSectionShut),
       sortRank: { sort: sortRanks.sort, collect: sortRanks.collect },
       sortExpanded: Object.keys(sortExpanded).filter(function (id) { return sortExpanded[id]; }),
       sortOpen: Object.keys(sortOpen).filter(function (id) { return sortOpen[id]; }),
@@ -19207,6 +19222,7 @@
       if (validRank(snap.sortRank.collect)) sortRanks.collect = snap.sortRank.collect;
     }
     (snap.sortExpanded || []).forEach(function (id) { sortExpanded[id] = true; });
+    (snap.figSectionShut || []).forEach(function (k) { if (k === "sets" || k === "loose") figSectionShut[k] = true; });
     (snap.figProgressOpen || []).forEach(function (id) { figProgressOpen[id] = true; });
     (snap.sortOpen || []).forEach(function (id) { sortOpen[id] = true; });
 
