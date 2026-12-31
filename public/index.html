@@ -1048,7 +1048,21 @@
   .sort-explain p { margin: 4px 0 0; }
   .sort-fig-buy { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-secondary); }
   .sort-fig-buy input { width: 84px; font-family: inherit; font-size: 13px; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
-  .sort-fig-all .sort-fig-buy { display: none; }
+  .sort-fig-all .sort-fig-buy:not(.sort-fig-sell) { display: none; }
+  /* Suggested price and your own, on set and fig cards */
+  .price-box { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+  .price-box-text { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+  .price-box-text b { display: block; font-size: 14px; color: var(--text); }
+  .price-box-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; margin-top: 8px; }
+  .price-box-row label { display: flex; align-items: center; gap: 6px; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+  .price-box-row label.on { border-color: var(--info); color: var(--info); }
+  .price-box-row input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font-family: inherit; font-size: 14px; font-weight: 600; padding: 0; }
+  @media (max-width: 370px) { .price-box-row { grid-template-columns: minmax(0, 1fr); } }
+  /* no up/down arrows: on a computer they cover the last digits */
+  .price-box-row input, .sort-fig-buy input { appearance: textfield; -moz-appearance: textfield; }
+  .price-box-row input::-webkit-inner-spin-button, .sort-fig-buy input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .price-box-row label:focus-within { border-color: var(--info); }
+  .price-box-row .reset-btn { height: 36px; padding: 0 8px; }
   .sort-fig-stock-link { text-decoration: underline; text-underline-offset: 2px; display: block; padding: 2px 0; border: 0; background: none; font-family: inherit; font-size: inherit; text-align: left; cursor: pointer; }
   .sort-fig-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 8px; }
   .sort-checks { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -10969,6 +10983,7 @@
         + '<div class="item-name">' + escapeHtml(b.name) + '</div>'
         + '<div class="item-color">' + (b.setId ? 'For ' + escapeHtml(b.setLabel) + (b.asFig ? ' as its ' + escapeHtml(b.asFig) : '') : 'Loose fig') + '</div>'
         + (open ? '' : '<div class="sort-compact-info">' + (slot.error ? 'Couldn’t load its parts' : !t.parts ? 'Loading its parts…' : placedBuildShort(t)) + '</div>') + (open ? figSetsHtml(b.figNo) : '<div class="fig-sets">' + escapeHtml(figSetsLine(b.figNo)) + '</div>') + '</div>'
+        + (open && !b.setId ? '<div class="placed-build-parts">' + figPriceBoxHtml(b.figNo) + '</div>' : '')
         + (!open ? (t.done ? '<div class="placed-build-parts"><div class="placed-btns placed-status-btns">' + doneBtn() + '</div></div>' : '') + '</div>' : '<div class="placed-build-parts">'
         + (figLink && figLink.id === id ? '<div class="fig-link">' + figLinkHtml(id) + '</div>' : '<button type="button" class="reset-btn placed-btn placed-wide fig-link" data-fb="link">' + (b.setId ? 'Change its set…' : 'Link to a set…') + '</button>')
         + (t.parts ? t.parts.map(function (x) {
@@ -11044,7 +11059,7 @@
       } else {
         if (!window.confirm("Add " + b.figNo + " to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
         if (!inventoryRows) inventoryRows = [];
-        var figRow = csvObjToInventoryRow({ ITEMTYPE: "M", ITEMID: b.figNo, COLOR: "0", COLORNAME: "", ITEMNAME: b.name, QTY: "1", CONDITION: "U", PRICE: "", REMARKS: "", DESCRIPTION: "" });
+        var figRow = csvObjToInventoryRow({ ITEMTYPE: "M", ITEMID: b.figNo, COLOR: "0", COLORNAME: "", ITEMNAME: b.name, QTY: "1", CONDITION: "U", PRICE: figTarget(b.figNo) || "", REMARKS: "", DESCRIPTION: "" });
         if (hurt.length) setRowDamage(figRow, hurt);
         inventoryRows.unshift(figRow);
         dropPlacedBuild(id, true);
@@ -11350,6 +11365,20 @@
       .then(function (p) { return { sold: Number(p.qtyAvgPrice || p.avgPrice) || 0, n: p.unitQuantity || 0 }; });
   }
   function benchFigPrice(no) { return benchPriceSlot("M:" + no, function () { return benchSold("MINIFIG", no); }); }
+  // The 25 cheapest US used listings, averaged. Only asked for figs whose full card is showing.
+  function benchFigLow(no) {
+    return benchPriceSlot("L:" + no, function () {
+      return fetchJSON("/api/price-guide?type=MINIFIG&no=" + encodeURIComponent(no) + "&condition=U").then(function (g) {
+        var l = (g.listings || []).map(function (x) { return Number(x.unitPrice); }).filter(function (n) { return n > 0; });
+        return { low: l.length ? l.reduce(function (a, b) { return a + b; }, 0) / l.length : 0 };
+      });
+    });
+  }
+  function figPriceBoxHtml(no) {
+    var p = benchFigPrice(no), l = benchFigLow(no);
+    if (p.loading || l.loading) return '<div class="price-box"><div class="price-box-text"><b>Finding a suggested price…</b></div></div>';
+    return priceBoxHtml("Suggested", suggestPrice(p.sold, l.low), [priceFromText(p.sold, p.n, l.low)], figTarget(no), 'data-figprice="' + escapeHtml(no) + '"');
+  }
   // What one costs to buy: the average of the 25 cheapest US used listings, or what it last sold for when nobody lists it.
   function benchPartPrice(p) {
     return benchPriceSlot("P:" + p.key, function () {
@@ -11566,13 +11595,14 @@
     all.sort(function (a, b) { return (b.sets.length ? 1 : 0) - (a.sets.length ? 1 : 0); });
     var figs = all.slice(0, figBenchCap[key] || 12), waiting = 0;
     figs.forEach(function (f) { f.price = benchFigPrice(f.no); if (f.price.loading) waiting++; });
-    figs.sort(function (a, b) { return ((b.sets.length ? 1 : 0) - (a.sets.length ? 1 : 0)) || ((b.price.sold || 0) - (a.price.sold || 0)); });
+    figs.sort(function (a, b) { return ((b.sets.length ? 1 : 0) - (a.sets.length ? 1 : 0)) || (benchSell(b) - benchSell(a)); });
     return { figs: figs, total: all.length, waiting: waiting, error: slot.error };
   }
+  function benchSell(x) { return figTarget(x.no) || x.price.sold || 0; }
   // The one to try first: a fig a set needs, else the best seller with enough sales to trust.
   function benchBest(key) {
-    var f = benchFigsFor(key).figs.filter(function (x) { return x.price.sold > 0; });
-    return f.filter(function (x) { return x.sets.length; })[0] || f.filter(function (x) { return x.price.n >= FIG_THIN_SALES; })[0] || f[0] || null;
+    var f = benchFigsFor(key).figs.filter(function (x) { return benchSell(x) > 0; });
+    return f.filter(function (x) { return x.sets.length; })[0] || f.filter(function (x) { return figTarget(x.no) || x.price.n >= FIG_THIN_SALES; })[0] || f[0] || null;
   }
   // -- figs typed in by number --
   //
@@ -11677,13 +11707,13 @@
     var price = benchFigPrice(no), slot = benchFigParts(no), c = figCheck(key, no), ans = (c && c.ans) || {};
     if (price.loading || slot.loading) return { loading: true };
     if (price.error || slot.error) return { error: price.error || slot.error };
-    var flat = figSetting("pieceCost"), good = figSetting("goodMargin") / 100, sell = price.sold;
-    var v = { sell: sell, n: price.n, parts: [], hand: 0, ordered: 0, missing: 0, open: 0, openBuy: 0, noPrice: 0, unanswered: 0, toBuy: 0, damage: [] };
+    var flat = figSetting("pieceCost"), good = figSetting("goodMargin") / 100, mine = figTarget(no), sell = mine || price.sold;
+    var v = { sell: sell, mine: mine, n: price.n, parts: [], hand: 0, ordered: 0, missing: 0, open: 0, openBuy: 0, noPrice: 0, unanswered: 0, toBuy: 0, damage: [] };
     slot.parts.forEach(function (p) {
-      var start = p.key === key, a = start ? "got" : ans[p.key] || "", mine = start ? 1 : 0;
+      var start = p.key === key, a = start ? "got" : ans[p.key] || "", inHand = start ? 1 : 0;
       var pr = start && p.qty === 1 ? { buy: 0 } : benchPartPrice(p);
       if (pr.loading) v.waiting = true;
-      var cost = (pr.buy || 0) * (p.qty - mine);
+      var cost = (pr.buy || 0) * (p.qty - inHand);
       if (!(pr.buy > 0) && !pr.loading && a !== "got" && !/^order:/.test(a)) v.noPrice++;
       if (a === "got") v.damage = v.damage.concat(damageForFig(checkDamage(c || { piece: key, ans: {} }, p.key), p.key, p.name));
       if (a === "got") v.hand += p.qty;
@@ -11723,8 +11753,9 @@
     if (v.unanswered || v.toBuy) lines.push("Spend up to " + sortMoney(v.spendGood) + " on missing pieces for " + figSetting("goodMargin") + "%, " + sortMoney(v.spendEven) + " to break even");
     if (v.alone > 0 && (v.unanswered ? v.best : v.worst) <= v.alone) lines.push("The loose piece alone sells for " + sortMoney(v.alone) + ", which is as good or better");
     if (v.noPrice) lines.push(v.noPrice + " piece" + (v.noPrice === 1 ? " has" : "s have") + " no used price, so the real cost is higher");
-    if (v.damage.length) lines.push('<em>' + escapeHtml(damageSentence(v.damage).replace(/\.$/, "")) + ', so expect less than the average price</em>');
-    if (v.n < FIG_THIN_SALES) lines.push("Only " + v.n + " sale" + (v.n === 1 ? "" : "s") + ", so don’t count on that price");
+    if (v.mine) lines.push("At your price of " + sortMoney(v.mine));
+    if (v.damage.length) lines.push('<em>' + escapeHtml(damageSentence(v.damage).replace(/\.$/, "")) + (v.mine ? '' : ', so expect less than the average price') + '</em>');
+    if (v.n < FIG_THIN_SALES && !v.mine) lines.push("Only " + v.n + " sale" + (v.n === 1 ? "" : "s") + ", so don’t count on that price");
     return '<div class="fig-verdict ' + v.tone + '"><b>' + head + '</b>' + lines.map(function (l) { return '<span>' + l + '</span>'; }).join("") + '</div>';
   }
 
@@ -11762,7 +11793,7 @@
       + '<div class="item-name">' + escapeHtml(name) + '</div>'
       + '<div class="item-color">' + (price.loading ? 'Finding its price…' : price.sold ? 'Sells for <b>' + sortMoney(price.sold) + '</b> · ' + price.n + ' sale' + (price.n === 1 ? '' : 's') : 'No used sales') + '</div>'
       + (sets.length ? '<div class="fig-hint">' + escapeHtml(sets.slice(0, 3).map(sortSetLabel).join(", ")) + (sets.length > 1 ? ' are' : ' is') + ' missing this fig</div>' : '')
-      + (short ? '<div class="fig-sets">' + escapeHtml(figSetsLine(no)) + '</div>' : figSetsHtml(no)) + '</div></div>';
+      + (short ? '<div class="fig-sets">' + escapeHtml(figSetsLine(no)) + '</div>' : figSetsHtml(no)) + '</div></div>' + (short ? '' : figPriceBoxHtml(no));
   }
 
   // -- screens, as blocks that are only redrawn when they change --
@@ -11775,7 +11806,7 @@
       + '<div class="item-name">' + escapeHtml(p.name || p.itemNo) + '</div>'
       + '<div class="item-color">' + escapeHtml([isRealColorName(color) ? color : "", benchPlaces(p), alone > 0 ? sortMoney(alone) + " alone" : ""].filter(Boolean).join(" · ")) + '</div>'
       + (f.loading || f.waiting ? '<div class="placed-hint">Looking up its figs…</div>' : f.error ? '<div class="placed-hint">Couldn’t look up its figs.</div>'
-        : best ? '<div class="fig-best"><b>' + escapeHtml(best.no) + '</b> ' + escapeHtml(best.name) + ' · <b>' + sortMoney(best.price.sold) + '</b>' + (best.price.n < FIG_THIN_SALES ? ' (few sales)' : '') + '</div>' + (best.sets.length ? '<div class="fig-hint">' + escapeHtml(sortSetLabel(best.sets[0])) + ' is missing it</div>' : '')
+        : best ? '<div class="fig-best"><b>' + escapeHtml(best.no) + '</b> ' + escapeHtml(best.name) + ' · <b>' + sortMoney(benchSell(best)) + '</b>' + (figTarget(best.no) ? ' (your price)' : best.price.n < FIG_THIN_SALES ? ' (few sales)' : '') + '</div>' + (best.sets.length ? '<div class="fig-hint">' + escapeHtml(sortSetLabel(best.sets[0])) + ' is missing it</div>' : '')
         : '<div class="placed-hint">' + (f.total ? 'No used sales for its figs.' : 'Not in any fig on BrickLink.') + '</div>')
       + (figBenchOpen ? [] : benchDamaged(p)).map(function (x) { return figDamageNote((q > 1 ? "One copy: " : "") + damageSentence(x.d)); }).join("")
       + (pulled.length ? '<div class="placed-hint">On the pull list for ' + escapeHtml(pulled.join(", ")) + '</div>' : '')
@@ -11796,7 +11827,7 @@
     }
     if (!keys.length) return typed.length ? out : [["empty", '<div class="state-block">Scan loose torsos in BrickScan, export the CSV and load it above. Each one shows the figs it could make and what they sell for. Or type a fig’s number to check just that one.</div>']];
     if (typed.length) out.push(["loose", '<div class="fig-bin">Loose pieces</div>']);
-    keys.forEach(function (k) { var b = benchBest(k); score[k] = b ? b.price.sold : 0; });
+    keys.forEach(function (k) { var b = benchBest(k); score[k] = b ? benchSell(b) : 0; });
     keys.sort(function (a, b) {
       var x = figBench.pieces[a], y = figBench.pieces[b];
       return figBenchSort === "newest" ? (y.at || 0) - (x.at || 0) : figBenchSort === "place" ? benchPlaces(x).localeCompare(benchPlaces(y), undefined, { numeric: true }) : score[b] - score[a];
@@ -11893,7 +11924,8 @@
     blocks.forEach(function (b, i) {
       var el = old[b[0]];
       delete old[b[0]];
-      if (!el || el._html !== b[1]) {
+      var typing = el && el.contains(document.activeElement) && document.activeElement.hasAttribute("data-mine"); // redrawn once the price is in
+      if (!el || (el._html !== b[1] && !typing)) {
         var fresh = document.createElement("div");
         fresh._id = b[0]; fresh._html = b[1]; fresh.innerHTML = b[1];
         wireThumbLinks(fresh);
@@ -12018,7 +12050,8 @@
   function handleFigs(ev) {
     var t = ev.target;
     if (ev.type === "change") {
-      if (t.hasAttribute("data-fgcopy") && figBenchReady) {
+      if (t.hasAttribute("data-figprice")) { if (sortSettings) { setFigTarget(t.getAttribute("data-figprice"), t.value); redrawFigsSoon(); } }
+      else if (t.hasAttribute("data-fgcopy") && figBenchReady) {
         var ids = t.getAttribute("data-check").split(">"), cc = figCheck(ids[0], ids[1], true);
         if (!cc.copy) cc.copy = {};
         cc.copy[t.getAttribute("data-key")] = t.value;
@@ -12031,6 +12064,8 @@
       }
       return;
     }
+    var pb = t.closest("button[data-figprice]");
+    if (pb) { if (sortSettings) { setFigTarget(pb.getAttribute("data-figprice"), pb.getAttribute("data-price")); redrawFigs(); } return; }
     t = t.closest("[data-fg]");
     if (!t) return;
     var act = t.getAttribute("data-fg"), key = t.getAttribute("data-key"), id = t.getAttribute("data-check");
@@ -12106,6 +12141,8 @@
     handleFigs(ev); handlePlacedBuild(ev);
   });
   figsView.addEventListener("change", handleFigs);
+  figsView.addEventListener("focusout", function (ev) { if (ev.target.hasAttribute("data-mine")) redrawFigsSoon(); });
+  figsView.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && ev.target.hasAttribute("data-mine")) ev.target.blur(); });
   figsView.addEventListener("keydown", function (ev) { if ((ev.key === "Enter" || ev.key === " ") && ev.target.getAttribute("data-fg") === "open") { ev.preventDefault(); handleFigs(ev); } });
 
   // ---- Set/Fig Lookup ----
@@ -14182,6 +14219,7 @@
       Object.keys(SORT_DEFAULTS).forEach(function (k) {
         sortSettings[k] = typeof saved[k] === "number" ? saved[k] : SORT_DEFAULTS[k];
       });
+      sortSettings.figTargets = saved.figTargets && typeof saved.figTargets === "object" && !Array.isArray(saved.figTargets) ? saved.figTargets : {};
       list.forEach(function (e) { if (e.priceCut === "cut") queueSortPrices(e); });
     }).catch(function (err) {
       // Never fall back to an empty list here: the next save would then
@@ -14262,7 +14300,44 @@
     }).catch(function (err) {
       sortSaveStatus = "Couldn’t save settings: " + err.message;
       updateSortSaveStatus();
+      if (currentView === "figs") window.alert("Couldn’t save your price: " + err.message);
     });
+  }
+
+  // ---- Suggested and target prices ----
+  //
+  // Suggested: halfway between what it has been selling for (6-month used average) and the average of the 25 cheapest US
+  // listings, or whichever of the two is known. A price typed in replaces the market price in the numbers: a set's is on its
+  // entry (e.target), a fig's is by number (sortSettings.figTargets), so the Figs page and every set share it.
+  function toPrice(v) { var n = Math.round(parseFloat(v) * 100) / 100; return n > 0 ? n : null; }
+  function suggestPrice(sold, low) { return toPrice(sold > 0 && low > 0 ? (sold + low) / 2 : sold > 0 ? sold : low) || 0; }
+  function figTarget(no) { return (sortSettings && sortSettings.figTargets && sortSettings.figTargets[no]) || 0; }
+  function setFigTarget(no, v) {
+    if (toPrice(v)) sortSettings.figTargets[no] = toPrice(v); else delete sortSettings.figTargets[no];
+    saveSortSettings();
+  }
+  // attr: what marks the input (its value is read on change) and the button (data-price holds what it sets).
+  function priceBoxHtml(title, suggested, lines, mine, attr) {
+    return '<div class="price-box"><div class="price-box-text"><b>' + title + (suggested > 0 ? ': ' + sortMoney(suggested) : '') + '</b>'
+      + lines.filter(Boolean).map(function (l) { return '<div>' + l + '</div>'; }).join("") + '</div>'
+      + '<div class="price-box-row"><label' + (mine > 0 ? ' class="on"' : '') + '>Your $<input type="number" aria-label="Your price" inputmode="decimal" min="0" step="0.01" data-mine ' + attr + ' value="' + (mine > 0 ? mine : '') + '"></label>'
+      + (mine > 0 ? '<button type="button" class="reset-btn sort-tint-red" data-price="" ' + attr + '>Clear</button>'
+        : '<button type="button" class="reset-btn sort-tint-green" data-price="' + (suggested || '') + '" ' + attr + (suggested > 0 ? '' : ' disabled') + '>' + (suggested > 0 ? 'Use ' + sortMoney(suggested) : 'None yet') + '</button>') + '</div></div>';
+  }
+  function priceFromText(sold, n, low) {
+    return [sold > 0 ? "Sold avg " + sortMoney(sold) + (n > 0 ? " (" + n + ")" : "") : "No used sales", low > 0 ? "cheapest listed avg " + sortMoney(low) : ""].filter(Boolean).join(" · ");
+  }
+  // The price for this copy, sold the way its card is going (complete or as-is).
+  function setPriceBoxHtml(e) {
+    if (e.collected || e.decision === "part" || e.decision === "combine" || e.decision === "keep" || e.status !== "ready") return "";
+    var market = suggestPrice(e.setSoldAvg, e.setLow25) || e.setStockAvg || 0;
+    var a = analyzeSortEntry(e, sortSettings), x = analyzeSortEntry(Object.assign({}, e, { target: null, setSoldAvg: market }), sortSettings);
+    var whole = a.setOn === "complete", cost = whole ? a.routes[0].cost : 0;
+    return priceBoxHtml("Suggested, " + (whole ? "sold complete" : "sold as-is"), market > 0 ? toPrice(whole ? x.parts.completeValue : x.parts.asIsValue) : 0, [
+      priceFromText(e.setSoldAvg, e.setSoldCount, e.setLow25) + (market > 0 ? ", adjusted for this copy" : ""),
+      e.setLow25 === undefined && !e.needsBL ? "Refresh prices to count current listings too." : "",
+      e.target > 0 ? "Your price is used for Value, Profit and ROI" + (cost > 0 ? ", less " + sortMoney(cost) + " to buy what’s missing" : "") + "." : "",
+    ], e.target, 'data-setprice="' + escapeHtml(e.id) + '"');
   }
 
   // ---- Analysis ----
@@ -14385,7 +14460,7 @@
       ownedWeightG += have * (fa.weightG || 0);
       ownedCount += have;
       // Sold singly, a fig is never worth less than its parts by weight.
-      partOutFigs += have * Math.max(unit * cf, lb(fa.weightG || 0) * st.figRate);
+      partOutFigs += have * Math.max((figTarget(fa.itemNo) || unit) * cf, lb(fa.weightG || 0) * st.figRate); // your price only counts for figs sold singly
       if (miss) {
         missingCount += miss;
         missingValue += miss * unit;
@@ -14425,8 +14500,15 @@
     var fullNet = completeValue - missingBuy - partsCost - manualCost;
     var toBuy = missingCount > 0 || !!partsBuy;
     var buyMissing = toBuy && fullNet > asIsNet;
+    // Your own price stands in for whichever way the set is being sold; that way stays put, however low the price.
+    var completeWas = completeValue, asIsWas = asIsNet, target = !e.collected && e.target > 0 ? e.target : 0;
+    var setOn = e.decision === "set" ? "complete" : e.decision === "asis" ? "asis" : !toBuy || buyMissing ? "complete" : "asis";
+    if (target) {
+      if (setOn === "complete") { completeValue = target; fullNet = target - missingBuy - partsCost - manualCost; } else asIsNet = target;
+      buyMissing = toBuy && setOn === "complete";
+    }
     var setRoute;
-    if (!toBuy || buyMissing) {
+    if (target ? setOn === "complete" : !toBuy || buyMissing) {
       setRoute = {
         key: "set", variant: "complete", label: "Sell complete",
         value: completeValue, cost: (buyMissing ? missingBuy + partsCost : 0) + manualCost,
@@ -14493,7 +14575,7 @@
     var noPrefBest = partRoute.score > leanSetScore ? partRoute : setRoute;
     var plainBest = routes.reduce(function (top, r) { return r.profit > top.profit ? r : top; }, routes[0]);
 
-    var hasData = setValue > 0 || figs.some(function (f) { return sortFigUnitValue(f) > 0; });
+    var hasData = target > 0 || setValue > 0 || figs.some(function (f) { return sortFigUnitValue(f) > 0; });
     // Short warnings only; the reasoning behind the pick is in sortWhyHtml.
     var flags = [];
     if (e.status === "ready" && !hasData) flags.push("No price data yet");
@@ -14507,8 +14589,9 @@
       routes: routes, best: best, paid: paid, paidKnown: paidKnown, now: nowCase, complete: completeCase,
       profit: best.profit, roi: paidKnown && paid > 0 ? best.profit / paid : null,
       value: best.net,
+      target: target, setOn: setOn,
       flags: flags, hasData: hasData, demandTip: demandTip, preferTip: preferTip, buyMissing: buyMissing,
-      parts: { setValue: setValue, figsAll: figsAll, brickFull: brickFull, brickAdj: brickAdj, qualityF: qualityF, premium: premium,
+      parts: { completeValue: completeWas, asIsValue: asIsWas, setValue: setValue, figsAll: figsAll, brickFull: brickFull, brickAdj: brickAdj, qualityF: qualityF, premium: premium,
         ownedValue: ownedValue, ownedCount: ownedCount, ownUsed: ownLiveUsed + ownFreeUsed, manualCost: manualCost, partsPieces: partsBuy ? partsBuy.pieces : 0, partsCost: partsCost, partsValue: partsValue,
         buyWords: [missingCount ? missingCount + (missingCount === 1 ? " fig" : " figs") : "", partsBuy ? partsBuy.pieces + (partsBuy.pieces === 1 ? " part" : " parts") : ""].filter(Boolean).join(" + "), missingCount: missingCount, missingBuy: missingBuy, missingValue: missingValue, remainderG: remainderG, generalG: generalG, figPartsG: figPartsG, bulkParts: bulkParts },
     };
@@ -15397,6 +15480,8 @@
       tasks.push(function () {
         return sortPriceFetch("SET", e.setNo, "stock").then(function (p) {
           e.setStockAvg = Number(p.avgPrice) || 0;
+          var asks = (p.listings || []).map(function (l) { return Number(l.unitPrice); }).filter(function (n) { return n > 0; });
+          e.setLow25 = asks.length ? asks.reduce(function (a, b) { return a + b; }, 0) / asks.length : 0;
           e.setStockQty = p.totalQuantity || 0;
         }).catch(function () { warnings++; }).then(tick);
       });
@@ -15793,6 +15878,7 @@
       + '<div class="sort-tiles">' + sortTileOrder(shown).filter(function (k) { return k !== key; }).map(function (k) {
         return '<div class="sort-tile"><div class="sort-tile-label">' + metrics[k].label + '</div><div class="sort-tile-val ' + metrics[k].cls + '">' + metrics[k].text + '</div></div>';
       }).join("") + '</div>'
+      + setPriceBoxHtml(e)
       + (e.collected ? '' : sortWhyHtml(e, a) + sortComboHtml(e))
       + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown))
       + sortComingHtml(e)
@@ -16086,6 +16172,8 @@
     } else if (a.demandTip) {
       var d = a.demandTip;
       reason = "Demand favors it (set " + (d.setDem === null ? "unknown" : Math.round(d.setDem)) + " vs. fig rarity " + (d.figDem === null ? "unknown" : Math.round(d.figDem)) + "); on profit alone it would be " + d.plain.label + ".";
+    } else if (a.target) {
+      reason = "At your price of " + money(a.target) + ", " + setR.label.toLowerCase() + " earns " + amt(setR) + " against " + amt(partR) + " for parting out.";
     } else if (best.key === "set" && p.buyWords && best.variant === "complete") {
       reason = "Completing costs " + money(p.missingBuy + p.partsCost + p.manualCost) + " (" + p.buyWords + " to buy" + (p.manualCost > 0 ? " + manual" : "") + ") and adds " + money(p.missingValue + p.partsValue) + " in value — " + money(a.complete.net - a.now.net) + " more than selling as-is.";
     } else if (best.key === "set" && p.buyWords) {
@@ -16417,6 +16505,7 @@
       stats = '<div class="sort-figstats">'
         + sortStatTile('Sold avg', f.soldAvg > 0 ? sortMoney(f.soldAvg) : '—', f.soldAvg > 0 ? '' : 'no sales')
         + sortStatTile(f.stockAvg25 > 0 ? (f.stockN > 0 ? 'Low-' + f.stockN + ' avg' : 'Low avg') : 'Cheapest', f.stockAvg25 > 0 ? sortMoney(f.stockAvg25) : (f.stockMin > 0 ? sortMoney(f.stockMin) : '—'), 'to buy')
+        + sortStatTile('Suggested', sortMoney(suggestPrice(f.soldAvg, f.stockAvg25) || unit), 'to sell')
         + sortStatTile('Sold, 6 mo', String(sortFigSold(f)), f.stockQty > 0 ? f.stockQty + ' listed' : '')
         + (sortFigRarity(f) !== null
           ? sortStatTile('Rarity', String(Math.round(sortFigRarity(f))), Math.max(1, new Date().getFullYear() - f.yearReleased) + 'y · ' + f.setCount + ' set' + (f.setCount === 1 ? '' : 's'))
@@ -16441,6 +16530,8 @@
       + '<div class="sort-checks">' + sortFigChecksHtml(f0) + '</div>'
       + '<label class="sort-fig-buy" title="Your own cost to buy one of these, if you found a listing; it replaces the estimate">Buy $ '
       + '<input type="number" inputmode="decimal" min="0" step="0.01" data-fig="' + escapeHtml(f0.itemNo) + '" data-figf="buyCost" placeholder="est. ' + sortMoney(sortFigBuyEstimate(f0)).replace("$", "") + '" value="' + (f0.buyCost > 0 ? escapeHtml(f0.buyCost) : '') + '"></label>'
+      + (f.rb ? '' : '<label class="sort-fig-buy sort-fig-sell" title="Your price for one in good shape, sold by itself. Also used on the Figs page.">Sell $ '
+        + '<input type="number" inputmode="decimal" min="0" step="0.01" data-figprice="' + escapeHtml(f.itemNo) + '" placeholder="' + (unit > 0 || f.stockAvg25 > 0 ? 'sug. ' + (suggestPrice(f.soldAvg, f.stockAvg25) || unit).toFixed(2) : '') + '" value="' + (figTarget(f.itemNo) || '') + '"></label>')
       + '<select class="sort-fig-cond" data-fig="' + escapeHtml(f0.itemNo) + '" data-figf="cond" aria-label="Condition">'
       + '<option value="good"' + (f0.cond === "good" ? ' selected' : '') + '>Good</option>'
       + '<option value="fair"' + (f0.cond === "fair" ? ' selected' : '') + '>Fair</option>'
@@ -16553,7 +16644,10 @@
     var card = sortListView.querySelector('.sort-card[data-id="' + id + '"]');
     if (!e || !card) return;
     var head = card.querySelector(".sort-head-body");
+    var typing = head && head.contains(document.activeElement) && document.activeElement.hasAttribute("data-mine") ? document.activeElement.value : null;
     if (head) { head.innerHTML = sortHeadBodyHtml(e); wireThumbLinks(head); fitSortIcons(card); }
+    var mine = typing !== null && head.querySelector("[data-mine]"); // a price half typed when other prices land
+    if (mine) { mine.value = typing; mine.focus({ preventScroll: true }); }
     // Other copies of the same set may now (no longer) pair with this one.
     (sortList || []).forEach(function (x) {
       if (x === e || x.setNo !== e.setNo) return;
@@ -16704,7 +16798,7 @@
   function sortComboApply(ms, target) {
     var st = sortSettings, rank = { good: 0, fair: 1, poor: 2 };
     var clones = ms.map(function (m) {
-      var c = Object.assign({}, m);
+      var c = Object.assign({}, m, { target: null }); // a typed price was for the copy as it was
       c.figs = (m.figs || []).map(function (f) { return Object.assign({}, f); });
       return c;
     });
@@ -16761,7 +16855,7 @@
       return { entry: ms[i], clone: c, a: a };
     });
     var after = items.reduce(function (n, it) { return n + it.a.best.net; }, 0);
-    var befores = ms.map(function (m) { return analyzeSortEntry(m, st); });
+    var befores = ms.map(function (m) { return analyzeSortEntry(Object.assign({}, m, { target: null }), st); });
     var baseline = befores.reduce(function (n, b) { return n + b.best.net; }, 0);
     // What's left to buy (figs, plus a manual) for the copies that would be
     // sold complete — trading the same figs around only helps if this drops.
@@ -17068,7 +17162,7 @@
           }
         });
         if (!incomplete && e.status === "ready") {
-          plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.now.net + a.parts.missingValue, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
+          plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.target || a.now.net + a.parts.missingValue, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
         } else {
           plan.waiting++;
         }
@@ -17078,7 +17172,7 @@
           var have = sortClamp(f.have || 0, 0, f.qty || 1);
           if (!have) return;
           var fa = sortFigActive(f);
-          listed.push({ rb: !!f.rb, itemNo: fa.itemNo, name: fa.name || "", qty: have, cond: f.cond || "good", unit: sortFigUnit(f), value: sortFigUnit(f) * sortCondFactor(f.cond, sortSettings), dmg: figDamagedCopies(f) });
+          listed.push({ rb: !!f.rb, itemNo: fa.itemNo, name: fa.name || "", qty: have, cond: f.cond || "good", unit: figTarget(fa.itemNo) || sortFigUnit(f), value: (figTarget(fa.itemNo) || sortFigUnit(f)) * sortCondFactor(f.cond, sortSettings), dmg: figDamagedCopies(f) });
         });
         plan.bulk.push({
           id: e.id, label: label, name: e.name || "", figs: listed,
@@ -17558,7 +17652,7 @@
     return {
       id: e.id, label: sortSetLabel(e), setNo: e.setNo, name: e.name || "",
       value: asis ? a.now.net : a.complete.net,
-      listPrice: asis ? a.now.net : a.now.net + a.parts.missingValue,
+      listPrice: asis ? a.now.net : a.target || a.now.net + a.parts.missingValue,
       complete: asis ? false : sortNum(src.completeness) >= 100,
       desc: sortSetDescription(src), paid: a.paidKnown ? a.paid : null, asis: asis ? missing : 0, from: (src._from && src._from.length) ? src._from : src.tradedFrom,
     };
@@ -18581,6 +18675,14 @@
       var card = el.closest(".sort-card");
       var e = card && sortFindEntry(card.getAttribute("data-id"));
       if (!e) return;
+      if (el.hasAttribute("data-setprice")) { setSetTarget(e, el.value); return; }
+      if (el.hasAttribute("data-figprice")) {
+        var figNo = el.getAttribute("data-figprice");
+        setFigTarget(figNo, el.value);
+        el.value = figTarget(figNo) || "";
+        sortList.forEach(function (x) { if ((x.figs || []).some(function (f) { return sortFigVariants(f).some(function (v) { return v.itemNo === figNo; }); })) patchSortCard(x.id, x !== e); });
+        return;
+      }
       var field = el.getAttribute("data-sortf");
       if (field === "original") {
         // A set from your childhood: the card gets a blue tint.
@@ -18652,6 +18754,16 @@
       else patchSortCard(e.id);
     });
   }
+
+  function setSetTarget(e, v) {
+    e.target = toPrice(v);
+    saveSortList();
+    setTimeout(function () { patchSortCard(e.id); }, 150); // a button tapped straight after typing still gets its tap
+  }
+  sortListView.addEventListener("click", function (ev) {
+    var b = ev.target.closest("button[data-setprice]"), e = b && sortFindEntry(b.getAttribute("data-setprice"));
+    if (e) setSetTarget(e, b.getAttribute("data-price"));
+  });
 
   function goToSetFigLookup() {
     currentView = "set-fig-lookup";
