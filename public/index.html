@@ -907,10 +907,16 @@
   .sort-pp-controls { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .sort-pp-controls .manage-inventory-search { flex: 1; min-width: 0; width: auto; margin-top: 0; }
   .sort-pp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .sort-pp-row .inventory-price-guide-block { padding: 0 10px 6px; border-top: 1px solid var(--border); box-sizing: border-box; }
+  .sort-pp-row .price-guide-header-row { margin-top: 4px; }
+  span.item-avg-cost { display: block; }
+  .item-avg-cost:empty { display: none; }
+  .part-cost .sort-group-t b { color: var(--accent); }
+  .part-cost .reset-btn { width: 100%; height: 38px; margin-top: 8px; box-sizing: border-box; font-size: 13px; font-weight: 600; }
   .sort-pp-note { margin-top: 8px; font-size: 12.5px; color: var(--success); font-weight: 600; }
   .sort-pp-note:empty { display: none; }
   .sort-pp-group { margin-top: 12px; padding: 4px 2px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
-  .sort-pp-row { display: flex; align-items: stretch; gap: 8px; margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  .sort-pp-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
   .sort-pp-row.done { background: var(--success-bg); border-color: var(--success); }
   .sort-pp-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 8px 4px 8px 8px; border: 0; background: none; font-family: inherit; color: inherit; text-align: left; cursor: pointer; }
   .sort-pp-main .item-thumb { flex: none; width: 46px; height: 46px; }
@@ -5968,6 +5974,159 @@
       + '<button type="button" class="price-guide-collapse-btn" data-key="' + escapeHtml(row.key) + '">▴ Collapse</button>'
       + '</div>';
   }
+
+  // ---- What parts cost (parts picker and Wanted list) ----
+  // A price is the average of the 25 cheapest US listings, new and used together, the same as the line on Search.
+  // Each takes two BrickLink calls, so they're only fetched when asked for (opening a row's listings, or the
+  // button that prices the whole list) and then remembered on this device; after 14 days they count as due again.
+  var PART_PRICES_KEY = "part-prices-v1", PART_PRICE_FRESH = 14 * 24 * 60 * 60 * 1000;
+  var partPrices = null, partPriceBusy = {}, partPriceOpen = {}, partPriceRun = null, partPriceNote = "", partPricesTimer = null;
+  function partPriceRow(key) { // "PART:3001:5", as on the Wanted list
+    var a = key.indexOf(":"), b = key.lastIndexOf(":");
+    return { key: key, type: key.slice(0, a), itemNo: key.slice(a + 1, b), colorId: Number(key.slice(b + 1)) || 0, priceExpanded: !!partPriceOpen[key] };
+  }
+  function partPricesStore() {
+    if (!partPrices) {
+      try { partPrices = JSON.parse(window.localStorage.getItem(PART_PRICES_KEY) || "{}") || {}; } catch (err) { partPrices = {}; }
+      Object.keys(partPrices).forEach(function (k) { if (Date.now() - partPrices[k].at > 90 * 24 * 60 * 60 * 1000) delete partPrices[k]; });
+    }
+    return partPrices;
+  }
+  function savePartPrices() {
+    clearTimeout(partPricesTimer);
+    partPricesTimer = setTimeout(function () {
+      try { window.localStorage.setItem(PART_PRICES_KEY, JSON.stringify(partPrices)); } catch (err) { /* not remembered */ }
+    }, 400);
+  }
+  function loadPartPrice(key) {
+    if (partPriceBusy[key]) return partPriceBusy[key];
+    var row = partPriceRow(key), failed = null;
+    return (partPriceBusy[key] = Promise.all(["N", "U"].map(function (cond) {
+      return fetchJSON("/api/price-guide?type=" + encodeURIComponent(row.type) + "&no=" + encodeURIComponent(row.itemNo) + "&condition=" + cond
+        + (row.colorId ? "&color=" + row.colorId : "")).then(function (data) {
+        priceGuideCache[priceGuideKey(row, cond)] = { loading: false, data: data, error: null };
+      }).catch(function (err) {
+        failed = err;
+        var had = priceGuideCache[priceGuideKey(row, cond)];
+        if (partPriceOpen[key] && !(had && had.data)) priceGuideCache[priceGuideKey(row, cond)] = { loading: false, data: null, error: err.message || String(err) };
+      });
+    })).then(function () {
+      delete partPriceBusy[key];
+      if (!failed) {
+        var list = cheapestListings(row);
+        partPricesStore()[key] = { at: Date.now(), n: list.length, c: list.length ? list[0].currencyCode : "USD",
+          avg: list.length ? list.reduce(function (t, l) { return t + Number(l.unitPrice); }, 0) / list.length : 0 };
+        savePartPrices();
+      }
+      patchPartPrice(key);
+      if (failed) throw failed;
+    }));
+  }
+  function partCostText(key, qty) {
+    var p = partPricesStore()[key];
+    if (!p) return "";
+    if (!p.n) return "No US listings right now";
+    return "~" + (p.avg < 0.1 ? formatCurrency(1, p.c).replace("1.00", p.avg.toFixed(3)) : formatCurrency(p.avg, p.c)) + " each" + (qty > 1 ? " · " + formatCurrency(p.avg * qty, p.c) + " for " + qty : "") + (p.n < 25 ? " · only " + p.n + " US listing" + (p.n === 1 ? "" : "s") : "");
+  }
+  function partCostHtml(key, qty) { return '<span class="item-avg-cost" data-partcost="' + escapeHtml(key) + '" data-qty="' + qty + '">' + escapeHtml(partCostText(key, qty)) + '</span>'; }
+  function partPriceInner(key) {
+    var row = partPriceRow(key);
+    return '<div class="price-guide-header-row">' + viewOnBricklinkLinkHtml(row)
+      + '<button type="button" class="price-guide-toggle-btn" data-key="' + escapeHtml(key) + '" aria-expanded="' + row.priceExpanded + '">' + (row.priceExpanded ? "▾" : "▸") + ' See active US listings</button></div>'
+      + renderPriceGuidePanel(row, true);
+  }
+  function partPriceHtml(key) { return '<div class="inventory-price-guide-block" data-partprice="' + escapeHtml(key) + '">' + partPriceInner(key) + '</div>'; }
+  function partPriceView() { return currentView === "wanted-list" ? wantedListView : currentView === "sort-list" ? sortListView : null; }
+  // In place, so a box being typed in keeps its focus and the page doesn't move.
+  function patchPartPrice(key) {
+    var view = partPriceView();
+    if (!view) return;
+    view.querySelectorAll("[data-partprice], [data-partcost]").forEach(function (el) {
+      if (el.getAttribute("data-partprice") === key) el.innerHTML = partPriceInner(key);
+      if (el.getAttribute("data-partcost") === key) el.textContent = partCostText(key, Number(el.getAttribute("data-qty")) || 0);
+    });
+    patchPartCostBox();
+  }
+  // The list on screen: everything on the Wanted list, or what a set still misses and isn't on order.
+  function partCostItems() {
+    if (currentView === "wanted-list") return wantedListBankEntries().map(function (r) { return { key: r.key, qty: r.entry.quantity }; });
+    var e = sortPartsOpenId && sortFindEntry(sortPartsOpenId), c = e && sortPartsCache[e.setNo];
+    if (!c || !c.parts) return [];
+    return sortPartsMissing(e, c.parts).lots.map(function (x) {
+      return { key: "PART:" + x.p.key, qty: x.miss - Math.min(x.miss, (e.partsOrdered || {})[x.p.key] || 0) };
+    }).filter(function (x) { return x.qty > 0; });
+  }
+  function partCostDue(items) {
+    return items.filter(function (x) { var p = partPricesStore()[x.key]; return !p || Date.now() - p.at > PART_PRICE_FRESH; });
+  }
+  function partCostBoxInner() {
+    var items = partCostItems(), sum = 0, priced = 0, none = 0, code = "USD", oldest = Infinity, wanted = currentView === "wanted-list";
+    var lots = function (n) { return n + (n === 1 ? " lot" : " lots"); };
+    items.forEach(function (x) {
+      var p = partPricesStore()[x.key];
+      if (!p) return;
+      oldest = Math.min(oldest, p.at);
+      if (!p.n) { none++; return; }
+      priced++; sum += p.avg * x.qty; code = p.c;
+    });
+    var due = partCostDue(items).length, left = items.length - priced - none;
+    return '<div class="sort-group-t"><span>' + (wanted ? 'Wanted list, rough cost' : 'Missing parts, rough cost') + '</span><b>' + (priced ? '~' + formatCurrency(sum, code) : '—') + '</b></div>'
+      + (items.length ? '<div class="sort-partsbox-sub">' + priced + ' of ' + lots(items.length) + ' priced' + (none ? ' · ' + none + ' with no US listings' : '') + (left && priced ? ' · ' + left + ' not in the total yet' : '')
+        + (oldest < Infinity ? ' · ' + (due > left ? 'oldest price ' : 'prices since ') + escapeHtml(formatDate(new Date(oldest).toISOString())) : '') + '</div>'
+        + '<div class="sort-partsbox-sub">Average of the 25 cheapest US listings × quantity, before shipping.</div>'
+        : '<div class="sort-partsbox-sub">Nothing left to buy.</div>')
+      + (partPriceNote ? '<div class="sort-partsbox-sub price-guide-stats error">' + escapeHtml(partPriceNote) + '</div>' : '')
+      + (partPriceRun ? '<button type="button" class="reset-btn" data-partrun="stop">Getting prices… ' + partPriceRun.done + ' of ' + partPriceRun.total + ' · Stop</button>'
+        : items.length ? '<button type="button" class="reset-btn' + (due ? ' sort-tint-green' : '') + '" data-partrun="' + (due ? 'due' : 'all') + '">' + (due ? 'Get prices for ' + lots(due) : 'Refresh prices') + '</button>' : '');
+  }
+  function partCostBoxHtml() { return '<div class="sort-group part-cost">' + partCostBoxInner() + '</div>'; }
+  function patchPartCostBox() {
+    var view = partPriceView(), box = view && view.querySelector(".part-cost"); // the page left behind has one too
+    if (box) box.innerHTML = partCostBoxInner();
+  }
+  function runPartPrices(all) {
+    var items = partCostItems(), keys = (all ? items : partCostDue(items)).map(function (x) { return x.key; });
+    if (partPriceRun || !keys.length) return;
+    if (keys.length > 150 && !window.confirm("Get prices for " + keys.length + " lots? That uses " + keys.length * 2 + " of BrickLink’s 5,000 requests a day." + (currentView === "sort-list" ? "\n\nTicking off the parts you have first means fewer to price." : ""))) return;
+    var run = partPriceRun = { total: keys.length, done: 0, stop: false }, failed = 0, inRow = 0, last = "";
+    partPriceNote = "";
+    patchPartCostBox();
+    runPool(keys.map(function (key) {
+      return function () {
+        if (run.stop) return Promise.resolve();
+        return loadPartPrice(key).then(function () { inRow = 0; }, function (err) {
+          failed++; last = err.message || String(err);
+          if (++inRow >= 5) run.stop = true; // BrickLink is down or the day's limit is used up
+        }).then(function () { run.done++; patchPartCostBox(); });
+      };
+    }), 3).then(function () {
+      partPriceRun = null;
+      if (failed) partPriceNote = (inRow >= 5 ? "Stopped, BrickLink isn’t answering: " : failed + " couldn’t be priced: ") + last;
+      patchPartCostBox();
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest && ev.target.closest("[data-partrun], [data-partprice] .price-guide-toggle-btn, [data-partprice] .price-guide-collapse-btn");
+    if (!t) return;
+    var act = t.getAttribute("data-partrun");
+    if (act === "stop") { if (partPriceRun) partPriceRun.stop = true; return; }
+    if (act) { runPartPrices(act === "all"); return; }
+    var block = t.closest("[data-partprice]"), key = block.getAttribute("data-partprice"), row = partPriceRow(key);
+    partPriceOpen[key] = !partPriceOpen[key];
+    if (partPriceOpen[key]) {
+      var ready = true;
+      ["N", "U"].forEach(function (cond) {
+        var k = priceGuideKey(row, cond), st = priceGuideCache[k];
+        if (st && st.data) return;
+        ready = false;
+        delete priceGuideCache[k]; // an earlier failure is tried again
+      });
+      if (!ready) loadPartPrice(key).catch(function () { /* the panel says so */ });
+    }
+    block.innerHTML = partPriceInner(key);
+    var top = block.getBoundingClientRect().top;
+    if (!partPriceOpen[key] && top < 180) window.scrollBy(0, top - 300); // closed from the bottom of a long list: stay with its part
+  });
 
   // null = show the upload screen; an array (even empty after filtering)
   // = show the review screen. Persists across navigating away and back
@@ -13270,6 +13429,7 @@
       + '</div>'
       + '<div class="item-name">' + escapeHtml(entry.name || "") + '</div>'
       + (isRealColorName(colorName) ? '<div class="item-color">' + escapeHtml(colorName) + '</div>' : '')
+      + partCostHtml(key, entry.quantity)
       + (ties ? '<div class="item-color">For ' + escapeHtml(ties.slice(0, 4).join(", ") + (ties.length > 4 ? " and " + (ties.length - 4) + " more" : "")) + '</div>' : '')
       + (sources.length ? '<div class="item-color">From: ' + escapeHtml(sources.join(", ")) + '</div>' : '')
       + (wantedUploaded(entry) ? '<div class="item-color">' + (wantedUploaded(entry) < entry.quantity ? wantedUploaded(entry) + ' of ' + entry.quantity + ' uploaded' : 'Uploaded') + (entry.upAt ? ' ' + escapeHtml(formatDate(new Date(entry.upAt).toISOString())) : '') + '</div>' : '')
@@ -13287,6 +13447,7 @@
       + '<div class="inventory-row-actions">'
       + '<button type="button" class="delete-row-btn" data-key="' + escapeHtml(key) + '">Remove</button>'
       + '</div>'
+      + partPriceHtml(key)
       + '</div>';
   }
 
@@ -13304,6 +13465,7 @@
     var totalQty = rows.reduce(function (sum, r) { return sum + r.entry.quantity; }, 0);
     wantedListView.innerHTML = ''
       + '<div class="set-fig-lookup-intro">Everything added from Search — or imported — across every lot gone through so far. Adjust quantities here if needed, then export or email the combined list to place one order.</div>'
+      + partCostBoxHtml()
       + wantedBankImportHtml(colorsMap)
       + '<div class="wanted-toolbar"><span class="wanted-count">' + rows.length + ' part' + (rows.length === 1 ? '' : 's') + '/figs · ' + totalQty + ' pieces' + (toUpload && toUpload < rows.length ? ' · ' + toUpload + ' to upload' : '') + '</span>'
       + '<select class="manage-inventory-sort-select" id="wantedSortSelect" aria-label="Sort the list">'
@@ -14506,9 +14668,11 @@
       + '<span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: p.itemNo, colorId: p.colorId, newOrUsed: "U" }) + '</span>'
       + '<span class="sort-pp-text"><span class="sort-pp-name">' + escapeHtml(p.name) + '</span>'
       + '<span class="sort-pp-sub"><span class="mono">' + escapeHtml(p.itemNo) + '</span>' + (color ? ' · ' + escapeHtml(color) : '') + sortPartsTagHtml(e, p, n) + '</span>'
+      + partCostHtml("PART:" + p.key, p.qty - n)
       + (p.qty > 1 ? itemProgressRowHtml({ n: n, of: p.qty }) : '') + '</span>'
       + '</button>'
       + '<div class="sort-pp-side">' + side + '</div>'
+      + partPriceHtml("PART:" + p.key)
       + '</div>';
   }
 
@@ -14580,6 +14744,7 @@
         : "Add " + m.addPieces + " missing to Wanted list";
     }
     if (copy) { copy.disabled = !m.lots.length; copy.textContent = "Copy missing list"; }
+    patchPartCostBox();
     return t;
   }
 
@@ -14635,6 +14800,7 @@
       + '<button type="button" class="reset-btn" id="ppCopyBtn" data-act="pp-copy"></button>'
       + '</div>'
       + '<div class="sort-pp-note" id="ppNote"></div>'
+      + partCostBoxHtml()
       + '<div id="ppList">' + (rows || '<div class="state-block">' + (sortPartsUi.filter === "left" ? 'Nothing left to find — every part is ticked.' : 'No parts match.') + '</div>') + '</div>'
       + (list.length > shownList.length ? '<button type="button" class="reset-btn sort-pp-more" data-act="pp-more">Show ' + Math.min(SORT_PARTS_PAGE, list.length - shownList.length) + ' more (' + (list.length - shownList.length) + ' left)</button>' : '');
     var t = sortPartsProgressUi(e, parts);
