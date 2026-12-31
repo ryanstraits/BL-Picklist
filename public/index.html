@@ -912,7 +912,10 @@
   span.item-avg-cost { display: block; }
   .item-avg-cost:empty { display: none; }
   .part-cost .sort-group-t b { color: var(--accent); }
-  .part-cost .reset-btn { width: 100%; height: 38px; margin-top: 8px; box-sizing: border-box; font-size: 13px; font-weight: 600; }
+  .set-parts-cost .sort-breakdown-line { margin-top: 6px; border-bottom: 0; }
+  .set-parts-cost .sort-breakdown-line b, .sort-compact-info [data-setpartsline] b { color: var(--accent); }
+  .set-parts-cost:empty, .sort-compact-info [data-setpartsline]:empty { display: none; }
+  .part-cost .reset-btn, .set-parts-cost .reset-btn { width: 100%; height: 38px; margin-top: 8px; box-sizing: border-box; font-size: 13px; font-weight: 600; }
   .sort-pp-note { margin-top: 8px; font-size: 12.5px; color: var(--success); font-weight: 600; }
   .sort-pp-note:empty { display: none; }
   .sort-pp-group { margin-top: 12px; padding: 4px 2px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); }
@@ -5980,7 +5983,7 @@
   // Each takes two BrickLink calls, so they're only fetched when asked for (opening a row's listings, or the
   // button that prices the whole list) and then remembered on this device; after 14 days they count as due again.
   var PART_PRICES_KEY = "part-prices-v1", PART_PRICE_FRESH = 14 * 24 * 60 * 60 * 1000;
-  var partPrices = null, partPriceBusy = {}, partPriceOpen = {}, partPriceRun = null, partPriceNote = "", partPricesTimer = null;
+  var partPrices = null, partPriceBusy = {}, partPriceOpen = {}, partPriceRun = null, partPriceNote = null, partPricesTimer = null;
   function partPriceRow(key) { // "PART:3001:5", as on the Wanted list
     var a = key.indexOf(":"), b = key.lastIndexOf(":");
     return { key: key, type: key.slice(0, a), itemNo: key.slice(a + 1, b), colorId: Number(key.slice(b + 1)) || 0, priceExpanded: !!partPriceOpen[key] };
@@ -6048,48 +6051,122 @@
     patchPartCostBox();
   }
   // The list on screen: everything on the Wanted list, or what a set still misses and isn't on order.
-  function partCostItems() {
+  function partCostItems(card) {
+    if (card) return setPartsItems(card) || [];
     if (currentView === "wanted-list") return wantedListBankEntries().map(function (r) { return { key: r.key, qty: r.entry.quantity }; });
-    var e = sortPartsOpenId && sortFindEntry(sortPartsOpenId), c = e && sortPartsCache[e.setNo];
-    if (!c || !c.parts) return [];
-    return sortPartsMissing(e, c.parts).lots.map(function (x) {
+    var e = sortPartsOpenId && sortFindEntry(sortPartsOpenId);
+    return (e && setPartsItems(e)) || [];
+  }
+  // A set's parts list (just numbers and quantities) is kept on this device once it's been seen, so its card can
+  // work out what's missing without loading it again. null: not seen here yet.
+  var SET_PARTS_KEY = "set-parts-v1", setPartsLists = null;
+  function setPartsStore() {
+    if (!setPartsLists) {
+      try { setPartsLists = JSON.parse(window.localStorage.getItem(SET_PARTS_KEY) || "{}") || {}; } catch (err) { setPartsLists = {}; }
+    }
+    return setPartsLists;
+  }
+  function setPartsPut(setNo, parts) {
+    if (!parts.length) return;
+    setPartsStore()[setNo] = parts.map(function (p) { return [p.key, p.qty]; });
+    try { window.localStorage.setItem(SET_PARTS_KEY, JSON.stringify(setPartsLists)); } catch (err) { /* not remembered */ }
+  }
+  function setPartsItems(e) {
+    var known = setPartsStore()[e.setNo];
+    if (!known) return null;
+    return sortPartsMissing(e, known.map(function (p) { return { key: p[0], qty: p[1] }; })).lots.map(function (x) {
       return { key: "PART:" + x.p.key, qty: x.miss - Math.min(x.miss, (e.partsOrdered || {})[x.p.key] || 0) };
     }).filter(function (x) { return x.qty > 0; });
+  }
+  // Only once a parts check is under way: before that every part would count as missing.
+  function setPartsShown(e) {
+    var info = e.partsInfo;
+    return !!(info && info.found < info.pieces && (info.found > 0 || e.partsDone));
   }
   function partCostDue(items) {
     return items.filter(function (x) { var p = partPricesStore()[x.key]; return !p || Date.now() - p.at > PART_PRICE_FRESH; });
   }
-  function partCostBoxInner() {
-    var items = partCostItems(), sum = 0, priced = 0, none = 0, code = "USD", oldest = Infinity, wanted = currentView === "wanted-list";
-    var lots = function (n) { return n + (n === 1 ? " lot" : " lots"); };
+  function partLots(n) { return n + (n === 1 ? " lot" : " lots"); }
+  function partCostSum(items) {
+    var c = { sum: 0, priced: 0, none: 0, code: "USD", oldest: Infinity, due: partCostDue(items).length };
     items.forEach(function (x) {
       var p = partPricesStore()[x.key];
       if (!p) return;
-      oldest = Math.min(oldest, p.at);
-      if (!p.n) { none++; return; }
-      priced++; sum += p.avg * x.qty; code = p.c;
+      c.oldest = Math.min(c.oldest, p.at);
+      if (!p.n) { c.none++; return; }
+      c.priced++; c.sum += p.avg * x.qty; c.code = p.c;
     });
-    var due = partCostDue(items).length, left = items.length - priced - none;
-    return '<div class="sort-group-t"><span>' + (wanted ? 'Wanted list, rough cost' : 'Missing parts, rough cost') + '</span><b>' + (priced ? '~' + formatCurrency(sum, code) : '—') + '</b></div>'
-      + (items.length ? '<div class="sort-partsbox-sub">' + priced + ' of ' + lots(items.length) + ' priced' + (none ? ' · ' + none + ' with no US listings' : '') + (left && priced ? ' · ' + left + ' not in the total yet' : '')
-        + (oldest < Infinity ? ' · ' + (due > left ? 'oldest price ' : 'prices since ') + escapeHtml(formatDate(new Date(oldest).toISOString())) : '') + '</div>'
+    c.left = items.length - c.priced - c.none;
+    c.text = c.priced ? "~" + formatCurrency(c.sum, c.code) : "—";
+    c.sub = c.priced + " of " + partLots(items.length) + " priced" + (c.none ? " · " + c.none + " with no US listings" : "") + (c.left && c.priced ? " · " + c.left + " not in the total yet" : "")
+      + (c.oldest < Infinity ? " · " + (c.due > c.left ? "oldest price " : "prices since ") + formatDate(new Date(c.oldest).toISOString()) : "");
+    return c;
+  }
+  function partNoteHtml(id) { return partPriceNote && partPriceNote.id === id ? '<div class="sort-partsbox-sub price-guide-stats error">' + escapeHtml(partPriceNote.text) + '</div>' : ''; }
+  function partRunBtnHtml() {
+    return '<button type="button" class="reset-btn" data-partrun="stop">' + (partPriceRun.total ? 'Getting prices… ' + partPriceRun.done + ' of ' + partPriceRun.total : 'Loading the parts list…') + ' · Stop</button>';
+  }
+  function partCostBoxInner() {
+    var items = partCostItems(), c = partCostSum(items);
+    return '<div class="sort-group-t"><span>' + (currentView === "wanted-list" ? 'Wanted list, rough cost' : 'Missing parts, rough cost') + '</span><b>' + c.text + '</b></div>'
+      + (items.length ? '<div class="sort-partsbox-sub">' + escapeHtml(c.sub) + '</div>'
         + '<div class="sort-partsbox-sub">Average of the 25 cheapest US listings × quantity, before shipping.</div>'
         : '<div class="sort-partsbox-sub">Nothing left to buy.</div>')
-      + (partPriceNote ? '<div class="sort-partsbox-sub price-guide-stats error">' + escapeHtml(partPriceNote) + '</div>' : '')
-      + (partPriceRun ? '<button type="button" class="reset-btn" data-partrun="stop">Getting prices… ' + partPriceRun.done + ' of ' + partPriceRun.total + ' · Stop</button>'
-        : items.length ? '<button type="button" class="reset-btn' + (due ? ' sort-tint-green' : '') + '" data-partrun="' + (due ? 'due' : 'all') + '">' + (due ? 'Get prices for ' + lots(due) : 'Refresh prices') + '</button>' : '');
+      + partNoteHtml("")
+      + (partPriceRun ? partRunBtnHtml()
+        : items.length ? '<button type="button" class="reset-btn' + (c.due ? ' sort-tint-green' : '') + '" data-partrun="' + (c.due ? 'due' : 'all') + '">' + (c.due ? 'Get prices for ' + partLots(c.due) : 'Refresh prices') + '</button>' : '');
+  }
+  // The same on a set's card, inside its Parts check box. Refreshing prices that aren't due is left to the picker.
+  function setPartsInner(e) {
+    if (!setPartsShown(e)) return "";
+    var items = setPartsItems(e), c = partCostSum(items || []);
+    if (items && !items.length) return '<div class="sort-breakdown-line"><span>Missing parts</span><b>All on order</b></div>';
+    return '<div class="sort-breakdown-line"><span>Missing parts, rough cost</span><b>' + c.text + '</b></div>'
+      + (items ? '<div class="sort-partsbox-sub">' + escapeHtml(c.sub) + '</div>' : '')
+      + partNoteHtml(e.id)
+      + (partPriceRun ? (partPriceRun.id === e.id ? partRunBtnHtml() : '')
+        : !items || c.due ? '<button type="button" class="reset-btn sort-tint-green" data-partrun="due" data-id="' + escapeHtml(e.id) + '">' + (items ? 'Get prices for ' + partLots(c.due) : 'Get prices for the missing parts') + '</button>' : '');
+  }
+  function setPartsHtml(e) { return '<div class="set-parts-cost" data-setparts="' + escapeHtml(e.id) + '">' + setPartsInner(e) + '</div>'; }
+  // A closed card only says it once there's a price; "+" means some lots aren't priced yet.
+  function setPartsLineInner(e) {
+    var items = setPartsShown(e) && setPartsItems(e), c = items && partCostSum(items);
+    return c && c.priced ? 'Missing parts <b>' + escapeHtml(c.text) + (c.left ? '+' : '') + '</b>' : '';
   }
   function partCostBoxHtml() { return '<div class="sort-group part-cost">' + partCostBoxInner() + '</div>'; }
   function patchPartCostBox() {
     var view = partPriceView(), box = view && view.querySelector(".part-cost"); // the page left behind has one too
     if (box) box.innerHTML = partCostBoxInner();
+    if (view === sortListView) view.querySelectorAll("[data-setparts], [data-setpartsline]").forEach(function (el) {
+      var line = el.hasAttribute("data-setpartsline"), e = sortFindEntry(el.getAttribute(line ? "data-setpartsline" : "data-setparts"));
+      if (e) el.innerHTML = line ? setPartsLineInner(e) : setPartsInner(e);
+    });
   }
-  function runPartPrices(all) {
-    var items = partCostItems(), keys = (all ? items : partCostDue(items)).map(function (x) { return x.key; });
-    if (partPriceRun || !keys.length) return;
+  function runPartPrices(all, card) {
+    if (partPriceRun) return;
+    if (card && !setPartsItems(card)) { // its list hasn't been seen on this device
+      var wait = partPriceRun = { id: card.id, total: 0, done: 0, stop: false };
+      partPriceNote = null;
+      patchPartCostBox();
+      fetchJSON("/api/item-subsets?type=SET&no=" + encodeURIComponent(card.setNo)).then(function (d) {
+        var parts = sortPartsFromEntries(d && d.entries);
+        if (!parts.length) throw new Error("BrickLink lists no loose parts for this set.");
+        setPartsPut(card.setNo, parts);
+      }).catch(function (err) {
+        wait.stop = true;
+        partPriceNote = { id: card.id, text: "Couldn’t load the parts list: " + (err.message || String(err)) };
+      }).then(function () {
+        partPriceRun = null;
+        if (!wait.stop) runPartPrices(false, card);
+        patchPartCostBox();
+      });
+      return;
+    }
+    var items = partCostItems(card), keys = (all ? items : partCostDue(items)).map(function (x) { return x.key; });
+    if (!keys.length) return;
     if (keys.length > 150 && !window.confirm("Get prices for " + keys.length + " lots? That uses " + keys.length * 2 + " of BrickLink’s 5,000 requests a day." + (currentView === "sort-list" ? "\n\nTicking off the parts you have first means fewer to price." : ""))) return;
-    var run = partPriceRun = { total: keys.length, done: 0, stop: false }, failed = 0, inRow = 0, last = "";
-    partPriceNote = "";
+    var run = partPriceRun = { id: card ? card.id : "", total: keys.length, done: 0, stop: false }, failed = 0, inRow = 0, last = "";
+    partPriceNote = null;
     patchPartCostBox();
     runPool(keys.map(function (key) {
       return function () {
@@ -6101,7 +6178,7 @@
       };
     }), 3).then(function () {
       partPriceRun = null;
-      if (failed) partPriceNote = (inRow >= 5 ? "Stopped, BrickLink isn’t answering: " : failed + " couldn’t be priced: ") + last;
+      if (failed) partPriceNote = { id: run.id, text: (inRow >= 5 ? "Stopped, BrickLink isn’t answering: " : failed + " couldn’t be priced: ") + last };
       patchPartCostBox();
     });
   }
@@ -6110,7 +6187,7 @@
     if (!t) return;
     var act = t.getAttribute("data-partrun");
     if (act === "stop") { if (partPriceRun) partPriceRun.stop = true; return; }
-    if (act) { runPartPrices(act === "all"); return; }
+    if (act) { runPartPrices(act === "all", t.hasAttribute("data-id") ? sortFindEntry(t.getAttribute("data-id")) : null); return; }
     var block = t.closest("[data-partprice]"), key = block.getAttribute("data-partprice"), row = partPriceRow(key);
     partPriceOpen[key] = !partPriceOpen[key];
     if (partPriceOpen[key]) {
@@ -10340,7 +10417,9 @@
     e.partsDone = false;
     fetchJSON("/api/item-subsets?type=SET&no=" + encodeURIComponent(e.setNo)).then(function (d) {
       var parts = sortPartsFromEntries(d && d.entries);
-      if (parts.length) sortPartsRemember(e, sortPartsStats(e, parts));
+      if (!parts.length) return;
+      setPartsPut(e.setNo, parts);
+      sortPartsRemember(e, sortPartsStats(e, parts));
     }).catch(function () { /* the picker recounts when it's next opened */ });
   }
   function placedCommit() {
@@ -14584,6 +14663,7 @@
     sortPartsCache[setNo] = { loading: true, parts: null, error: null };
     fetchJSON("/api/item-subsets?type=SET&no=" + encodeURIComponent(setNo)).then(function (data) {
       sortPartsCache[setNo] = { loading: false, parts: sortPartsFromEntries(data && data.entries), error: null };
+      setPartsPut(setNo, sortPartsCache[setNo].parts);
       if (sortPartsOpenId) { var e = sortFindEntry(sortPartsOpenId); if (e && e.setNo === setNo) renderSortPartsView(); }
     }).catch(function (err) {
       sortPartsCache[setNo] = { loading: false, parts: null, error: err.message || String(err) };
@@ -14637,6 +14717,7 @@
         : '<div class="sort-partsbox-sub">Not started — go through the set’s parts list.</div>')
       + '<div class="sort-partsbox-sub">Completeness <b>' + ci.overall + '%</b> (parts + figs)'
       + (ci.progress ? ' · check in progress — valued at ' + ci.parts + '% of its parts until you finish' : ci.finished ? ' · check finished ✓' : '') + '</div>'
+      + setPartsHtml(e)
       + '<button type="button" class="reset-btn sort-partsbox-btn" data-act="partsopen" data-id="' + escapeHtml(e.id) + '">'
       + (started ? 'Continue the parts check ›' : 'Open the parts picker ›') + '</button></div>';
   }
@@ -15485,6 +15566,7 @@
         var m = metrics[k];
         return '<span class="' + (k === key ? 'sort-compact-main' : '') + '">' + (k === "qt" ? "QT" : m.label) + ' <b class="' + m.cls + '">' + m.text + '</b></span>';
       }).join("")
+      + '<span data-setpartsline="' + escapeHtml(e.id) + '">' + setPartsLineInner(e) + '</span>'
       + '</span></div>';
   }
 
