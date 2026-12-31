@@ -108,6 +108,8 @@
   }
   @media (min-width: 800px) and (min-height: 500px) { :root { --ui: 1.4; } }
   @media (min-width: 1000px) and (min-height: 500px) { #app { max-width: 640px; } }
+  /* An iPad, either way up: 1.4 made its buttons too big. A laptop's main pointer is a mouse or trackpad, so it keeps it. */
+  @media (min-width: 700px) and (min-height: 500px) and (pointer: coarse) { :root { --ui: 1.25; } #app { max-width: 640px; } }
 
   header.topbar {
     position: sticky;
