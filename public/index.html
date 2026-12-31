@@ -99,6 +99,15 @@
     display: flex;
     flex-direction: column;
   }
+  /* Tablets and laptops: the whole page scaled up, since every size in here is a phone's. The height test leaves
+     out a phone turned sideways. uiZoom() reads --ui for the few places that measure the screen. */
+  @media (min-width: 700px) and (min-height: 500px) {
+    :root { --ui: 1.25; }
+    #app { zoom: var(--ui); min-height: calc(100vh / var(--ui)); }
+    .login-gate-card { zoom: var(--ui); }
+  }
+  @media (min-width: 800px) and (min-height: 500px) { :root { --ui: 1.4; } }
+  @media (min-width: 1000px) and (min-height: 500px) { #app { max-width: 640px; } }
 
   header.topbar {
     position: sticky;
@@ -2647,6 +2656,23 @@
 
 <script>
 (function () {
+  // How much the page is scaled up (1 on phones).
+  function uiZoom() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ui")) || 1; }
+  // Older Safari and Chrome measure things inside a scaled page in unscaled pixels, while scrolling uses real ones, so
+  // every "stay where you were" would be off. There, measurements are converted to real pixels.
+  (function () {
+    var probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;visibility:hidden;width:100px;height:1px;zoom:2";
+    document.body.appendChild(probe);
+    var old = Math.abs(probe.getBoundingClientRect().width - 100) < 1;
+    probe.remove();
+    if (!old) return;
+    var measure = Element.prototype.getBoundingClientRect, app = document.getElementById("app");
+    Element.prototype.getBoundingClientRect = function () {
+      var r = measure.call(this), z = app.contains(this) ? uiZoom() : 1;
+      return z === 1 ? r : new DOMRect(r.x * z, r.y * z, r.width * z, r.height * z);
+    };
+  })();
   var STORAGE_KEY = "picklist:picked-v1";
   var COLORS_CACHE_KEY = "picklist:colors-v1";
   var CATEGORIES_CACHE_KEY = "picklist:categories-v1";
@@ -4458,7 +4484,7 @@
       var orderStickyTop = document.getElementById("orderStickyTop");
       var topbarEl = document.querySelector(".topbar");
       if (orderStickyTop && topbarEl) {
-        orderStickyTop.style.top = topbarEl.getBoundingClientRect().height + "px";
+        orderStickyTop.style.top = topbarEl.getBoundingClientRect().height / uiZoom() + "px";
       }
     }
 
@@ -6213,7 +6239,7 @@
     }
     block.innerHTML = partPriceInner(key);
     var top = block.getBoundingClientRect().top;
-    if (!partPriceOpen[key] && top < 180) window.scrollBy(0, top - 300); // closed from the bottom of a long list: stay with its part
+    if (!partPriceOpen[key] && top < 180 * uiZoom()) window.scrollBy(0, top - 300 * uiZoom()); // closed from the bottom of a long list: stay with its part
   });
 
   // null = show the upload screen; an array (even empty after filtering)
@@ -15073,7 +15099,7 @@
     var card = id ? sortListView.querySelector('.sort-card[data-id="' + id + '"]') : null;
     if (!card && !id) {
       var cards = sortListView.querySelectorAll(".sort-card");
-      for (var i = 0; i < cards.length; i++) { if (cards[i].getBoundingClientRect().bottom > 170) { card = cards[i]; break; } }
+      for (var i = 0; i < cards.length; i++) { if (cards[i].getBoundingClientRect().bottom > 170 * uiZoom()) { card = cards[i]; break; } }
     }
     var anchorId = card ? card.getAttribute("data-id") : null;
     var rect0 = card ? card.getBoundingClientRect() : null;
@@ -15086,7 +15112,7 @@
     // A tall card that shrinks (Save, or "show less") while its top is scrolled
     // up out of sight would be left off-screen above: bring its top back to just
     // under the page header instead of holding it where it was.
-    var HEADER_BOTTOM = 150;
+    var HEADER_BOTTOM = 150 * uiZoom();
     if (id && rect0 && before < HEADER_BOTTOM && rect1.height < rect0.height - 20) {
       window.scrollBy(0, rect1.top - HEADER_BOTTOM);
       return;
@@ -15104,7 +15130,7 @@
     var ids = cards.map(function (c) { return c.getAttribute("data-id"); });
     var first = -1;
     ids.forEach(function (id, i) { if (first === -1 && removedIds.indexOf(id) !== -1) first = i; });
-    var top = first === -1 ? 150 : Math.max(cards[first].getBoundingClientRect().top, 150);
+    var under = 150 * uiZoom(), top = first === -1 ? under : Math.max(cards[first].getBoundingClientRect().top, under);
     var order = first === -1 ? [] : ids.slice(first + 1).concat(ids.slice(0, first).reverse());
     change();
     for (var i = 0; i < order.length; i++) {
