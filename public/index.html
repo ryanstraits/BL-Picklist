@@ -753,6 +753,7 @@
   .sort-ok, .sort-compact-info b.sort-ok { color: var(--warning); }
   .sort-bad, .sort-compact-info b.sort-bad { color: var(--danger); }
   .sort-compact-main { font-weight: 700; }
+  .reset-btn.sort-top-save { flex: none; height: 36px; padding: 0 14px; }
   .sort-caret { flex: none; width: 34px; height: 30px; padding: 0; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text); font-size: 16px; line-height: 1; cursor: pointer; }
   .sort-refresh-all { font-size: 12.5px; padding: 6px 10px; }
   .sort-figstats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; margin-top: 6px; }
@@ -1055,7 +1056,7 @@
   .price-box { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
   .price-box-text { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
   .price-box-text b { display: block; font-size: 14px; color: var(--text); }
-  .price-box-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; margin-top: 8px; }
+  .price-box-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(40%, auto); gap: 8px; margin-top: 8px; }
   .price-box-row label { display: flex; align-items: center; gap: 6px; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
   .price-box-row label.on { border-color: var(--info); color: var(--info); }
   .price-box-row input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font-family: inherit; font-size: 14px; font-weight: 600; padding: 0; }
@@ -1064,7 +1065,7 @@
   .price-box-row input, .sort-fig-buy input { appearance: textfield; -moz-appearance: textfield; }
   .price-box-row input::-webkit-inner-spin-button, .sort-fig-buy input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   .price-box-row label:focus-within { border-color: var(--info); }
-  .price-box-row .reset-btn { height: 36px; padding: 0 8px; }
+  .price-box-row .reset-btn { height: 36px; padding: 0 8px; white-space: nowrap; }
   .sort-fig-stock-link { text-decoration: underline; text-underline-offset: 2px; display: block; padding: 2px 0; border: 0; background: none; font-family: inherit; font-size: inherit; text-align: left; cursor: pointer; }
   .sort-fig-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 8px; }
   .sort-checks { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -11339,8 +11340,16 @@
     Object.keys(savedPrices).forEach(function (k) { if (Date.now() - savedPrices[k].at < BENCH_PRICE_DAYS * 86400000) benchPrices[k] = savedPrices[k]; });
   } catch (err) { /* fetched instead */ }
   function redrawFigsSoon() {
-    if (!benchRedrawTimer) benchRedrawTimer = setTimeout(function () { benchRedrawTimer = null; redrawFigs(); }, 200);
+    if (!benchRedrawTimer) benchRedrawTimer = setTimeout(function () {
+      benchRedrawTimer = null;
+      if (figPressed) redrawFigsSoon(); else redrawFigs(); // a card swapped out mid-tap would lose the tap
+    }, 200);
   }
+  var figPressed = 0; // when the press in progress on the Figs page began
+  figsView.addEventListener("pointerdown", function () { figPressed = Date.now(); });
+  ["pointerup", "pointercancel"].forEach(function (type) {
+    window.addEventListener(type, function () { var was = figPressed; if (was) setTimeout(function () { if (figPressed === was) figPressed = 0; }, 400); });
+  });
   function benchPump() {
     while (benchActive < 4 && benchQueue.length) {
       benchActive++;
@@ -16179,7 +16188,8 @@
       + (e.priceCut && !e.needsBL && e.status !== "loading" ? '<div class="sort-desc sort-needs-bl">Prices incomplete</div>' : '')
       + (e.categoryPath ? '<div class="sort-desc">' + escapeHtml(decodeHtmlEntities(e.categoryPath)) + '</div>' : '')
       + '<div class="sort-name-row' + (view && view.donor ? ' sort-dim' : '') + '"><div class="item-name">' + escapeHtml(e.name || (e.needsBL ? "(no name yet)" : "(name loading…)")) + '</div>'
-      + (sortExpanded[e.id] || (e.status === "error" && !(e.figs && e.figs.length)) ? ''
+      + (e.status === "error" && !(e.figs && e.figs.length) ? ''
+        : sortExpanded[e.id] ? '<button type="button" class="reset-btn sort-tint-green sort-top-save" data-act="toggle" data-id="' + escapeHtml(e.id) + '">Save</button>'
         : '<button type="button" class="sort-caret" data-act="open" data-id="' + escapeHtml(e.id) + '" aria-label="' + (sortOpen[e.id] ? 'Show less' : 'Show full card') + '">' + (sortOpen[e.id] ? '▴' : '▾') + '</button>')
       + '</div>'
       + (sortExpanded[e.id] ? '<button type="button" class="sort-lookup-link" data-act="lookup" data-id="' + escapeHtml(e.id) + '">Look up set ›</button>' : '')
@@ -16714,10 +16724,24 @@
   // whatever's being typed in them) alone.
   // withFigs also re-draws the minifig checklist — only done when the fig
   // list or its prices actually changed, never on an ordinary edit.
+  // Tapping the top Save leaves the field being typed in, whose change redraws the card's top: held off until the tap is
+  // through, or the button would be swapped out from under it.
+  var sortSaveTap = null; // { id, skipped, withFigs }
+  sortListView.addEventListener("pointerdown", function (ev) {
+    var b = ev.target.closest(".sort-top-save");
+    if (b) sortSaveTap = { id: b.getAttribute("data-id") };
+  });
+  ["pointerup", "pointercancel"].forEach(function (type) {
+    window.addEventListener(type, function () {
+      var tap = sortSaveTap;
+      if (tap) setTimeout(function () { if (sortSaveTap === tap) sortSaveTap = null; if (tap.skipped) patchSortCard(tap.id, tap.withFigs); }, 400);
+    });
+  });
   function patchSortCard(id, withFigs) {
     var e = sortFindEntry(id);
     var card = sortListView.querySelector('.sort-card[data-id="' + id + '"]');
     if (!e || !card) return;
+    if (sortSaveTap && sortSaveTap.id === id) { sortSaveTap.skipped = true; sortSaveTap.withFigs = sortSaveTap.withFigs || withFigs; return; }
     var head = card.querySelector(".sort-head-body");
     var typing = head && head.contains(document.activeElement) && document.activeElement.hasAttribute("data-mine") ? document.activeElement.value : null;
     if (head) { head.innerHTML = sortHeadBodyHtml(e); wireThumbLinks(head); fitSortIcons(card); }
