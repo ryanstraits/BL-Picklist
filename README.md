@@ -900,6 +900,7 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **All finished loose figs at once (Jan 2027)** — In progress has one button that sends every loose fig with all its pieces to Add Inventory for review (damage and your price included). Figs for sets are left alone.
 - **Placed-order status stays in the app (Dec 2026)** — confirmed live: BrickLink's API answers RESOURCE_NOT_FOUND to a status change on an order placed as a buyer. That refusal no longer pops up an error; the card says BrickLink still has the old status and has **Update on BrickLink**. Other failures still pop up.
 - **What a fig cost (Dec 2026)** — an in-progress fig's pieces in hand cost their share of its weight at Ryan's cost per lb (Costs & targets; $0.25 each until entered; separate from the Sets page's fig-parts $/lb, which is what they're worth). A fig for a set takes its share of the set's Paid, by its value against the complete set's. Pieces on order or to buy are added. A cost typed on the card replaces all of it.
 - **Folding In progress, piece-count colors (Dec 2026)** — For sets and Loose figs fold with a tap (remembered; going to a fig opens its part), and a fig's pieces-in-hand badge is red at none, yellow at some, green at all.

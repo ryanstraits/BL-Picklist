@@ -11025,6 +11025,27 @@
     });
     return [["Need", n.need], ["On order", n.order], ["On Wanted", n.want]].filter(function (r) { return r[1]; }).map(function (r) { return '<span>' + r[0] + ' <b>' + r[1] + '</b></span>'; }).join("");
   }
+  function figBuildDamage(id) {
+    var b = placedAssign.builds[id];
+    return (placedBuildState(id).parts || []).reduce(function (all, y) { return all.concat(damageForFig((b.damage || {})[y.p.key], y.p.key, y.p.name)); }, []);
+  }
+  // A finished loose fig becomes a row on Add Inventory and leaves In progress. The caller saves.
+  function sendFigToInventory(id) {
+    var b = placedAssign.builds[id], hurt = figBuildDamage(id);
+    if (!inventoryRows) inventoryRows = [];
+    var figRow = csvObjToInventoryRow({ ITEMTYPE: "M", ITEMID: b.figNo, COLOR: "0", COLORNAME: "", ITEMNAME: b.name, QTY: "1", CONDITION: "U", PRICE: figTarget(b.figNo) || "", REMARKS: "", DESCRIPTION: "" });
+    if (hurt.length) setRowDamage(figRow, hurt);
+    inventoryRows.unshift(figRow);
+    dropPlacedBuild(id, true);
+  }
+  function figsReadyToSell() { return Object.keys(placedAssign.builds).filter(function (id) { return !placedAssign.builds[id].setId && placedBuildState(id).done; }); }
+  function sendReadyFigs() {
+    var ids = figsReadyToSell(), many = ids.length !== 1;
+    if (!ids.length || !window.confirm("Add " + ids.length + " finished loose fig" + (many ? "s" : "") + " to Add Inventory for review?\n" + ids.map(function (id) { return placedAssign.builds[id].figNo; }).join(", ") + "\nNothing goes to BrickLink until you submit there.")) return;
+    ids.reverse().forEach(sendFigToInventory);
+    placedCommit();
+    goToInventory();
+  }
   function handlePlacedBuild(ev) {
     var t = ev.target.closest("[data-fb]"), card = t && t.closest("[data-build]");
     if (!card || !placedAssignReady) return;
@@ -11065,18 +11086,14 @@
       saveFigBench();
       dropPlacedBuild(id);
     } else if (act === "done") {
-      var hurt = (st.parts || []).reduce(function (all, y) { return all.concat(damageForFig((b.damage || {})[y.p.key], y.p.key, y.p.name)); }, []);
       if (b.setId) {
+        var hurt = figBuildDamage(id);
         if (!e) { window.alert(b.setLabel + " isn’t on your Sets or Collection list any more. Remove this fig here if you’re finished with it."); return; }
         dropPlacedBuild(id, true);
         if (placedFigArrived(e, b.figNo, 1, b.asFig) && hurt.length) { var sf = placedBuildFig(e, b); sf.dmg = sf.dmg.concat([hurt]); }
       } else {
         if (!window.confirm("Add " + b.figNo + " to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
-        if (!inventoryRows) inventoryRows = [];
-        var figRow = csvObjToInventoryRow({ ITEMTYPE: "M", ITEMID: b.figNo, COLOR: "0", COLORNAME: "", ITEMNAME: b.name, QTY: "1", CONDITION: "U", PRICE: figTarget(b.figNo) || "", REMARKS: "", DESCRIPTION: "" });
-        if (hurt.length) setRowDamage(figRow, hurt);
-        inventoryRows.unshift(figRow);
-        dropPlacedBuild(id, true);
+        sendFigToInventory(id);
         placedCommit();
         goToInventory();
         return;
@@ -12052,8 +12069,9 @@
       if (shut) return;
       (figSorts.progress === "newest" ? ready.concat(list.filter(function (id) { return ready.indexOf(id) === -1; })) : list).forEach(function (id) { out.push(["g" + id, placedBuildCardHtml(id)]); });
     };
-    var allOpen = !Object.keys(figSectionShut).length && ids.every(function (id) { return figProgressOpen[id]; });
-    out.push(["expand", '<div class="sort-list-header"><button type="button" class="reset-btn sort-refresh-all" data-fg="expandall">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button>' + figSortHtml(["newest", "roi", "profit", "value", "sold", "figno"]) + '</div><div class="placed-note">' + figTotals(rows) + '</div>']);
+    var ready = figsReadyToSell().length, allOpen = !Object.keys(figSectionShut).length && ids.every(function (id) { return figProgressOpen[id]; });
+    out.push(["expand", '<div class="sort-list-header"><button type="button" class="reset-btn sort-refresh-all" data-fg="expandall">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button>' + figSortHtml(["newest", "roi", "profit", "value", "sold", "figno"]) + '</div><div class="placed-note">' + figTotals(rows) + '</div>'
+      + (ready ? '<button type="button" class="reset-btn placed-btn placed-wide sort-tint-green" data-fg="sendready">Add ' + ready + ' finished loose fig' + (ready === 1 ? '' : 's') + ' to Add Inventory…</button>' : '')]);
     part("sets", "For sets", ids.filter(function (id) { return placedAssign.builds[id].setId; }));
     part("loose", "Loose figs", ids.filter(function (id) { return !placedAssign.builds[id].setId; }));
     return out;
@@ -12236,6 +12254,7 @@
       renderFigsShell(); window.scrollTo(0, 0); return;
     }
     if (act === "close") { figBenchOpen = null; renderFigsShell(); window.scrollTo(0, placedListScrollY); return; }
+    if (act === "sendready") { sendReadyFigs(); return; }
     if (act === "section") {
       var sec = t.getAttribute("data-v");
       if (figSectionShut[sec]) delete figSectionShut[sec]; else figSectionShut[sec] = true;
