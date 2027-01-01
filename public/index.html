@@ -1141,6 +1141,10 @@
   .sort-out-row { padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
   .sort-out-main { display: flex; justify-content: space-between; gap: 10px; }
   .sort-out-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  #sortOutputs .sort-bulk-bar { margin-top: 10px; color: var(--text); }
+  .sort-bulk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sort-bulk-row > div { min-width: 0; }
+  .sort-bulk-row > button { flex: none; }
   .sort-out-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .sort-out-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
   .sort-settings { margin-top: 12px; }
@@ -11043,6 +11047,43 @@
     dropPlacedBuild(id, true);
     if (placedFigArrived(e, b.figNo, 1, b.asFig) && hurt.length) { var sf = placedBuildFig(e, b); sf.dmg = sf.dmg.concat([hurt]); }
   }
+  // What was spent on a fig's pieces: the cost typed on its card, else what its ordered pieces came to. Orders not read
+  // yet are fetched first. Resolves to { build id: amount }.
+  function figBuildsSpent(ids) {
+    var mine = Object.keys(placedAssign.items).filter(function (k) { return ids.indexOf(placedAssign.items[k].buildId) !== -1; });
+    return Promise.all(mine.map(function (k) { return loadPlacedDetail(placedAssign.items[k].orderId); })).then(function () {
+      var out = {};
+      ids.forEach(function (id) {
+        var b = placedAssign.builds[id];
+        out[id] = b && typeof b.cost === "number" ? b.cost : mine.reduce(function (n, k) { var a = placedAssign.items[k]; return a && a.buildId === id ? n + figOrderCost(k) * a.qty : n; }, 0);
+      });
+      return out;
+    });
+  }
+  // Checks finished figs off on their sets, then offers to add what their pieces cost to each set's Paid.
+  function finishSetFigs(ids) {
+    return figBuildsSpent(ids).then(function (spent) {
+      var sets = [];
+      ids.forEach(function (id) {
+        var b = placedAssign.builds[id], e = b && b.setId ? sortFindEntry(b.setId) : null, cost = Math.round((spent[id] || 0) * 100) / 100;
+        if (!e) return;
+        if (cost > 0 && e.paid !== null && e.paid !== undefined && e.paid !== "") {
+          var x = sets.filter(function (y) { return y.e === e; })[0];
+          if (!x) sets.push(x = { e: e, cost: 0, figs: [] });
+          x.cost += cost; x.figs.push(b.figNo);
+        }
+        addFigToSet(id, e);
+      });
+      placedCommit();
+      redrawFigs();
+      if (sets.length && window.confirm("Add what you spent on pieces to Paid?\n" + sets.map(function (x) {
+        return sortSetLabel(x.e) + ": " + sortMoney(x.cost) + " for " + x.figs.join(", ") + " (Paid " + sortMoney(sortNum(x.e.paid)) + " → " + sortMoney(sortNum(x.e.paid) + x.cost) + ")";
+      }).join("\n"))) {
+        sets.forEach(function (x) { x.e.paid = Math.round((sortNum(x.e.paid) + x.cost) * 100) / 100; });
+        saveSortList();
+      }
+    });
+  }
   // Finished figs whose set still has a place for them; any other is left for its own button.
   function figsReadyForSets() {
     var taken = {};
@@ -11058,9 +11099,7 @@
   function addReadyFigsToSets() {
     var ids = figsReadyForSets(), many = ids.length !== 1;
     if (!ids.length || !window.confirm("Add " + ids.length + " finished fig" + (many ? "s" : "") + " to " + (many ? "their sets" : "its set") + "?\n" + ids.map(function (id) { var b = placedAssign.builds[id]; return b.figNo + " → " + b.setLabel; }).join("\n"))) return;
-    ids.forEach(function (id) { addFigToSet(id, sortFindEntry(placedAssign.builds[id].setId)); });
-    placedCommit();
-    redrawFigs();
+    finishSetFigs(ids);
   }
   function handlePlacedBuild(ev) {
     var t = ev.target.closest("[data-fb]"), card = t && t.closest("[data-build]");
@@ -11104,7 +11143,8 @@
     } else if (act === "done") {
       if (b.setId) {
         if (!e) { window.alert(b.setLabel + " isn’t on your Sets or Collection list any more. Remove this fig here if you’re finished with it."); return; }
-        addFigToSet(id, e);
+        finishSetFigs([id]);
+        return;
       } else {
         if (!window.confirm("Add " + b.figNo + " to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
         sendFigToInventory(id);
@@ -14397,6 +14437,11 @@
         e.status = "ready";
         e.error = "";
       });
+      // Sets already dumped to bulk are kept apart. After two months only what the totals need is kept of one.
+      sortBulked = list.filter(function (e) { return e.bulked; }).map(function (e) {
+        return Date.now() - e.bulked.at < 60 * 86400000 ? e : { id: e.id, setNo: e.setNo, name: e.name, copyNo: e.copyNo, theme: e.theme, paid: e.paid, bulked: e.bulked };
+      });
+      list = list.filter(function (e) { return !e.bulked; });
       sortList = list;
       list.forEach(function (e) {
         (e.figs || []).forEach(function (f) { if (f.img && !f.rb) figImageFallback[f.itemNo] = f.img; });
@@ -14433,9 +14478,13 @@
     if (el) el.textContent = sortSaveStatus;
   }
 
+  // Sets dumped to bulk: the same entries with `bulked` ({ at, general, figParts } in lb), saved in the same list but out of
+  // everything that reads sortList.
+  var sortBulked = [], sortBulkOpen = false;
+  function sortListToSave() { return sortList.concat(sortBulked); }
   function writeSortList() {
     sortSavePending = false;
-    return postJSON("/api/pick-state?key=sortList", sortList).then(function () {
+    return postJSON("/api/pick-state?key=sortList", sortListToSave()).then(function () {
       sortSaveStatus = "Saved";
       updateSortSaveStatus();
     }).catch(function (err) {
@@ -14462,7 +14511,7 @@
     sortSavePending = false;
     clearTimeout(sortSaveTimer);
     try {
-      navigator.sendBeacon("/api/pick-state?key=sortList", new Blob([JSON.stringify(sortList)], { type: "application/json" }));
+      navigator.sendBeacon("/api/pick-state?key=sortList", new Blob([JSON.stringify(sortListToSave())], { type: "application/json" }));
     } catch (err) { /* nothing more can be done as the page closes */ }
   }
   window.addEventListener("pagehide", flushPendingSortSaveOnExit);
@@ -15410,7 +15459,13 @@
 
   // Redraws with one thing held still on the screen: sel finds it before and after. A page that comes out too short to stay
   // put (one search result, and the lists below it shrink) gets blank space at the end until it's scrolled away.
+  var sortHolding = false; // one inside another: the outer one does the holding
   function sortHold(sel, redraw) {
+    if (sortHolding) { redraw(); return; }
+    sortHolding = true;
+    try { sortHoldNow(sel, redraw); } finally { sortHolding = false; }
+  }
+  function sortHoldNow(sel, redraw) {
     var el = sel && sortListView.querySelector(sel), y = el ? el.getBoundingClientRect().top : 0;
     if (!el || Date.now() - sortJumpedAt < 1200) { redraw(); return; } // mid-glide to a card: scrolling now would stop it short
     sortListView.style.minHeight = (sortListView.offsetHeight + window.innerHeight) + "px";
@@ -17539,6 +17594,7 @@
       out.push(b.label + " " + b.name + " - general parts " + sortLbs(b.generalLb) + ", fig parts " + sortLbs(b.figPartsLb));
       b.figs.forEach(function (f) { out.push("   list: " + f.itemNo + " x" + f.qty + " " + f.name + " (" + f.cond + ")"); });
     });
+    if (sortBulked.length) out.push("(" + sortBulked.length + " already dumped to bulk)");
     if (plan.bulk.length) out.push("TOTAL BULK: general parts " + sortLbs(gen) + ", fig parts " + sortLbs(fp));
     if (plan.keep.length) {
       out.push("");
@@ -17592,10 +17648,78 @@
     window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - h - 8), behavior: "smooth" });
   }
 
+  // -- checking part-outs off once they're dumped to bulk --
+  function sortBulkReady(id) { var e = sortFindEntry(id); return !!e && e.decision === "part"; } // not one waiting on a combined group's trade
+  function sortBulkedHtml() {
+    if (!sortBulked.length) return '';
+    var sum = function (f) { return sortBulked.reduce(function (n, e) { return n + (f(e) || 0); }, 0); };
+    var gen = sum(function (e) { return e.bulked.general; }), fp = sum(function (e) { return e.bulked.figParts; }), paid = sum(function (e) { return sortNum(e.paid); });
+    var n = sortBulked.length, list = sortBulked.slice().sort(function (a, b) { return b.bulked.at - a.bulked.at; });
+    return '<h3 class="sort-out-title" id="sortOutBulked">Dumped to bulk (' + n + ' set' + (n === 1 ? '' : 's') + ' · ' + sortLbs(gen + fp) + ')' + sortUpLinkHtml() + '</h3>'
+      + '<div class="sort-out-sub">' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts' + (paid > 0 ? ' · paid ' + sortMoney(paid) : '') + '</div>'
+      + '<button type="button" class="sale-area-collapsed-btn sort-bulk-bar" data-bulk="open" aria-expanded="' + sortBulkOpen + '">' + (sortBulkOpen ? '▾ Hide' : '▸ Show') + ' the set' + (n === 1 ? '' : 's') + '</button>'
+      + (sortBulkOpen ? list.map(function (e) {
+        return '<div class="sort-out-row sort-bulk-row"><div><span class="mono">' + escapeHtml(sortSetLabel(e)) + '</span> ' + escapeHtml(e.name || "")
+          + '<div class="sort-out-sub">' + new Date(e.bulked.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + ' · ' + sortLbs((e.bulked.general || 0) + (e.bulked.figParts || 0)) + '</div></div>'
+          + (e.figs ? '<button type="button" class="reset-btn placed-btn" data-bulk="back" data-id="' + escapeHtml(e.id) + '">Put back</button>' : '') + '</div>';
+      }).join("") : '');
+  }
+  // Figs checked off on these sets that aren't in Add Inventory (waiting there, or submitted and still listed).
+  function sortBulkFigsLeft(rows) {
+    var out = [];
+    rows.forEach(function (b) {
+      b.figs.forEach(function (f) {
+        var there = (inventoryRows || []).reduce(function (n, r) { return n + (r.fromSort && r.sortParts && r.itemNo === f.itemNo ? r.sortParts[b.id] || 0 : 0); }, 0);
+        if (f.qty > there) out.push(f.itemNo + (f.qty - there > 1 ? " ×" + (f.qty - there) : "") + " (" + b.label + ")");
+      });
+    });
+    return out;
+  }
+  function moveSetsToBulk(id) { // no id: every one that's ready
+    var rows = sortPlan().bulk.filter(function (b) { return sortBulkReady(b.id) && (!id || b.id === id); });
+    if (!rows.length) return;
+    var left = sortBulkFigsLeft(rows), many = rows.length !== 1;
+    var ask = (many ? "Move " + rows.length + " sets to bulk?\n" + rows.map(function (b) { return "• " + b.label + (b.name ? " " + b.name : ""); }).join("\n") : "Move " + rows[0].label + " to bulk?")
+      + (left.length ? "\n\nThese figs aren’t in Add Inventory. If you haven’t listed them yet, cancel and send them first:\n" + left.slice(0, 12).join(", ") + (left.length > 12 ? " and " + (left.length - 12) + " more" : "") : "")
+      + "\n\n" + (many ? "They leave" : "It leaves") + " the Sets list and " + (many ? "count" : "counts") + " under Dumped to bulk.";
+    if ((!id || left.length) && !window.confirm(ask)) return; // one set with nothing left over is just a check-off: Put back undoes it
+    sortHold("#sortOutBulk", function () {
+      rows.forEach(function (b) {
+        var e = sortFindEntry(b.id);
+        e.bulked = { at: Date.now(), general: Math.round(b.generalLb * 1000) / 1000, figParts: Math.round(b.figPartsLb * 1000) / 1000 };
+        sortBulked.push(e);
+        delete sortExpanded[e.id]; delete sortOpen[e.id];
+      });
+      sortList = sortList.filter(function (e) { return !e.bulked; });
+      saveSortList();
+      renderSortList();
+      renderSortOutputs();
+    });
+  }
+  function putBackFromBulk(id) {
+    var e = sortBulked.filter(function (x) { return x.id === id; })[0];
+    if (!e) return;
+    sortHold("#sortOutBulked", function () {
+      sortBulked = sortBulked.filter(function (x) { return x !== e; });
+      delete e.bulked;
+      sortList.push(e);
+      saveSortList();
+      renderSortList();
+      renderSortOutputs();
+    });
+  }
+  sortListView.addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-bulk]"), act = t && t.getAttribute("data-bulk");
+    if (act === "one") moveSetsToBulk(t.getAttribute("data-id"));
+    else if (act === "all") moveSetsToBulk();
+    else if (act === "back") putBackFromBulk(t.getAttribute("data-id"));
+    else if (act === "open") { sortBulkOpen = !sortBulkOpen; sortHold("#sortOutBulked", renderSortOutputs); }
+  });
+
   function sortOutputsHtml() {
     var plan = sortPlan();
     if (!plan.decided) {
-      return '<div class="sort-out"><div class="manage-inventory-hint">Pick a Decision on a set and its lists will build here.</div></div>';
+      return '<div class="sort-out"><div class="manage-inventory-hint">Pick a Decision on a set and its lists will build here.</div>' + sortBulkedHtml() + '</div>';
     }
     var html = '<div class="sort-out">';
     // Ready to sell
@@ -17687,6 +17811,7 @@
     // Sets going to bulk
     var gen = 0, fp = 0;
     plan.bulk.forEach(function (b) { gen += b.generalLb; fp += b.figPartsLb; });
+    var canBulk = plan.bulk.filter(function (b) { return sortBulkReady(b.id); }).length;
     html += '<h3 class="sort-out-title" id="sortOutBulk">Sets going to bulk (' + plan.bulk.length + (plan.bulk.length ? ' · ' + sortLbs(gen + fp) : '') + ')' + sortUpLinkHtml() + '</h3>';
     html += plan.bulk.length ? plan.bulk.map(function (b) {
       var figLines = b.figs.length
@@ -17694,9 +17819,13 @@
         : '<div class="sort-out-sub">No figs checked off.</div>';
       return '<div class="sort-out-row"><div class="sort-out-main"><span><span class="mono">' + escapeHtml(b.label) + '</span> ' + escapeHtml(b.name) + '</span></div>'
         + '<div class="sort-out-sub">General parts ' + sortLbs(b.generalLb) + ' · fig parts ' + sortLbs(b.figPartsLb) + (b.hasWeight ? '' : ' (no set weight)') + '</div>'
-        + figLines + '</div>';
+        + figLines
+        + (sortBulkReady(b.id) ? '<button type="button" class="reset-btn sort-tint-green sort-out-btn" data-bulk="one" data-id="' + escapeHtml(b.id) + '">Move to bulk</button>' : '<div class="sort-out-sub">Apply its trade above first.</div>')
+        + '</div>';
     }).join("") + '<div class="sort-out-row"><div class="sort-out-main"><span>Total to bulk</span><b>' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts</b></div></div>'
+      + (canBulk > 1 ? '<button type="button" class="reset-btn sort-tint-green sort-out-btn" data-bulk="all">Move all ' + canBulk + ' to bulk…</button>' : '')
       : '<div class="sort-out-sub">None.</div>';
+    html += sortBulkedHtml();
     if (plan.keep.length) {
       var paidTotal = plan.keep.reduce(function (n, k) { return n + (k.paid || 0); }, 0);
       html += '<h3 class="sort-out-title" id="sortOutKeep">In your collection (' + plan.keep.length + (paidTotal > 0 ? ' · ' + sortMoney(paidTotal) + ' paid' : '') + ')' + sortUpLinkHtml() + '</h3>' + plan.keep.map(function (k) {
@@ -17794,7 +17923,7 @@
     if (!el || currentView !== "sort-list") return;
     sortHold(sortHoldPoint(), function () {
       renderSortTally();
-      el.innerHTML = sortMode !== "collect" && sortScope().length ? sortOutputsHtml() : "";
+      el.innerHTML = sortMode !== "collect" && (sortScope().length || sortBulked.length) ? sortOutputsHtml() : "";
     });
   }
   // Cards patch themselves one at a time (sometimes all of them in a row),
