@@ -16411,12 +16411,12 @@
     return !!p && p.pieces > 0 && p.found >= p.pieces && c.have >= c.need;
   }
   // What's left before a decided set counts as finished in the lists under the cards. Sell complete: the green check.
-  // Sell as-is: its parts check, since missing pieces and figs are part of the deal. Other decisions are final as made.
+  // Every other decision is final as made: selling as-is doesn't need a parts check.
   function sortLeftToDo(e) {
     var left = [], p = e.partsFinal || e.partsInfo, c = sortFigCounts(e), n;
     if (e.decision !== "set" && e.decision !== "asis") return left;
-    if (!e.partsDone) left.push("parts check");
     if (e.decision === "set") {
+      if (!e.partsDone) left.push("parts check");
       n = p && e.partsDone ? p.pieces - p.found : 0;
       if (n > 0) left.push(n + " piece" + (n === 1 ? "" : "s") + " missing");
       n = c.need - c.have;
@@ -17479,7 +17479,6 @@
         // Sold with the figs it has: ready now, no figs to buy or pull.
         if (!left.length) plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.now.net, listPrice: a.now.net, complete: false, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: a.parts.missingCount, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
       } else if (e.decision === "set") {
-        if (!e.partsDone) return; // nothing to buy or pull for it until its parts check says it's worth completing
         // Selling complete includes the manual: one to buy per copy without one.
         if (sortNum(e.manual) === 0) {
           if (e.manualWanted) plan.manualFromCards++; // already on the Wanted list from its card
