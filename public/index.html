@@ -103,6 +103,9 @@
      out a phone turned sideways. uiZoom() reads --ui for the few places that measure the screen. */
   @media (min-width: 700px) and (min-height: 500px) {
     :root { --ui: 1.25; }
+    @supports not (-webkit-touch-callout: none) { /* iPads stay as they are, even with a trackpad */
+      @media (hover: hover) and (pointer: fine) { :root { --ui: 1.15; } } /* a laptop or desktop */
+    }
     #app { zoom: var(--ui); max-width: 640px; min-height: calc(100vh / var(--ui)); }
     .login-gate-card { zoom: var(--ui); }
   }
@@ -11046,6 +11049,30 @@
     placedCommit();
     goToInventory();
   }
+  function addFigToSet(id, e) { // the caller saves
+    var b = placedAssign.builds[id], hurt = figBuildDamage(id);
+    dropPlacedBuild(id, true);
+    if (placedFigArrived(e, b.figNo, 1, b.asFig) && hurt.length) { var sf = placedBuildFig(e, b); sf.dmg = sf.dmg.concat([hurt]); }
+  }
+  // Finished figs whose set still has a place for them; any other is left for its own button.
+  function figsReadyForSets() {
+    var taken = {};
+    return Object.keys(placedAssign.builds).filter(function (id) {
+      var b = placedAssign.builds[id], e = b.setId && placedBuildState(id).done ? sortFindEntry(b.setId) : null, f = e && placedFindFig(e, b.asFig || b.figNo);
+      if (!f) return false;
+      var slot = b.setId + "|" + f.itemNo;
+      if ((f.have || 0) + (taken[slot] || 0) >= (f.qty || 1)) return false;
+      taken[slot] = (taken[slot] || 0) + 1;
+      return true;
+    });
+  }
+  function addReadyFigsToSets() {
+    var ids = figsReadyForSets(), many = ids.length !== 1;
+    if (!ids.length || !window.confirm("Add " + ids.length + " finished fig" + (many ? "s" : "") + " to " + (many ? "their sets" : "its set") + "?\n" + ids.map(function (id) { var b = placedAssign.builds[id]; return b.figNo + " → " + b.setLabel; }).join("\n"))) return;
+    ids.forEach(function (id) { addFigToSet(id, sortFindEntry(placedAssign.builds[id].setId)); });
+    placedCommit();
+    redrawFigs();
+  }
   function handlePlacedBuild(ev) {
     var t = ev.target.closest("[data-fb]"), card = t && t.closest("[data-build]");
     if (!card || !placedAssignReady) return;
@@ -11087,10 +11114,8 @@
       dropPlacedBuild(id);
     } else if (act === "done") {
       if (b.setId) {
-        var hurt = figBuildDamage(id);
         if (!e) { window.alert(b.setLabel + " isn’t on your Sets or Collection list any more. Remove this fig here if you’re finished with it."); return; }
-        dropPlacedBuild(id, true);
-        if (placedFigArrived(e, b.figNo, 1, b.asFig) && hurt.length) { var sf = placedBuildFig(e, b); sf.dmg = sf.dmg.concat([hurt]); }
+        addFigToSet(id, e);
       } else {
         if (!window.confirm("Add " + b.figNo + " to Add Inventory for review?\nNothing goes to BrickLink until you submit there.")) return;
         sendFigToInventory(id);
@@ -12069,8 +12094,9 @@
       if (shut) return;
       (figSorts.progress === "newest" ? ready.concat(list.filter(function (id) { return ready.indexOf(id) === -1; })) : list).forEach(function (id) { out.push(["g" + id, placedBuildCardHtml(id)]); });
     };
-    var ready = figsReadyToSell().length, allOpen = !Object.keys(figSectionShut).length && ids.every(function (id) { return figProgressOpen[id]; });
+    var ready = figsReadyToSell().length, forSets = figsReadyForSets().length, allOpen = !Object.keys(figSectionShut).length && ids.every(function (id) { return figProgressOpen[id]; });
     out.push(["expand", '<div class="sort-list-header"><button type="button" class="reset-btn sort-refresh-all" data-fg="expandall">' + (allOpen ? 'Collapse all' : 'Expand all') + '</button>' + figSortHtml(["newest", "roi", "profit", "value", "sold", "figno"]) + '</div><div class="placed-note">' + figTotals(rows) + '</div>'
+      + (forSets ? '<button type="button" class="reset-btn placed-btn placed-wide sort-tint-green" data-fg="setready">Add ' + forSets + ' finished fig' + (forSets === 1 ? ' to its set…' : 's to their sets…') + '</button>' : '')
       + (ready ? '<button type="button" class="reset-btn placed-btn placed-wide sort-tint-green" data-fg="sendready">Add ' + ready + ' finished loose fig' + (ready === 1 ? '' : 's') + ' to Add Inventory…</button>' : '')]);
     part("sets", "For sets", ids.filter(function (id) { return placedAssign.builds[id].setId; }));
     part("loose", "Loose figs", ids.filter(function (id) { return !placedAssign.builds[id].setId; }));
@@ -12254,6 +12280,7 @@
       renderFigsShell(); window.scrollTo(0, 0); return;
     }
     if (act === "close") { figBenchOpen = null; renderFigsShell(); window.scrollTo(0, placedListScrollY); return; }
+    if (act === "setready") { addReadyFigsToSets(); return; }
     if (act === "sendready") { sendReadyFigs(); return; }
     if (act === "section") {
       var sec = t.getAttribute("data-v");
