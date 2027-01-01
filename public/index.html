@@ -11397,6 +11397,7 @@
       benchQueue.shift()().catch(function () { /* recorded on its slot */ }).then(function () {
         benchActive--;
         redrawFigsSoon();
+        if (currentView === "sort-list") patchSortComingSoon();
         if (!benchActive && !benchQueue.length) {
           var keep = {};
           Object.keys(benchPrices).forEach(function (k) { if (benchPrices[k].at) keep[k] = benchPrices[k]; });
@@ -14627,13 +14628,14 @@
     return out;
   }
 
+  function sortCountWord(n, word) { return n > 0 ? n + " " + word + (n === 1 ? "" : "s") : ""; }
   function analyzeSortEntry(e, st) {
     var lb = function (g) { return g / GRAMS_PER_LB; };
     var figs = e.figs || [];
     var setValue = e.setSoldAvg > 0 ? e.setSoldAvg : (e.setStockAvg > 0 ? e.setStockAvg : 0);
     var figsAll = 0, figsWeightG = 0;
     var ownedValue = 0, ownedWeightG = 0, ownedCount = 0, partOutFigs = 0;
-    var missingCount = 0, missingValue = 0, missingBuy = 0, missingNoPrice = 0, ownLiveUsed = 0, ownFreeUsed = 0;
+    var missingCount = 0, missingValue = 0, missingBuy = 0, missingNoPrice = 0, ownLiveUsed = 0, ownFreeUsed = 0, buildCount = 0;
     figs.forEach(function (f) {
       var fa = sortFigActive(f);
       var unit = sortFigUnit(f);
@@ -14651,8 +14653,10 @@
       if (miss) {
         missingCount += miss;
         missingValue += miss * unit;
-        var fill = sortMissingFigCost(f, miss, unit);
-        missingBuy += fill.total;
+        var going = sortFigBuilding(e, f), finish = going.costs.slice(0, miss).filter(function (c) { return c !== null; });
+        buildCount += Math.min(miss, going.n);
+        var fill = sortMissingFigCost(f, miss - finish.length, unit);
+        missingBuy += finish.reduce(function (t, c) { return t + c; }, fill.total);
         ownLiveUsed += fill.ownLive;
         ownFreeUsed += fill.ownFree;
         if (!(unit > 0)) missingNoPrice += miss;
@@ -14780,7 +14784,7 @@
       flags: flags, hasData: hasData, demandTip: demandTip, preferTip: preferTip, buyMissing: buyMissing,
       parts: { completeValue: completeWas, asIsValue: asIsWas, setValue: setValue, figsAll: figsAll, brickFull: brickFull, brickAdj: brickAdj, qualityF: qualityF, premium: premium,
         ownedValue: ownedValue, ownedCount: ownedCount, ownUsed: ownLiveUsed + ownFreeUsed, manualCost: manualCost, partsPieces: partsBuy ? partsBuy.pieces : 0, partsCost: partsCost, partsValue: partsValue,
-        buyWords: [missingCount ? missingCount + (missingCount === 1 ? " fig" : " figs") : "", partsBuy ? partsBuy.pieces + (partsBuy.pieces === 1 ? " part" : " parts") : ""].filter(Boolean).join(" + "), missingCount: missingCount, missingBuy: missingBuy, missingValue: missingValue, remainderG: remainderG, generalG: generalG, figPartsG: figPartsG, bulkParts: bulkParts },
+        buyWords: [[sortCountWord(missingCount - buildCount, "fig"), sortCountWord(partsBuy ? partsBuy.pieces : 0, "part")].filter(Boolean).join(" + ").replace(/.$/, "$& to buy"), sortCountWord(buildCount, "fig").replace(/.$/, "$& to finish")].filter(Boolean).join(" + "), missingCount: missingCount, missingBuy: missingBuy, missingValue: missingValue, remainderG: remainderG, generalG: generalG, figPartsG: figPartsG, bulkParts: bulkParts },
     };
   }
 
@@ -15886,11 +15890,11 @@
     } else {
       if (e.collected) {
         lines.push(a.paidKnown ? "Paid " + sortMoney(a.paid) : "Add Paid");
-        if (a.parts.buyWords) lines.push("Complete: " + sortMoney(a.complete.net) + " · " + a.parts.buyWords + " to buy");
+        if (a.parts.buyWords) lines.push("Complete: " + sortMoney(a.complete.net) + " · " + a.parts.buyWords + "");
         return lines;
       }
       lines.push((a.picked ? "Your pick: " : "") + a.best.label);
-      if (a.parts.buyWords && a.best.key === "set" && a.best.variant === "complete") lines.push(a.parts.buyWords + " to buy · " + sortMoney(a.parts.missingBuy + a.parts.partsCost));
+      if (a.parts.buyWords && a.best.key === "set" && a.best.variant === "complete") lines.push(a.parts.buyWords + " · " + sortMoney(a.parts.missingBuy + a.parts.partsCost));
     }
     return lines;
   }
@@ -15963,13 +15967,38 @@
       + (status ? '<div class="sort-figtile-state">' + { ordered: "On order", wanted: "Wanted", building: "Building" }[status] + '</div>' : '')
       + '</div>';
   }
-  // The set's copies of this fig being put together: how many, and how many of those already count as on order (every
+  // What a set's fig being built still adds to the set's cost: your own cost if you typed one, else its pieces on order
+  // and the going price of those still to buy. Pieces in hand are left out, since the set's Paid already covers them.
+  // null until it's known (the whole fig's price stands in).
+  function sortBuildToFinish(id) {
+    var b = placedAssign.builds[id], t = placedBuildState(id), cost = 0, known = true;
+    if (typeof b.cost === "number") return b.cost;
+    if (!t.parts || !t.parts.length) return null;
+    t.parts.forEach(function (x) {
+      var buy = function (n) {
+        if (!(n > 0)) return;
+        var p = benchPartPrice(x.p);
+        if (p.buy > 0) cost += p.buy * n; else known = false;
+      };
+      buy(x.left);
+      Object.keys(placedAssign.items).forEach(function (k) {
+        var a = placedAssign.items[k], slot = placedDetails[a.orderId];
+        if (a.buildId !== id || placedPartKey(a) !== x.p.key) return;
+        if (!slot) loadPlacedDetail(a.orderId).then(patchSortComingSoon);
+        if (!slot || slot.loading) known = false;
+        else if (placedFindItem(k)) cost += figOrderCost(k) * a.qty;
+        else buy(a.qty);
+      });
+    });
+    return known ? cost : null;
+  }
+  // The set's copies of this fig being put together: how many, what each still costs, and how many of those already count as on order (every
   // piece in hand or on its way).
   function sortFigBuilding(x, f) {
-    var out = { n: 0, marked: 0 };
+    var out = { n: 0, marked: 0, costs: [] };
     Object.keys(placedAssign.builds).forEach(function (id) {
       var b = placedAssign.builds[id];
-      if (b.setId === x.id && placedBuildFig(x, b) === f) { out.n++; if (b.mark) out.marked++; }
+      if (b.setId === x.id && placedBuildFig(x, b) === f) { out.n++; if (b.mark) out.marked++; out.costs.push(sortBuildToFinish(id)); }
     });
     return out;
   }
@@ -16039,7 +16068,8 @@
         var mine = f.buyCost > 0, miss0 = qty - have;
         var sent0 = tgt.fig.rb ? 0 : Math.min(miss0, (e.figsWanted || {})[tgt.fig.itemNo] || 0);
         var ord0 = Math.min(sent0, (e.figsOrdered || {})[tgt.fig.itemNo] || 0);
-        needed.push(sortFigTileHtml(tgt.fig, miss0, mine ? f.buyCost : tgt.price, mine, sortFigBuilding(e, f).n ? 'building' : sent0 >= miss0 && ord0 >= miss0 ? 'ordered' : sent0 > 0 ? 'wanted' : '', { id: e.id, fig: f.itemNo }));
+        var going = sortFigBuilding(e, f), finish = going.n ? going.costs[0] : null;
+        needed.push(sortFigTileHtml(tgt.fig, miss0, finish !== null ? finish : mine ? f.buyCost : tgt.price, mine && finish === null, going.n ? 'building' : sent0 >= miss0 && ord0 >= miss0 ? 'ordered' : sent0 > 0 ? 'wanted' : '', { id: e.id, fig: f.itemNo }));
         neededN += miss0;
       }
     });
@@ -16138,9 +16168,9 @@
     Object.keys(placedAssign.builds).forEach(function (id) {
       var b = placedAssign.builds[id];
       if (b.setId !== e.id) return;
-      var t = placedBuildState(id);
+      var t = placedBuildState(id), finish = sortBuildToFinish(id);
       pieces++;
-      rows.push(row("coming-build", id, t.done ? "Building " + escapeHtml(b.figNo) + ": every piece in hand" : "Building " + escapeHtml(b.figNo) + (t.parts ? ": " + t.have + " of " + t.need + " pieces" : ""), t.done ? "sort-tint-green" : ""));
+      rows.push(row("coming-build", id, t.done ? "Building " + escapeHtml(b.figNo) + ": every piece in hand" : "Building " + escapeHtml(b.figNo) + (t.parts ? ": " + t.have + " of " + t.need + " pieces" : "") + (finish > 0 ? " · " + sortMoney(finish) + " to finish" : ""), t.done ? "sort-tint-green" : ""));
     });
     return rows.length ? '<div class="sort-figbox sort-coming"><div class="sort-figbox-title">On the way (' + pieces + ')</div>' + rows.join("") + '</div>' : '';
   }
@@ -16179,14 +16209,18 @@
     wireThumbLinks(box);
   }
   // Once the orders and figs in progress are in: fills in the open cards and the Ready list.
+  var sortComingTimer = null;
+  function patchSortComingSoon() { // piece prices land one by one
+    if (!sortComingTimer) sortComingTimer = setTimeout(function () { sortComingTimer = null; patchSortComing(); }, 250);
+  }
   function patchSortComing() {
     updateFigBadges();
     if (currentView !== "sort-list" || sortPartsOpenId || !sortList) return;
     // the fig icons and pictures too, when what's being built for a set isn't what its card was last patched with
     sortScope().forEach(function (e) {
-      var now = Object.keys(placedAssign.builds).filter(function (id) { return placedAssign.builds[id].setId === e.id; }).map(function (id) { return id + (placedAssign.builds[id].mark ? "+" : ""); }).join();
+      var now = Object.keys(placedAssign.builds).filter(function (id) { return placedAssign.builds[id].setId === e.id; }).map(function (id) { return id + (placedAssign.builds[id].mark ? "+" : "") + "=" + sortBuildToFinish(id); }).join();
       var c = now && sortListView.querySelector('.sort-card[data-id="' + e.id + '"]');
-      if (c && c._builds !== now) { c._builds = now; patchSortCard(e.id); }
+      if (c && c._builds !== now) { c._builds = now; sortHold(sortHoldPoint(), function () { patchSortCard(e.id); }); }
     });
     sortScope().forEach(function (e) {
       var card = !sortIsCompact(e) && sortListView.querySelector('.sort-card[data-id="' + e.id + '"]');
@@ -16423,9 +16457,9 @@
     } else if (a.target) {
       reason = "At your price of " + money(a.target) + ", " + setR.label.toLowerCase() + " earns " + amt(setR) + " against " + amt(partR) + " for parting out.";
     } else if (best.key === "set" && p.buyWords && best.variant === "complete") {
-      reason = "Completing costs " + money(p.missingBuy + p.partsCost + p.manualCost) + " (" + p.buyWords + " to buy" + (p.manualCost > 0 ? " + manual" : "") + ") and adds " + money(p.missingValue + p.partsValue) + " in value — " + money(a.complete.net - a.now.net) + " more than selling as-is.";
+      reason = "Completing costs " + money(p.missingBuy + p.partsCost + p.manualCost) + " (" + p.buyWords + (p.manualCost > 0 ? " + manual" : "") + ") and adds " + money(p.missingValue + p.partsValue) + " in value — " + money(a.complete.net - a.now.net) + " more than selling as-is.";
     } else if (best.key === "set" && p.buyWords) {
-      reason = "Completing would cost " + money(p.missingBuy + p.partsCost + p.manualCost) + " (" + p.buyWords + " to buy" + (p.manualCost > 0 ? " + manual" : "") + ") but add only " + money(p.missingValue + p.partsValue) + " in value — selling as-is earns " + money(a.now.net - a.complete.net) + " more.";
+      reason = "Completing would cost " + money(p.missingBuy + p.partsCost + p.manualCost) + " (" + p.buyWords + (p.manualCost > 0 ? " + manual" : "") + ") but add only " + money(p.missingValue + p.partsValue) + " in value — selling as-is earns " + money(a.now.net - a.complete.net) + " more.";
     } else {
       reason = bestWord + " earns " + amt(best) + " against " + amt(other) + " for " + (best.key === "set" ? "parting out" : other.label.toLowerCase()) + ".";
     }
@@ -16436,7 +16470,7 @@
     var routeTile = function (r) {
       var sub = r.key === "part"
         ? money(r.figsValue) + " figs · " + money(r.bulkValue) + " bulk"
-        : (r.variant === "complete" && p.buyWords ? p.buyWords + " to buy" + (p.manualCost > 0 ? " + manual" : "") : (r.variant === "complete" && p.manualCost > 0 ? "manual to buy" : ""));
+        : (r.variant === "complete" && p.buyWords ? p.buyWords + (p.manualCost > 0 ? " + manual" : "") : (r.variant === "complete" && p.manualCost > 0 ? "manual to buy" : ""));
       // two different picks: the app's (green) and yours, from the Decision
       // dropdown (blue) — a tile can carry both when they agree
       var isApp = r === best;
