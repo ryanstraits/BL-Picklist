@@ -845,6 +845,11 @@
   .pile-copy > select, .pile-copy > .reset-btn { height: 36px; }
   .pile-copy > select { width: 100%; }
   .pile-copy > .reset-btn { padding: 0; }
+  .pile-miss { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+  .pile-miss > .reset-btn { height: 36px; padding: 0 8px; }
+  .pile-fig > .sort-out-sub { margin-top: 6px; }
+  .pile-miss > .pile-going { border-color: var(--info); color: var(--info); }
+  .pile-fig-name > .sort-figtile-link { width: auto; margin: 0; padding: 0 0 3px; font-size: 12.5px; text-align: left; color: var(--info); }
   .pile-ok { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; }
   .pile-ok input { accent-color: var(--success); margin: 0; }
   .pile-ok.on { border-color: var(--success); color: var(--success); }
@@ -16141,7 +16146,7 @@
       var b = sortFigBuilding(x, f);
       var add = Math.max(0, miss - b.n - Math.max(0, (sent[tf.itemNo] || 0) - b.marked));
       out.building += Math.min(miss, b.n);
-      out.lots.push({ fig: tf, miss: miss, add: add });
+      out.lots.push({ f: f, fig: tf, miss: miss, add: add });
       out.pieces += miss; out.addPieces += add;
     });
     return out;
@@ -17393,7 +17398,7 @@
   function pileCopies(e, f) {
     var list = e.pile.copies[f.itemNo] || (e.pile.copies[f.itemNo] = []), have = sortClamp(f.have || 0, 0, f.qty || 1);
     var kept = function () { return list.filter(function (c) { return c.keep; }); };
-    while (kept().length < have) list.push({ from: "", cond: f.cond || "good", dmg: [], variant: f.variant || "", keep: true });
+    while (kept().length < have) list.push({ from: "", cond: f.cond || "good", dmg: [], variant: f.variant || "", keep: true, late: true }); // built or arrived since
     while (kept().length > have) list.splice(list.indexOf(kept().pop()), 1);
     var k = kept();
     if (k.length && (f.cond || "good") !== pileWorst(k)) k.forEach(function (c) { c.cond = f.cond || "good"; });
@@ -17481,8 +17486,21 @@
     pileMoveOrders(rest.map(function (m) { return m.id; }), e);
   }
   function pileUndo(e) {
-    if (!window.confirm("Take " + pileLabels(e).join(" and ") + " apart again?\n\nEach goes back to its own card as it was before you put them together. Parts checked and figs picked since then are lost.")) return;
-    var back = e.pile.moved || {}, at = sortList.indexOf(e);
+    if (!window.confirm("Take " + pileLabels(e).join(" and ") + " apart again?\n\nEach goes back to its own card as it was before you put them together. Parts checked and figs picked since then are lost. Figs you’ve built, started or put on the Wanted list since then stay with " + sortSetLabel(e) + ".")) return;
+    var back = e.pile.moved || {}, at = sortList.indexOf(e), first = e.pile.orig[0];
+    (e.figs || []).forEach(function (f) { // figs built or bought for the pile
+      var mine = placedFindFig(first, f.itemNo), late = pileCopies(e, f).filter(function (c) { return c.late; });
+      if (!mine) return;
+      late.slice(0, Math.max(0, (mine.qty || 1) - (mine.have || 0))).forEach(function (c) {
+        mine.have = (mine.have || 0) + 1;
+        if ((c.dmg || []).length) mine.dmg = (mine.dmg || []).concat([c.dmg]);
+      });
+    });
+    ["figsWanted", "figsOrdered"].forEach(function (k) {
+      Object.keys(e[k] || {}).forEach(function (no) {
+        placedAdd(first, k, no, Math.max(0, e[k][no] - e.pile.orig.reduce(function (n, o) { return n + ((o[k] || {})[no] || 0); }, 0)));
+      });
+    });
     sortList.splice.apply(sortList, [at, 1].concat(e.pile.orig.map(function (o) { o.decision = ""; o.combo = ""; o.comboLead = false; return o; })));
     saveSortList();
     sortHold(sortHoldPoint(), renderSortList);
@@ -17515,12 +17533,31 @@
     saveSortList();
     sortHold('.sort-card[data-id="' + e.id + '"]', renderSortList);
   }
+  // A fig the pile doesn't have: build it from pieces on the Figs page, or want the whole fig.
+  function pileMissingHtml(e, f, n) {
+    var id = escapeHtml(e.id), no = escapeHtml(f.itemNo), rows = "", going = 0;
+    if (f.rb) return n > 0 ? '<div class="sort-out-sub">No BrickLink number yet, so it can’t be built or wanted.</div>' : '';
+    Object.keys(placedAssign.builds).forEach(function (k) {
+      var b = placedAssign.builds[k];
+      if (b.setId !== e.id || placedBuildFig(e, b) !== f) return;
+      var t = placedBuildState(k);
+      going++;
+      rows += '<button type="button" class="reset-btn pile-going" data-act="coming-build" data-id="' + escapeHtml(k) + '">Building ' + escapeHtml(b.figNo) + (t.done ? ': every piece in hand' : t.parts ? ': ' + t.have + ' of ' + t.need + ' pieces' : '') + ' ›</button>';
+    });
+    var lot = sortMissingFigsFor(e).lots.filter(function (l) { return l.f === f; })[0], alts = sortFigVariants(f).filter(function (v) { return !v.rb; });
+    if (going < n) rows += alts.map(function (v) {
+      return '<button type="button" class="reset-btn sort-tint-green" data-act="pile-build" data-id="' + id + '" data-fig="' + no + '" data-no="' + escapeHtml(v.itemNo) + '">' + (alts.length > 1 ? 'Build ' + escapeHtml(v.itemNo) : 'Build from pieces') + ' ›</button>';
+    }).join("");
+    if (n > 0 && lot && lot.add > 0) rows += '<button type="button" class="reset-btn sort-tint-green" data-act="pile-want" data-id="' + id + '" data-fig="' + no + '">+ ' + (lot.add > 1 ? lot.add + ' figs' : 'Whole fig') + ' to Wanted</button>';
+    var sent = lot ? (e.figsWanted || {})[lot.fig.itemNo] || 0 : 0, ord = lot ? Math.min(sent, (e.figsOrdered || {})[lot.fig.itemNo] || 0) : 0;
+    return (n > 0 && sent > 0 && !going ? '<div class="sort-out-sub">' + (ord >= sent ? 'On order' : 'On the Wanted list') + '</div>' : '') + (rows ? '<div class="pile-miss">' + rows + '</div>' : '');
+  }
   function pileHtml(e) {
     var id = escapeHtml(e.id), p = e.pile, left = pileLeft(e), paid = sortPaidOf(e), info = e.partsInfo;
     var btn = function (act, text, cls, more) { return '<button type="button" class="reset-btn ' + cls + '" data-act="pile-' + act + '" data-id="' + id + '"' + (more || '') + '>' + text + '</button>'; };
     var figs = (e.figs || []).map(function (f) {
       var list = pileCopies(e, f), need = f.qty || 1, have = list.length, at = ' data-fig="' + escapeHtml(f.itemNo) + '" data-i="';
-      return '<div class="pile-fig"><div class="pile-fig-head"><span class="item-thumb">' + sortFigThumb(sortFigActive(f)) + '</span><span class="pile-fig-name"><span class="mono">' + escapeHtml(f.itemNo) + '</span> ' + escapeHtml(f.name || "")
+      return '<div class="pile-fig"><div class="pile-fig-head"><span class="item-thumb">' + sortFigThumb(sortFigActive(f)) + '</span><span class="pile-fig-name">' + (f.rb ? '<span class="mono">' + escapeHtml(f.itemNo) + '</span> ' : '<button type="button" class="sort-figtile-no sort-figtile-link mono" data-act="lookupfig" data-fig="' + escapeHtml(f.itemNo) + '" aria-label="Look up ' + escapeHtml(f.itemNo) + '">' + escapeHtml(f.itemNo) + ' ›</button>') + escapeHtml(f.name || "")
         + '<span class="sort-out-sub">Set needs ' + need + ' · you have ' + have + (have > need ? ' · <b>' + (have - need) + ' spare</b>' : '') + '</span></span>' + btn("add", "+ 1", "sort-tint-green", at + '" aria-label="One more ' + escapeHtml(f.itemNo) + ' in the pile"') + '</div>'
         + list.map(function (c, i) {
           var hurt = (c.dmg || []).length ? damageSentence(c.dmg) : "";
@@ -17528,12 +17565,12 @@
             + '<span><b>' + (c.keep ? 'Stays with the set' : 'Sell on its own') + '</b>' + (c.from ? '<br>from ' + escapeHtml(c.from) : '') + (c.variant && c.variant !== f.itemNo ? ' · ' + escapeHtml(c.variant) : '') + (hurt ? '<br><span class="sort-neg">' + escapeHtml(hurt) + '</span>' : '') + '</span></button>'
             + '<select class="manage-inventory-sort-select" data-pilecond="' + id + '"' + at + i + '" aria-label="Condition">' + [["good", "Good"], ["fair", "Fair"], ["poor", "Poor"]].map(function (o) { return '<option value="' + o[0] + '"' + (c.cond === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("") + '</select>'
             + btn("drop", "✕", "sort-tint-red", at + i + '" aria-label="Not in the pile"') + '</div>';
-        }).join("") + '</div>';
+        }).join("") + pileMissingHtml(e, f, need - have) + '</div>';
     }).join("");
     return '<div class="sort-combo sort-pile" id="pile-' + id + '"><div class="sort-combo-title">One pile: ' + escapeHtml(pileLabels(e).join(" + ")) + '</div>'
       + '<div class="pile-step"><b>1. Parts check</b><div class="sort-out-sub">Tick off one full set, using the best pieces of each copy.' + (info ? ' ' + info.found + ' of ' + info.pieces + ' pieces so far.' : '') + '</div>'
       + '<button type="button" class="reset-btn' + (e.partsDone ? '' : ' sort-tint-green') + '" data-act="partsopen" data-id="' + id + '">' + (e.partsDone ? 'Parts check finished ✓' : info || Object.keys(e.parts || {}).length ? 'Continue the parts check' : 'Start the parts check') + '</button></div>'
-      + (figs ? '<div class="pile-step"><b>2. Pick the figs</b><div class="sort-out-sub">Tap a fig to switch it between staying with the set and selling on its own. The best ones are ticked to start with.</div>' + figs
+      + (figs ? '<div class="pile-step"><b>2. Pick the figs</b><div class="sort-out-sub">Tap a fig to switch it between staying with the set and selling on its own. The best ones are ticked to start with. If one is missing, build it from pieces or add it to the Wanted list.</div>' + figs
         + '<label class="reset-btn pile-ok' + (p.picked ? ' on' : '') + '"><input type="checkbox" data-pileok="' + id + '"' + (p.picked ? ' checked' : '') + '> Figs are picked</label></div>' : '')
       + '<div class="pile-step"><b>' + (figs ? 3 : 2) + '. Finish</b><div class="sort-out-sub">The set goes to Sell complete, the leftovers to bulk, and spare figs are ready to send to Add Inventory.' + (left.length ? '<br><b>Still to do: ' + left.join(" · ") + '</b>' : '') + '</div>'
       + (paid > 0 ? '<div class="price-box-row"><label' + (p.leftPaid > 0 ? ' class="on"' : '') + '>Of the ' + sortMoney(paid) + ' paid, leftovers $<input type="number" inputmode="decimal" min="0" max="' + paid + '" step="0.01" placeholder="0" data-pilepaid="' + id + '" value="' + (p.leftPaid > 0 ? p.leftPaid : '') + '"></label></div>' : '')
@@ -17546,6 +17583,26 @@
     if (act === "undo") { pileUndo(e); return; }
     var f = (e.figs || []).filter(function (x) { return x.itemNo === t.getAttribute("data-fig"); })[0], i = Number(t.getAttribute("data-i"));
     if (!f) return;
+    if (act === "build") {
+      var no = t.getAttribute("data-no"), v = sortFigVariants(f).filter(function (x) { return x.itemNo === no; })[0] || f;
+      loadPlacedAssign().then(function () {
+        sortReturnScrollY = window.scrollY;
+        sortReturnMode = sortMode;
+        var id = placedNewBuild(v.itemNo, decodeHtmlEntities(v.name || "") || v.itemNo, e);
+        savePlacedAssign();
+        goToFigBuild(id);
+      }).catch(function () { window.alert("Couldn’t load your figs in progress. Try again in a moment."); });
+      return;
+    }
+    if (act === "want") {
+      var lot = sortMissingFigsFor(e).lots.filter(function (l) { return l.f === f; })[0];
+      if (!lot || !lot.add || !window.confirm("Add " + (lot.add > 1 ? lot.add + " × " : "") + lot.fig.itemNo + (lot.fig.name ? " " + decodeHtmlEntities(lot.fig.name) : "") + " for " + sortSetLabel(e) + " to your Wanted list?")) return;
+      addToWantedListBank({ type: "MINIFIG", itemNo: lot.fig.itemNo, colorId: 0, name: decodeHtmlEntities(lot.fig.name || ""), quantity: lot.add }, sortSetLabel(e) + (e.name ? " " + decodeHtmlEntities(e.name) : ""));
+      placedAdd(e, "figsWanted", lot.fig.itemNo, lot.add);
+      saveSortList();
+      patchSortCard(e.id, true);
+      return;
+    }
     var list = pileCopies(e, f), c = list[i], kept = list.filter(function (x) { return x.keep; });
     if (act === "add") list.push({ from: "", cond: "good", dmg: [], variant: "", keep: kept.length < (f.qty || 1) });
     else if (act === "drop") list.splice(i, 1);
