@@ -900,6 +900,7 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Real bulk weights, and item prices without shipping or tax (Jan 2027)** — each part-out has a **Weight, lb** box, there's one for the whole batch (shared out in proportion to the estimates), and a dumped set's can still be changed (`e.bulkLb`, then `bulked.actual`; `bulked.est` keeps the estimate). Pieces and figs bought on BrickLink now count at the item's own price: shipping and tax are tracked for the business as a whole, so they're no longer spread over items.
 - **Checking part-outs off to bulk (Jan 2027)** — under **Sets going to bulk** at the bottom of the Sets page, **Move to bulk** moves one set and **Move all N to bulk…** moves them all. They leave the list and are counted under **Dumped to bulk** (sets, pounds, paid), with the sets and **Put back** under a fold. It warns when a set's checked-off figs aren't in Add Inventory. Saved in the same `sortList` slot with `bulked` set; after 60 days only what the totals need is kept.
 - **Pieces' cost offered to Paid (Jan 2027)** — finishing a set's fig offers to add what its ordered pieces cost (or the cost typed on its card) to the set's Paid (`finishSetFigs`).
 - **A set's profit uses the build cost for figs in progress (Jan 2027)** — instead of the whole fig's price, a missing fig being built costs what its pieces on order and still to buy come to (or the cost typed on its card). Pieces in hand add nothing, since the set's Paid covers them (`sortBuildToFinish`). The card says "1 fig to finish".
@@ -1009,7 +1010,7 @@ Token Secret as sensitive as an API key that can move money.
   rest to Wanted, and add the finished fig to its set or to Add Inventory. An order has **Got it all**. Uses `/api/item-figs` and the shared `orderAssign` slot.
 - **Orders Placed (Dec 2026)** — the Orders pages are now **Received** (was Order List), **Placed**, **Order Lookup** and
   **Label Prep**. **Placed** shows your open purchases as order cards, or every item **On the way** in one list; tapping an order
-  shows its tracking, costs and items, with each item's price once shipping and tax are spread over the order. Order Lookup
+  shows its tracking, costs and items. Order Lookup
   has a **Received / Placed** switch covering the full history; BrickLink no longer has the items of purged orders. Read-only, via
   `/api/orders-placed` (`direction=out`). The sub-page buttons also fit narrower phones now.
 - **Interrupted price fetches finish themselves (Dec 2026)** — a Sort / Collect set whose price fetch was cut off by closing the
