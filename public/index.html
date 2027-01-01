@@ -14285,7 +14285,8 @@
   } catch (err) { /* just off */ }
   // The add box doubles as a search: what's typed there narrows the list (set number, ID like 75192-1_SW,
   // name, theme code, or a fig number / name); the Add button still adds it.
-  var sortSearch = "", sortSearchTimer = null;
+  // Kept while you visit another page and come back; Sets and Collection don't share it, and tapping the tab you're on clears it.
+  var sortSearch = "", sortSearchTimer = null, sortSearchMode = "";
   function sortMatchesSearch(x) {
     if (!sortSearch) return true;
     var hay = [x.setNo, sortEntryId(x), sortSetLabel(x), decodeHtmlEntities(x.name || ""), x.theme || "", x.categoryPath ? decodeHtmlEntities(x.categoryPath) : ""]
@@ -16180,6 +16181,7 @@
     if (!e) { window.alert("That set isn’t on your Sets or Collection list any more."); return; }
     sortOpen[id] = true;
     if (sortCardFilter && !e[sortCardFilter]) sortCardFilter = "";
+    sortSearch = "";
     if (e.collected) goToCollection(); else goToSortList();
     ensureSortLoaded().then(function () { setTimeout(function () { renderSortTally(); renderSortReady(); sortGoToCard(id); }, 0); }); // what sits above the list is drawn first, so it doesn't push the card down
   }
@@ -18192,7 +18194,6 @@
         : '')
       + sortFilterRowHtml()
       + '<span class="sort-list-count">' + sortCountText() + '</span>'
-      + (sortSearch ? '<button type="button" class="reset-btn sort-search-clear" id="sortSearchClearBtn">Clear search ✕</button>' : '')
       + '<select class="manage-inventory-sort-select" id="sortRankSelect">'
       + SORT_RANKS.filter(function (r) { return sortMode !== "collect" || (r.key !== "quick" && r.key !== "decision"); }).map(function (r) { return '<option value="' + r.key + '"' + (r.key === sortEffectiveRank() ? ' selected' : '') + '>' + (r.key === "newest" || r.key === "setno" || r.key === "decision" ? r.label : "Rank by " + r.label) + '</option>'; }).join("")
       + '</select>'
@@ -18557,7 +18558,8 @@
   }
 
   function renderSortView() {
-    sortSearch = "";
+    if (sortSearchMode !== sortMode) sortSearch = "";
+    sortSearchMode = sortMode;
     sortListView.innerHTML = '<div class="state-block">Loading…</div>';
     ensureSortLoaded().then(function () {
       if (currentView !== "sort-list") return;
@@ -18566,7 +18568,7 @@
           ? 'The sets you’re keeping. Track what you paid, what each is worth now, and which figs you have.'
           : 'Enter what you paid and each set’s condition, check off the figs you have, and see the best route.') + '</div>'
         + '<div class="wanted-manual-add"><div class="wanted-manual-itemno-row">'
-        + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Search, or add by number…' : 'Search your sets, or add by number…') + '" autocomplete="off">'
+        + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Search, or add by number…' : 'Search your sets, or add by number…') + '" value="' + escapeHtml(sortSearch) + '" autocomplete="off">'
         + '<button type="button" class="reset-btn sort-tint-green" id="sortAddBtn">Add</button>'
         + '<button type="button" class="reset-btn sort-tint-red hidden" id="sortAddClearBtn">Clear</button>'
         + '</div></div>'
@@ -18676,12 +18678,12 @@
         }).catch(function () { t.textContent = "Couldn’t copy"; setTimeout(function () { t.textContent = "Copy"; }, 1800); });
         return;
       }
-      if (t.id === "sortSearchClearBtn" || t.id === "sortAddClearBtn") {
+      if (t.id === "sortAddClearBtn") {
         clearTimeout(sortSearchTimer);
         sortSearch = "";
         var sb = document.getElementById("sortAddInput"); if (sb) sb.value = "";
         renderSortList();
-        if (sb && t.id === "sortAddClearBtn") sb.focus();
+        if (sb) sb.focus();
         return;
       }
       if (t.id === "sortSyncWantedBtn") { handleSortSyncWanted(); return; }
@@ -19143,8 +19145,9 @@
     goToSetFigLookup();
   });
   wantedListBtn.addEventListener("click", goToWantedList);
-  sortListBtn.addEventListener("click", function () { goToSortList(); });
-  collectBtn.addEventListener("click", goToCollection);
+  var sortTabTap = function (mode) { if (currentView === "sort-list" && sortMode === mode && !sortPartsOpenId) sortSearch = ""; };
+  sortListBtn.addEventListener("click", function () { sortTabTap("sort"); goToSortList(); });
+  collectBtn.addEventListener("click", function () { sortTabTap("collect"); goToCollection(); });
   statsSalesBtn.addEventListener("click", function () { goToStats("sales"); });
   statsCollectionBtn.addEventListener("click", function () { goToStats("collection"); });
   wireSortListView();
