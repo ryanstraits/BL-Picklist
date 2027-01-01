@@ -5370,6 +5370,11 @@
   // through in REMARKS, not DESCRIPTION, so that's where this app reads
   // them from, moving the cleaned-up text into Description instead.
   var DEFAULT_DESCRIPTION_USED = "Typical light playwear, otherwise excellent condition. Fast shipping!";
+  // An instruction manual, by its 0–10 rating on the set's card when there is one.
+  function manualDescription(newOrUsed, rating) {
+    var r = Math.round(rating || 0);
+    return "Instruction manual only, " + (newOrUsed === "N" ? "new" : !r ? "used with light wear" : r >= 9 ? "excellent condition" : r >= 7 ? "very good condition with light wear" : r >= 4 ? "good condition with some wear" : "well worn but usable") + ". Fast shipping!";
+  }
   var DEFAULT_DESCRIPTION_NEW = "Taken straight out of packaging. Fast shipping!";
 
   // BrickLink refuses a listing whose description is longer than this. The box won't take more
@@ -5819,7 +5824,7 @@
     // always described by hand, so it starts blank whether it's new or used.
     var description = rawConditionNote
       ? normalizeImportedDescription(rawConditionNote)
-      : (inventoryTypeWord(obj.ITEMTYPE) === "SET" ? "" : (newOrUsed === "U" ? DEFAULT_DESCRIPTION_USED : DEFAULT_DESCRIPTION_NEW));
+      : (inventoryTypeWord(obj.ITEMTYPE) === "SET" ? "" : inventoryTypeWord(obj.ITEMTYPE) === "INSTRUCTION" ? manualDescription(newOrUsed) : (newOrUsed === "U" ? DEFAULT_DESCRIPTION_USED : DEFAULT_DESCRIPTION_NEW));
     var remarks = "";
     return {
       key: "inv-" + (inventoryRowCounter++),
@@ -6391,7 +6396,7 @@
     var note = inventorySortNote ? '<div class="inventory-row-result success">' + escapeHtml(inventorySortNote) + '</div>' : '';
     if (!ids.length) return note;
     return '<label class="inventory-sort-remove inventory-partset-remove"><input type="checkbox" id="invRemovePartSets"' + (inventoryRemovePartSets ? ' checked' : '') + '> Remove the '
-      + ids.length + ' part-out set' + (ids.length === 1 ? '' : 's') + ' from the Sets list once all their figs are added to BrickLink</label>' + note;
+      + ids.length + ' part-out set' + (ids.length === 1 ? '' : 's') + ' from the Sets list once everything sent from them is added to BrickLink</label>' + note;
   }
   // After a submit: part-out sets whose every fig row went in are taken off the Sort list.
   function inventoryRemoveFinishedPartSets() {
@@ -7202,7 +7207,7 @@
     }
     if (!window.confirm("Add " + confirmCountText + " to your live BrickLink inventory? This makes them visible/purchasable on your store right away."
       + (alsoRemove ? "\n\n" + alsoRemove + " of these will also be removed from your Sets list once BrickLink accepts them." : "")
-      + (partSetsLeaving ? "\n\n" + partSetsLeaving + " part-out set" + (partSetsLeaving === 1 ? "" : "s") + " will also be removed from your Sets list once all their figs are in." : ""))) return;
+      + (partSetsLeaving ? "\n\n" + partSetsLeaving + " part-out set" + (partSetsLeaving === 1 ? "" : "s") + " will also be removed from your Sets list once everything sent from them is in." : ""))) return;
 
     inventorySubmitting = true;
     renderInventoryReview();
@@ -12444,7 +12449,7 @@
   // a minifig number, which never takes one.
   function normalizeSetFigNo(type, raw) {
     var no = (raw || "").trim();
-    if (type === "SET" && no && no.indexOf("-") === -1) no += "-1";
+    if ((type === "SET" || type === "INSTRUCTION") && no && no.indexOf("-") === -1) no += "-1"; // a manual goes by its set's number
     return no;
   }
 
@@ -13149,6 +13154,7 @@
   var WANTED_SORTS = [
     ["newest", "Newest added"], ["oldest", "Oldest added"], ["part", "Part number"], ["type", "Type"],
     ["color", "Color"], ["name", "Name (A–Z)"], ["qty", "Quantity (most first)"], ["source", "For set / source"],
+    ["qt", "Manuals by QT score"],
   ];
   var wantedSortKey = "newest";
   try { var savedWs = window.localStorage.getItem("wantedSort"); if (WANTED_SORTS.some(function (o) { return o[0] === savedWs; })) wantedSortKey = savedWs; } catch (err) { /* default */ }
@@ -13161,7 +13167,10 @@
     var src = function (r) { return realSources(r.entry).filter(function (x) { return !/^Piece for /.test(x); })[0] || (realSources(r.entry)[0] || ""); };
     // text compare with blanks last
     var textLast = function (a, b) { return ((a === "") - (b === "")) || num(a, b); };
+    var qt = {};
+    if (wantedSortKey === "qt") rows.forEach(function (r) { var q = wantedManualQt(r.entry)[0]; qt[r.key] = q === undefined ? (r.entry.type === "INSTRUCTION" ? -1 : -2) : q; });
     var cmp = {
+      qt: function (x, y) { return (qt[y.key] - qt[x.key]) || cmp.newest(x, y); }, // manuals first, the rest newest first
       newest: function (x, y) { return ((y.entry.addedAt || 0) - (x.entry.addedAt || 0)) || (order[y.key] - order[x.key]); },
       oldest: function (x, y) { return ((x.entry.addedAt || 0) - (y.entry.addedAt || 0)) || (order[x.key] - order[y.key]); },
       part: byPart,
@@ -13595,7 +13604,7 @@
         var forLabel = wantedForLabel(forSetSel ? forSetSel.value : "", forInput ? forInput.value : "");
         addToWantedListBank({
           type: typeSelect.value,
-          itemNo: itemNo,
+          itemNo: normalizeSetFigNo(typeSelect.value, itemNo),
           colorId: parseInt(colorInput.value, 10) || 0,
           name: wantedManualDraft.name || "",
           quantity: Math.max(1, parseInt(qtyInput.value, 10) || 1),
@@ -13788,6 +13797,14 @@
     redrawWantedNoOrder();
   }
 
+  // The QT scores of the sets waiting for this manual, best first: the ones it was wanted for, else any here without one.
+  function wantedManualQt(entry) {
+    if (entry.type !== "INSTRUCTION") return [];
+    var sets = (sortList || []).filter(function (e) { return e.setNo === entry.itemNo && !e.collected && !(sortNum(e.manual) > 0); });
+    var marked = sets.filter(function (e) { return e.manualWanted; });
+    return (marked.length ? marked : sets.filter(function (e) { return e.decision !== "part"; })).map(function (e) { return sortQuickTurn(e).score; }).sort(function (a, b) { return b - a; });
+  }
+
   // Wanted line key -> the sets / figs in progress waiting for it, e.g. ["7000-1_SW", "sw0469 for 9491-1_SW (2)"].
   function wantedTies() {
     var out = {};
@@ -13818,7 +13835,7 @@
     if (ties) sources = sources.filter(function (x) { return x !== "Sort List" && !ties.some(function (t) { return x.indexOf(t.replace(/ \(\d+\)$/, "")) === 0; }); });
     sources = sources.map(function (x) { return x === "Sort List" ? "Sets" : x; }); // saved under the page's old name
     var forNotes = allSources.filter(function (x) { return /^Piece for /.test(x); });
-    var k = escapeHtml(key);
+    var k = escapeHtml(key), qts = wantedManualQt(entry);
     return '<div class="item-row wanted-bank-row">'
       + '<div class="item-thumb">' + thumbHtml(pseudoItem) + '<span class="qty-chip">' + entry.quantity + '</span></div>'
       + '<div class="item-body">'
@@ -13829,6 +13846,7 @@
       + '<div class="item-name">' + escapeHtml(entry.name || "") + '</div>'
       + (isRealColorName(colorName) ? '<div class="item-color">' + escapeHtml(colorName) + '</div>' : '')
       + partCostHtml(key, entry.quantity)
+      + (qts.length ? '<div class="item-color">Set’s QT ' + qts.map(function (q) { return '<b class="' + sortBand("qt", q) + '">' + Math.round(q) + '</b>'; }).join(", ") + '</div>' : '')
       + (ties ? '<div class="item-color">For ' + escapeHtml(ties.slice(0, 4).join(", ") + (ties.length > 4 ? " and " + (ties.length - 4) + " more" : "")) + '</div>' : '')
       + (sources.length ? '<div class="item-color">From: ' + escapeHtml(sources.join(", ")) + '</div>' : '')
       + (wantedUploaded(entry) ? '<div class="item-color">' + (wantedUploaded(entry) < entry.quantity ? wantedUploaded(entry) + ' of ' + entry.quantity + ' uploaded' : 'Uploaded') + (entry.upAt ? ' ' + escapeHtml(formatDate(new Date(entry.upAt).toISOString())) : '') + '</div>' : '')
@@ -17476,6 +17494,7 @@
     var old = p.orig[1], left = JSON.parse(JSON.stringify(old)), spareN = spares.reduce(function (t, x) { return t + x.list.length; }, 0);
     if (!window.confirm("Finish sorting " + sortSetLabel(e) + "?\n\n• " + sortSetLabel(e) + " → Sell complete" + (sortFigCounts(e).have < sortFigCounts(e).need || !(sortNum(e.manual) > 0) ? " (still missing a fig or the manual)" : "")
       + "\n• " + sortSetLabel(old) + ", the leftover pieces → Sets going to bulk" + (spareN ? "\n• " + spareN + " spare fig" + (spareN === 1 ? "" : "s") + " → ready to send to Add Inventory: " + spares.map(function (x) { return x.f.itemNo + (x.list.length > 1 ? " ×" + x.list.length : ""); }).join(", ") : "")
+      + (p.orig.filter(function (m) { return sortNum(m.manual) > 0; }).length > 1 ? "\n• The spare manual → ready to send with them" : "")
       + (paid ? "\n\nPaid: " + sortMoney(paid - forLeft) + " on the set, " + sortMoney(forLeft) + " on the leftovers." : ""))) return;
     var second = function (k) { return p.orig.map(function (m) { return sortNum(m[k]); }).sort(function (a, b) { return b - a; })[1] || 0; };
     ["parts", "partsInfo", "partsFinal", "figsWanted", "figsOrdered", "partsWanted", "partsOrdered", "manualWanted", "manualOrdered", "ordElse", "bulkLb", "tradedFrom", "combinedWith", "target", "pile"].forEach(function (k) { delete left[k]; });
@@ -17751,7 +17770,7 @@
         });
         var lbs = bulkScaled(a.parts.generalG / GRAMS_PER_LB, a.parts.figPartsG / GRAMS_PER_LB, e.bulkLb);
         plan.bulk.push({
-          id: e.id, label: label, name: e.name || "", figs: listed, was: sortCombinedText(e), actual: e.bulkLb > 0 ? e.bulkLb : null, estLb: (a.parts.generalG + a.parts.figPartsG) / GRAMS_PER_LB,
+          id: e.id, label: label, name: e.name || "", figs: listed, manual: sortNum(e.manual) > 0 ? { itemNo: e.setNo, qty: 1, rating: sortNum(e.manual), price: e.manualPrice || 0 } : null, was: sortCombinedText(e), actual: e.bulkLb > 0 ? e.bulkLb : null, estLb: (a.parts.generalG + a.parts.figPartsG) / GRAMS_PER_LB,
           generalLb: lbs.general, figPartsLb: lbs.figParts,
           hasWeight: e.setWeightG > 0,
         });
@@ -17824,6 +17843,7 @@
       gen += b.generalLb; fp += b.figPartsLb;
       out.push(b.label + " " + b.name + " - general parts " + sortLbs(b.generalLb) + ", fig parts " + sortLbs(b.figPartsLb));
       b.figs.forEach(function (f) { out.push("   list: " + f.itemNo + " x" + f.qty + " " + f.name + " (" + f.cond + ")"); });
+      if (b.manual) out.push("   list: manual (" + b.manual.rating + "/10)");
     });
     if (sortBulked.length) out.push("(" + sortBulked.length + " already dumped to bulk)");
     if (plan.bulk.length) out.push("TOTAL BULK: general parts " + sortLbs(gen) + ", fig parts " + sortLbs(fp));
@@ -17923,9 +17943,9 @@
   function sortBulkFigsLeft(rows) {
     var out = [];
     rows.forEach(function (b) {
-      b.figs.forEach(function (f) {
+      b.figs.concat(b.manual || []).forEach(function (f) {
         var there = (inventoryRows || []).reduce(function (n, r) { return n + (r.fromSort && r.sortParts && r.itemNo === f.itemNo ? r.sortParts[b.id] || 0 : 0); }, 0);
-        if (f.qty > there) out.push(f.itemNo + (f.qty - there > 1 ? " ×" + (f.qty - there) : "") + " (" + b.label + ")");
+        if (f.qty > there) out.push((f.rating ? "manual" : f.itemNo) + (f.qty - there > 1 ? " ×" + (f.qty - there) : "") + " (" + b.label + ")");
       });
     });
     return out;
@@ -17935,7 +17955,7 @@
     if (!rows.length) return;
     var left = sortBulkFigsLeft(rows), many = rows.length !== 1, est = rows.reduce(function (n, b) { return n + b.generalLb + b.figPartsLb; }, 0), total = !id && sortBulkTotal;
     var ask = (many ? "Move " + rows.length + " sets to bulk?\n" + rows.map(function (b) { return "• " + b.label + (b.name ? " " + b.name : ""); }).join("\n") : "Move " + rows[0].label + " to bulk?")
-      + (left.length ? "\n\nThese figs aren’t in Add Inventory. If you haven’t listed them yet, cancel and send them first:\n" + left.slice(0, 12).join(", ") + (left.length > 12 ? " and " + (left.length - 12) + " more" : "") : "")
+      + (left.length ? "\n\nThese aren’t in Add Inventory. If you haven’t listed them yet, cancel and send them first:\n" + left.slice(0, 12).join(", ") + (left.length > 12 ? " and " + (left.length - 12) + " more" : "") : "")
       + (total ? "\n\nTotal weight: " + sortLbs(total) : "") + "\n\n" + (many ? "They leave" : "It leaves") + " the Sets list and " + (many ? "count" : "counts") + " under Dumped to bulk.";
     if ((!id || left.length) && !window.confirm(ask)) return; // one set with nothing left over is just a check-off: Put back undoes it
     sortHold("#sortOutBulk", function () {
@@ -18009,6 +18029,7 @@
       var figLines = b.figs.length
         ? b.figs.map(function (f) { return '<div class="sort-out-sub">List: <span class="mono">' + escapeHtml(f.itemNo) + '</span> ×' + f.qty + ' ' + escapeHtml(f.name) + '</div>'; }).join("")
         : '<div class="sort-out-sub">No figs checked off.</div>';
+      if (b.manual) figLines += '<div class="sort-out-sub">List: manual (' + b.manual.rating + '/10)</div>';
       return '<div class="sort-out-row"><div class="sort-out-main"><span><span class="mono">' + escapeHtml(b.label) + '</span> ' + escapeHtml(b.name) + '</span></div>'
         + (b.was ? '<div class="sort-out-sub sort-combo-note">' + escapeHtml(b.was) + '</div>' : '')
         + '<div class="sort-out-sub">General parts ' + sortLbs(b.generalLb) + ' · fig parts ' + sortLbs(b.figPartsLb) + (b.actual ? ' (your weight)' : b.hasWeight ? ' (estimate)' : ' (no set weight)') + '</div>'
@@ -18017,8 +18038,8 @@
         + '</div>';
     }).join("") + '<div class="sort-out-row"><div class="sort-out-main"><span>Total to bulk</span><b>' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts</b></div></div>'
       : '<div class="sort-out-sub">None.</div>';
-    if (plan.bulk.some(function (b) { return b.figs.length; })) {
-      html += '<button type="button" class="reset-btn sort-out-btn" id="sortToInventoryBtn">Send figs to Add Inventory…</button>';
+    if (plan.bulk.some(function (b) { return b.figs.length || b.manual; })) {
+      html += '<button type="button" class="reset-btn sort-out-btn" id="sortToInventoryBtn">Send ' + (plan.bulk.some(function (b) { return b.manual; }) ? 'figs &amp; manuals' : 'figs') + ' to Add Inventory…</button>';
     }
     html += sortBulkedHtml();
     // Ready to sell
@@ -18403,6 +18424,7 @@
       });
     });
     var add = {}, hurtRows = []; // a damaged copy is its own listing
+    var manuals = plan.bulk.filter(function (b) { return b.manual && !already[b.id + "|" + b.manual.itemNo]; }); // one listing each: their condition differs
     plan.bulk.forEach(function (b) {
       b.figs.forEach(function (f) {
         if (f.rb) return; // no BrickLink number yet — can't be listed
@@ -18420,8 +18442,8 @@
       });
     });
     var keys = Object.keys(add);
-    if (!keys.length && !hurtRows.length) {
-      window.alert("Those figs are already in Add Inventory.");
+    if (!keys.length && !hurtRows.length && !manuals.length) {
+      window.alert("Those are already in Add Inventory.");
       goToInventory(true);
       return;
     }
@@ -18429,7 +18451,7 @@
     (inventoryRows || []).forEach(function (r) { if (r.fromSort && r.sortParts && !r.sortDamaged && !(r.result && r.result.success)) waiting[r.itemNo] = r; });
     var raised = keys.filter(function (k) { return waiting[k]; }).length;
     var pieces = keys.reduce(function (n, k) { return n + add[k].qty; }, hurtRows.length), listings = keys.length + hurtRows.length;
-    if (!window.confirm("Add " + listings + " fig" + (listings === 1 ? "" : "s") + " (" + pieces + " total) to Add Inventory for review?"
+    if (!window.confirm("Add " + (listings ? listings + " fig" + (listings === 1 ? "" : "s") + " (" + pieces + " total)" : "") + (listings && manuals.length ? " and " : "") + (manuals.length ? manuals.length + " manual" + (manuals.length === 1 ? "" : "s") : "") + " to Add Inventory for review?"
       + (raised ? "\n" + raised + " of them are already waiting there — their quantity goes up." : "")
       + "\nNothing goes to BrickLink until you submit there.")) return;
     if (!inventoryRows) inventoryRows = [];
@@ -18440,6 +18462,16 @@
         w.quantity = (parseInt(w.quantity, 10) || 0) + add[k].qty;
         Object.keys(add[k].parts).forEach(function (id) { w.sortParts[id] = (w.sortParts[id] || 0) + add[k].parts[id]; });
       } else fresh.push(add[k]);
+    });
+    manuals.slice().reverse().forEach(function (b) {
+      var row = csvObjToInventoryRow({
+        ITEMTYPE: "I", ITEMID: b.manual.itemNo, COLOR: "0", COLORNAME: "", ITEMNAME: decodeHtmlEntities(b.name) + " (instructions)", QTY: "1",
+        CONDITION: "U", PRICE: b.manual.price > 0 ? b.manual.price : "", REMARKS: "", DESCRIPTION: "",
+      });
+      row.description = manualDescription("U", b.manual.rating);
+      row.fromSort = true;
+      row.sortParts = {}; row.sortParts[b.id] = 1;
+      inventoryRows.unshift(row);
     });
     fresh.concat(hurtRows).reverse().forEach(function (f) {
       var row = csvObjToInventoryRow({
