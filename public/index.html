@@ -16291,9 +16291,10 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (currentView === "sort-list") fitSortIcons(); });
 
   // The green check by a set's number: its parts check is finished with nothing missing, every fig is in hand, and it has a
-  // route that leads to Add Inventory (not Combine, Save for later or Add to collection).
+  // route that leads to Add Inventory (not Combine, Save for later or Add to collection). Sell complete needs its manual too.
   function sortReadyToList(e) {
     if (e.collected || e.status === "loading" || !e.partsDone || ["set", "asis", "part"].indexOf(e.decision) === -1) return false;
+    if (e.decision === "set" && !(sortNum(e.manual) > 0)) return false;
     var p = e.partsFinal || e.partsInfo, c = sortFigCounts(e);
     return !!p && p.pieces > 0 && p.found >= p.pieces && c.have >= c.need;
   }
@@ -16314,7 +16315,7 @@
     }
     return '<div class="item-line1">'
       + '<span class="item-no mono">' + escapeHtml(sortIdComplete(e) ? sortEntryId(e) : e.setNo)
-      + (sortReadyToList(e) ? '<span class="feedback-icon sort-ready" role="img" aria-label="Ready for Add Inventory" title="Parts check finished with every part, every fig in hand, route decided">✓</span>' : '') + '</span>'
+      + (sortReadyToList(e) ? '<span class="feedback-icon sort-ready" role="img" aria-label="Ready for Add Inventory" title="Parts check finished with every part, every fig in hand, route decided' + (e.decision === "set" ? ', manual included' : '') + '">✓</span>' : '') + '</span>'
       + sortIconsHtml(e)
       + '<span class="item-line1-right sort-right-stack">' + sortVerdictHtml(e, a) + '</span>'
       + '</div>'
