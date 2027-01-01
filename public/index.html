@@ -1166,6 +1166,7 @@
   .reset-btn.sort-tint-green { background: color-mix(in srgb, var(--success) 16%, transparent); border-color: var(--success); color: var(--success); font-weight: 600; }
   .reset-btn.sort-tint-red { background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: var(--danger); color: var(--danger); font-weight: 600; }
   #view-sort-list #sortAddInput { border: 1.5px solid var(--text-secondary); height: 42px; box-sizing: border-box; font-size: 14px; padding: 0 12px; }
+  #view-sort-list #sortAddClearBtn { height: 42px; padding: 0 14px; font-size: 14px; }
   #view-sort-list #sortAddBtn { height: 42px; padding: 0 18px; font-size: 14px; }
   #view-sort-list #sortAddInput:focus { outline: none; border-color: var(--text); }
   /* "Rates & assumptions" and "Check a fig list" open like block buttons, not text links. */
@@ -18159,7 +18160,12 @@
     else header.insertBefore(fresh, header.querySelector(".sort-list-count"));
   }
 
+  function syncSortClearBtn() {
+    var box = document.getElementById("sortAddInput"), btn = document.getElementById("sortAddClearBtn");
+    if (box && btn) btn.classList.toggle("hidden", !box.value);
+  }
   function renderSortList() {
+    syncSortClearBtn();
     var wrap = document.getElementById("sortListWrap");
     if (!wrap) return;
     scheduleSortOutputs();
@@ -18562,6 +18568,7 @@
         + '<div class="wanted-manual-add"><div class="wanted-manual-itemno-row">'
         + '<input type="text" class="wanted-manual-itemno-input" id="sortAddInput" placeholder="' + (sortMode === "collect" ? 'Search, or add by number…' : 'Search your sets, or add by number…') + '" autocomplete="off">'
         + '<button type="button" class="reset-btn sort-tint-green" id="sortAddBtn">Add</button>'
+        + '<button type="button" class="reset-btn sort-tint-red hidden" id="sortAddClearBtn">Clear</button>'
         + '</div></div>'
         + sortFigMatchPanelHtml()
         + sortThemeDatalistHtml()
@@ -18606,8 +18613,9 @@
     if (!input || !input.value.trim()) return;
     var raw = input.value;
     // The box also searches: words aren't a set to add.
-    if (!/\d{3,}/.test(raw)) { window.alert("Add needs a set number, like 75192. What you've typed is just narrowing the list — tap ✕ Clear search to see everything."); return; }
+    if (!/\d{3,}/.test(raw)) { window.alert("Add needs a set number, like 75192. What you've typed is just narrowing the list — tap Clear to see everything."); return; }
     input.value = "";
+    syncSortClearBtn();
     if (sortSearch) { sortSearch = ""; renderSortList(); }
     addToSortList(raw, null, sortMode === "collect").catch(function (err) {
       window.alert("Couldn’t add it: " + err.message);
@@ -18668,10 +18676,12 @@
         }).catch(function () { t.textContent = "Couldn’t copy"; setTimeout(function () { t.textContent = "Copy"; }, 1800); });
         return;
       }
-      if (t.id === "sortSearchClearBtn") {
+      if (t.id === "sortSearchClearBtn" || t.id === "sortAddClearBtn") {
+        clearTimeout(sortSearchTimer);
         sortSearch = "";
         var sb = document.getElementById("sortAddInput"); if (sb) sb.value = "";
         renderSortList();
+        if (sb && t.id === "sortAddClearBtn") sb.focus();
         return;
       }
       if (t.id === "sortSyncWantedBtn") { handleSortSyncWanted(); return; }
@@ -18860,6 +18870,7 @@
       if (ev.target.id === "sortFigListText") sortFigListText = ev.target.value;
       if (ev.target.id === "sortAddInput") {
         sortSearch = ev.target.value.trim();
+        syncSortClearBtn();
         clearTimeout(sortSearchTimer);
         sortSearchTimer = setTimeout(renderSortList, 120);
       }

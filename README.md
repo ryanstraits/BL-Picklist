@@ -900,6 +900,7 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Clear beside Add on the Sets page (Jan 2027)** — appears in the search / add box's row (Sets and Collection) while something is typed, like Manage's; the list's own Clear search stays further down.
 - **Blue count on verified sections (Jan 2027)** — on Manage, a section's lot count (item type, theme, All, Recently Added) gets a blue outline once every lot in it is verified.
 - **Green check on ready sets (Jan 2027)** — on the Sets page, a ✓ follows the set number once its parts check is finished with no part missing, every fig is in hand, and its decision is Sell complete (which also needs its manual), Sell as-is or Part out.
 - **Finished figs to their sets at once, smaller on laptops (Jan 2027)** — In progress also has one button that adds every finished set fig to its set (one the set has no place for is left alone). Screens worked with a mouse are enlarged 15%; iPads stay at 25%, phones unchanged.
