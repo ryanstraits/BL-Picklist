@@ -1142,7 +1142,6 @@
   .sort-out-main { display: flex; justify-content: space-between; gap: 10px; }
   .sort-out-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
   #sortOutputs .sort-bulk-bar { margin: 10px 0 0; color: var(--text); }
-  .sort-bulk-all { margin-top: 10px; }
   .sort-out-card { margin-top: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
   .sort-out-card > .sort-out-title { margin-top: 0; }
   .sort-out-card > .sort-out-row:last-child { border-bottom: 0; padding-bottom: 0; }
@@ -17786,6 +17785,11 @@
     var gen = 0, fp = 0;
     plan.bulk.forEach(function (b) { gen += b.generalLb; fp += b.figPartsLb; });
     html += '<h3 class="sort-out-title" id="sortOutBulk">Sets going to bulk (' + plan.bulk.length + (plan.bulk.length ? ' · ' + sortLbs(gen + fp) : '') + ')' + sortUpLinkHtml() + '</h3>';
+    if (plan.bulk.length > 1) {
+      html += '<div class="sort-out-row"><div class="sort-out-sub">Weighed them together? Enter the total and it’s shared out by each set’s size.</div><div class="price-box-row">'
+        + bulkWeightHtml("all", sortBulkTotal, gen + fp)
+        + '<button type="button" class="reset-btn sort-tint-green" data-bulk="all">Move all ' + plan.bulk.length + ' to bulk…</button></div></div>';
+    }
     html += plan.bulk.length ? plan.bulk.map(function (b) {
       var figLines = b.figs.length
         ? b.figs.map(function (f) { return '<div class="sort-out-sub">List: <span class="mono">' + escapeHtml(f.itemNo) + '</span> ×' + f.qty + ' ' + escapeHtml(f.name) + '</div>'; }).join("")
@@ -17796,9 +17800,6 @@
         + '<div class="price-box-row">' + bulkWeightHtml(b.id, b.actual, b.estLb) + '<button type="button" class="reset-btn sort-tint-green" data-bulk="one" data-id="' + escapeHtml(b.id) + '">Move to bulk</button></div>'
         + '</div>';
     }).join("") + '<div class="sort-out-row"><div class="sort-out-main"><span>Total to bulk</span><b>' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts</b></div></div>'
-      + (plan.bulk.length > 1 ? '<div class="sort-out-sub sort-bulk-all">Weighed them together? Enter the total and it’s shared out by each set’s size.</div><div class="price-box-row">'
-        + bulkWeightHtml("all", sortBulkTotal, plan.bulk.reduce(function (n, b) { return n + b.generalLb + b.figPartsLb; }, 0))
-        + '<button type="button" class="reset-btn sort-tint-green" data-bulk="all">Move all ' + plan.bulk.length + ' to bulk…</button></div>' : '')
       : '<div class="sort-out-sub">None.</div>';
     if (plan.bulk.some(function (b) { return b.figs.length; })) {
       html += '<button type="button" class="reset-btn sort-out-btn" id="sortToInventoryBtn">Send figs to Add Inventory…</button>';
@@ -17813,10 +17814,6 @@
           r.paid !== null ? 'paid ' + sortMoney(r.paid) : ''].filter(Boolean).join(' · '));
     }).join("") : '<div class="sort-out-sub">None yet.</div>';
     if (plan.ready.length) html += '<button type="button" class="reset-btn sort-out-btn" id="sortReadyToInventoryBtn">Send these sets to Add Inventory…</button>';
-    if (plan.waiting.length) {
-      html += '<h3 class="sort-out-title" id="sortOutWaiting">Not finished yet (' + plan.waiting.length + ')' + sortUpLinkHtml() + '</h3>'
-        + plan.waiting.map(function (w) { return sortOutRow('<span class="mono">' + escapeHtml(w.label) + '</span> ' + escapeHtml(w.name), '', 'Left: ' + escapeHtml(w.left.join(' · '))); }).join("");
-    }
     // Combined sets
     if (plan.combos && plan.combos.length) {
       var gainTotal = plan.combos.reduce(function (n, r) { return n + r.gain; }, 0);
@@ -17905,6 +17902,10 @@
         return sortOutRow('<span class="mono">' + escapeHtml(h.label) + '</span> ' + escapeHtml(h.name), "",
           h.missing.length ? 'Missing: ' + escapeHtml(h.missing.map(function (m) { return m.itemNo + (m.qty > 1 ? ' ×' + m.qty : '') + ' ' + m.name; }).join(', ')) : 'No figs missing');
       }).join("");
+    }
+    if (plan.waiting.length) {
+      html += '<h3 class="sort-out-title" id="sortOutWaiting">Not finished yet (' + plan.waiting.length + ')' + sortUpLinkHtml() + '</h3>'
+        + plan.waiting.map(function (w) { return sortOutRow('<span class="mono">' + escapeHtml(w.label) + '</span> ' + escapeHtml(w.name), '', 'Left: ' + escapeHtml(w.left.join(' · '))); }).join("");
     }
     return '<div class="sort-out">' + sortOutCards(html) + '<a class="reset-btn sort-out-btn" id="sortEmailBtn" href="' + escapeHtml(sortPlanEmailHref(plan)) + '">Email these lists</a></div>';
   }
