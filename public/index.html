@@ -830,7 +830,7 @@
   .sort-combo-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font-family: inherit; font-size: 12.5px; padding: 7px 8px; margin-top: 4px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
   .sort-combo-row.on { border-color: var(--success); }
   .sort-combo-check { flex: none; width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--success); font-weight: 800; }
-  .sort-combo-note { color: var(--info); font-weight: 600; }
+  .sort-combo-note, .sort-out-sub.sort-combo-note { color: var(--info); font-weight: 600; }
   /* Top line of a card: set number, status icons, verdict. The icons sit beside the
      number when they fit; fitSortIcons() moves them to their own line under it when
      they don't (it measures, so it works at any width and any number of figs). */
@@ -14435,6 +14435,7 @@
         e.status = "ready";
         e.error = "";
       });
+      sortMarkOldCombined(list);
       // Sets already dumped to bulk are kept apart. After two months only what the totals need is kept of one.
       sortBulked = list.filter(function (e) { return e.bulked; }).map(function (e) {
         return Date.now() - e.bulked.at < 60 * 86400000 ? e : { id: e.id, setNo: e.setNo, name: e.name, copyNo: e.copyNo, theme: e.theme, paid: e.paid, bulked: e.bulked };
@@ -16325,8 +16326,34 @@
     });
   }
 
+  // After a trade is applied: combinedInto (on a copy that was parted out) and combinedWith (on the one kept) hold
+  // the other copies' { id, label }. The label is read fresh while that copy is still here, in case its number changed.
+  function sortCombinedText(e) {
+    var name = function (x) { var o = sortFindEntry(x.id) || sortBulked.filter(function (y) { return y.id === x.id; })[0]; return o ? sortSetLabel(o) : x.label; };
+    var bits = [];
+    if (e.combinedInto) bits.push("Combined into " + name(e.combinedInto));
+    if ((e.combinedWith || []).length) bits.push("Combined with " + e.combinedWith.map(name).join(", "));
+    return bits.join(" · ");
+  }
+  function sortMarkCombined(target, donors) { // donors: { id, label }
+    target.combinedWith = (target.combinedWith || []).filter(function (x) { return !donors.some(function (d) { return d.id && d.id === x.id; }); }).concat(donors);
+  }
+  // Trades applied before these were kept: the copy kept remembers which copies it took from (tradedFrom).
+  function sortMarkOldCombined(list) {
+    list.forEach(function (t) {
+      if (!(t.tradedFrom || []).length || t.combinedWith) return;
+      sortMarkCombined(t, t.tradedFrom.map(function (label) {
+        var d = list.filter(function (x) { return x !== t && x.setNo === t.setNo && x.decision === "part" && sortSetLabel(x) === label; })[0];
+        if (d && !d.combinedInto) d.combinedInto = { id: t.id, label: sortSetLabel(t) };
+        return { id: d ? d.id : "", label: label };
+      }));
+    });
+  }
   function sortComboNoteHtml(e) {
-    if (e.decision !== "combine") return "";
+    if (e.decision !== "combine") {
+      var was = sortCombinedText(e);
+      return was ? '<div class="sort-desc sort-combo-note">' + escapeHtml(was) + '</div>' : "";
+    }
     var group = sortComboGroups().filter(function (g) { return g.members.indexOf(e) !== -1; })[0];
     if (!group) return '<div class="sort-desc sort-combo-note">Combine — pick another copy</div>';
     var cr = sortComboResult(group), mine = cr.items.filter(function (it) { return it.entry === e; })[0];
@@ -17340,6 +17367,8 @@
       e.decision = donors.indexOf(e) !== -1 ? "part" : c.decision; e.combo = ""; e.comboLead = false;
       if (e === r.target && c._from && c._from.length) e.tradedFrom = c._from.slice(); // for the listing's remarks
     });
+    sortMarkCombined(r.target, donors.map(function (d) { return { id: d.id, label: sortSetLabel(d) }; }));
+    donors.forEach(function (d) { d.combinedInto = { id: r.target.id, label: sortSetLabel(r.target) }; });
     saveSortList();
     renderSortList();
     renderSortOutputs();
@@ -17541,7 +17570,7 @@
         });
         var lbs = bulkScaled(a.parts.generalG / GRAMS_PER_LB, a.parts.figPartsG / GRAMS_PER_LB, e.bulkLb);
         plan.bulk.push({
-          id: e.id, label: label, name: e.name || "", figs: listed, actual: e.bulkLb > 0 ? e.bulkLb : null, estLb: (a.parts.generalG + a.parts.figPartsG) / GRAMS_PER_LB,
+          id: e.id, label: label, name: e.name || "", figs: listed, was: sortCombinedText(e), actual: e.bulkLb > 0 ? e.bulkLb : null, estLb: (a.parts.generalG + a.parts.figPartsG) / GRAMS_PER_LB,
           generalLb: lbs.general, figPartsLb: lbs.figParts,
           hasWeight: e.setWeightG > 0,
         });
@@ -17699,7 +17728,7 @@
       + '<button type="button" class="sale-area-collapsed-btn sort-bulk-bar" data-bulk="open" aria-expanded="' + sortBulkOpen + '">' + (sortBulkOpen ? '▾ Hide' : '▸ Show') + ' the set' + (n === 1 ? '' : 's') + '</button>'
       + (sortBulkOpen ? list.map(function (e) {
         return '<div class="sort-out-row sort-bulk-row"><span class="mono">' + escapeHtml(sortSetLabel(e)) + '</span> ' + escapeHtml(e.name || "")
-          + '<div class="sort-out-sub">' + new Date(e.bulked.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + ' · ' + sortLbs((e.bulked.general || 0) + (e.bulked.figParts || 0)) + (e.bulked.actual ? ' (your weight)' : ' (estimate)') + '</div>'
+          + '<div class="sort-out-sub">' + new Date(e.bulked.at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) + ' · ' + sortLbs((e.bulked.general || 0) + (e.bulked.figParts || 0)) + (e.bulked.actual ? ' (your weight)' : ' (estimate)') + (sortCombinedText(e) ? ' · ' + escapeHtml(sortCombinedText(e)) : '') + '</div>'
           + '<div class="price-box-row">' + bulkWeightHtml(e.id, e.bulked.actual, e.bulked.est >= 0 ? e.bulked.est : (e.bulked.general || 0) + (e.bulked.figParts || 0))
           + (e.figs ? '<button type="button" class="reset-btn" data-bulk="back" data-id="' + escapeHtml(e.id) + '">Put back</button>' : '') + '</div></div>';
       }).join("") : '');
@@ -17795,6 +17824,7 @@
         ? b.figs.map(function (f) { return '<div class="sort-out-sub">List: <span class="mono">' + escapeHtml(f.itemNo) + '</span> ×' + f.qty + ' ' + escapeHtml(f.name) + '</div>'; }).join("")
         : '<div class="sort-out-sub">No figs checked off.</div>';
       return '<div class="sort-out-row"><div class="sort-out-main"><span><span class="mono">' + escapeHtml(b.label) + '</span> ' + escapeHtml(b.name) + '</span></div>'
+        + (b.was ? '<div class="sort-out-sub sort-combo-note">' + escapeHtml(b.was) + '</div>' : '')
         + '<div class="sort-out-sub">General parts ' + sortLbs(b.generalLb) + ' · fig parts ' + sortLbs(b.figPartsLb) + (b.actual ? ' (your weight)' : b.hasWeight ? ' (estimate)' : ' (no set weight)') + '</div>'
         + figLines
         + '<div class="price-box-row">' + bulkWeightHtml(b.id, b.actual, b.estLb) + '<button type="button" class="reset-btn sort-tint-green" data-bulk="one" data-id="' + escapeHtml(b.id) + '">Move to bulk</button></div>'
