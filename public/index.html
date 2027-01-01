@@ -2082,6 +2082,7 @@
     border-radius: 999px;
     padding: 2px 9px;
   }
+  .browse-tile-count.verified { box-shadow: 0 0 0 1.5px var(--info); } /* every lot in it verified, like a verified card */
   /* Right-aligned, stacked, close to the count pill it sits under — Ryan's
      own ask, so value/avg read as "belonging to" the quantity rather than
      floating separately in the tile. Total value and avg price each get
@@ -7950,7 +7951,7 @@
       items += qty;
       value += qty * price;
     });
-    return { lots: rows.length, items: items, value: value, avgPrice: items > 0 ? value / items : 0 };
+    return { lots: rows.length, items: items, value: value, avgPrice: items > 0 ? value / items : 0, verified: rows.length > 0 && rows.every(manageIsVerified) };
   }
   function manageInventoryStatsHtml(stats) {
     return '<div class="stats-summary manage-inventory-stats">'
@@ -7970,7 +7971,7 @@
   // number (not "avg $X") to match how the number itself reads first.
   function browseTileStatsHtml(stats) {
     return '<span class="browse-tile-stats">'
-      + '<span class="browse-tile-count">' + stats.lots + '</span>'
+      + '<span class="browse-tile-count' + (stats.verified ? ' verified" title="Every lot verified' : '') + '">' + stats.lots + '</span>'
       + '<span class="browse-tile-value-box">' + escapeHtml(formatCurrency(stats.value, "USD")) + '</span>'
       + '<span class="browse-tile-avg-box">' + escapeHtml(formatCurrency(stats.avgPrice, "USD")) + ' avg</span>'
       + '</span>';
