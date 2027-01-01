@@ -74,8 +74,8 @@ they're touched. Before adding a control, find the existing one that does the sa
 - **Rows of controls** wrap as equal-size grids (e.g. the 2×2 actions on the Want page), not ragged flex lines.
 - **Colors** come from the CSS variables (`--info`, `--success`, `--danger`, `--accent`, `--purple`, `--sky`,
   `--onlist`); don't hard-code colors, and keep light and dark themes working.
-- **Status language**: grey = not yet, yellow (`--onlist`) = on the Wanted list, white + dot = on order, blue outline
-  = verified / WIP.
+- **Status language**: grey = not yet, yellow (`--onlist`) = on the Wanted list, white + dot = on order, blue = being
+  built (figs), blue outline = verified / WIP.
 
 When a screen has its own odd one-off style, treat that as a bug to fix rather than a pattern to copy. After a UI
 change, take a screenshot at phone width (420px) to check it before pushing.

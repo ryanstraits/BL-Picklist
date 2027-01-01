@@ -870,6 +870,12 @@
   .sort-ic.wanted { color: var(--onlist); opacity: 1; }
   .sort-ic.ordered { color: var(--text); opacity: 1; }
   .sort-ic.ordered::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--onlist); }
+  /* Being put together under Figs > In progress: blue, like WIP. */
+  .sort-ic.building { color: var(--info); opacity: 1; }
+  .sort-figtile.building .item-thumb { box-shadow: 0 0 0 2px var(--info); border-radius: 8px; }
+  .sort-figtile-state { font-size: 10.5px; font-weight: 600; margin-top: 2px; color: var(--text); }
+  .sort-figtile.wanted .sort-figtile-state { color: var(--onlist); }
+  .sort-figtile.building .sort-figtile-state { color: var(--info); }
   .sort-figtile.wanted .item-thumb { box-shadow: 0 0 0 2px var(--onlist); border-radius: 8px; }
   .sort-figtile.ordered .item-thumb { box-shadow: 0 0 0 2px var(--text); border-radius: 8px; }
   .sort-figtile.wanted .sort-figtile-no { color: var(--onlist); }
@@ -15944,7 +15950,7 @@
   // (sortFigBuyEstimate), or the price typed into the fig's cost box in the
   // edit view, which takes precedence (override).
   function sortFigTileHtml(f, n, price, override, status, got) {
-    return '<div class="sort-figtile' + (status ? ' ' + status : '') + '"' + (status === 'ordered' ? ' title="On order"' : status === 'wanted' ? ' title="On your Wanted list"' : '') + '>'
+    return '<div class="sort-figtile' + (status ? ' ' + status : '') + '"' + (status === 'ordered' ? ' title="On order"' : status === 'wanted' ? ' title="On your Wanted list"' : status === 'building' ? ' title="In progress on the Figs page"' : '') + '>'
       // The fig number, above the picture, is the link into Lookup (not for Rebrickable-only figs, which
       // have no BrickLink number yet) — kept away from the ✓ in the picture's corner so the two are hard to mix up.
       + (f.rb ? '<div class="sort-figtile-no mono">' + escapeHtml(f.itemNo) + '</div>'
@@ -15954,22 +15960,36 @@
       + (got ? '<button type="button" class="sort-figgot" data-act="figgot" data-id="' + escapeHtml(got.id) + '" data-fig="' + escapeHtml(got.fig) + '" title="Got it — mark one as in hand" aria-label="Got it — mark one ' + escapeHtml(got.fig) + ' as in hand">✓</button>' : '')
       + '</div>'
       + '<div class="sort-figtile-cost' + (override ? ' override' : '') + '"' + (override ? ' title="Your cost"' : '') + '>' + (price > 0 ? sortMoney(price) : '—') + '</div>'
+      + (status ? '<div class="sort-figtile-state">' + { ordered: "On order", wanted: "Wanted", building: "Building" }[status] + '</div>' : '')
       + '</div>';
+  }
+  // The set's copies of this fig being put together: how many, and how many of those already count as on order (every
+  // piece in hand or on its way).
+  function sortFigBuilding(x, f) {
+    var out = { n: 0, marked: 0 };
+    Object.keys(placedAssign.builds).forEach(function (id) {
+      var b = placedAssign.builds[id];
+      if (b.setId === x.id && placedBuildFig(x, b) === f) { out.n++; if (b.mark) out.marked++; }
+    });
+    return out;
   }
   // The figs a set still lacks, lot by lot, and how many of them haven't been put on the
   // Wanted list from this card yet (so pressing the button twice never doubles up). The
   // Sort page's "Figs to buy" list at the bottom leaves out whatever was added from here.
-  // Where each missing fig stands: not sent anywhere, on the Wanted list (yellow), or on order — the
-  // order it's in was confirmed (white with a dot). Pieces: `have` are in hand, then ordered, wanted, none.
+  // Where each missing fig stands: being built (blue), not sent anywhere, on the Wanted list (yellow), or on order — the
+  // order it's in was confirmed (white with a dot). Pieces: `have` are in hand, then building, ordered, wanted, none.
   function sortFigStatusCounts(x) {
-    var out = { need: 0, have: 0, ordered: 0, wanted: 0, none: 0 };
+    var out = { need: 0, have: 0, building: 0, ordered: 0, wanted: 0, none: 0 };
     (x.figs || []).forEach(function (f) {
       var qty = f.qty || 1, have = sortClamp(f.have || 0, 0, qty), miss = qty - have;
       out.need += qty; out.have += have;
       if (miss <= 0) return;
       var tf = sortFigBuyTarget(f, sortFigUnit(f)).fig;
-      var sent = tf.rb ? 0 : Math.min(miss, (x.figsWanted || {})[tf.itemNo] || 0);
-      var ord = Math.min(sent, (x.figsOrdered || {})[tf.itemNo] || 0);
+      var b = sortFigBuilding(x, f), going = Math.min(miss, b.n), less = function (o) { return Math.max(0, ((o || {})[tf.itemNo] || 0) - b.marked); };
+      out.building += going;
+      miss -= going;
+      var sent = tf.rb ? 0 : Math.min(miss, less(x.figsWanted));
+      var ord = Math.min(sent, less(x.figsOrdered));
       out.ordered += ord; out.wanted += sent - ord; out.none += miss - sent;
     });
     return out;
@@ -15991,13 +16011,15 @@
   }
 
   function sortMissingFigsFor(x) {
-    var sent = x.figsWanted || {}, out = { lots: [], pieces: 0, addPieces: 0 };
+    var sent = x.figsWanted || {}, out = { lots: [], pieces: 0, addPieces: 0, building: 0 };
     (x.figs || []).forEach(function (f) {
       var qty = f.qty || 1, miss = qty - sortClamp(f.have || 0, 0, qty);
       if (miss <= 0) return;
       var tf = sortFigBuyTarget(f, sortFigUnit(f)).fig;
       if (tf.rb) return; // Rebrickable-only: no BrickLink number to want yet
-      var add = Math.max(0, miss - (sent[tf.itemNo] || 0));
+      var b = sortFigBuilding(x, f);
+      var add = Math.max(0, miss - b.n - Math.max(0, (sent[tf.itemNo] || 0) - b.marked));
+      out.building += Math.min(miss, b.n);
       out.lots.push({ fig: tf, miss: miss, add: add });
       out.pieces += miss; out.addPieces += add;
     });
@@ -16017,7 +16039,7 @@
         var mine = f.buyCost > 0, miss0 = qty - have;
         var sent0 = tgt.fig.rb ? 0 : Math.min(miss0, (e.figsWanted || {})[tgt.fig.itemNo] || 0);
         var ord0 = Math.min(sent0, (e.figsOrdered || {})[tgt.fig.itemNo] || 0);
-        needed.push(sortFigTileHtml(tgt.fig, miss0, mine ? f.buyCost : tgt.price, mine, sent0 >= miss0 && ord0 >= miss0 ? 'ordered' : sent0 > 0 ? 'wanted' : '', { id: e.id, fig: f.itemNo }));
+        needed.push(sortFigTileHtml(tgt.fig, miss0, mine ? f.buyCost : tgt.price, mine, sortFigBuilding(e, f).n ? 'building' : sent0 >= miss0 && ord0 >= miss0 ? 'ordered' : sent0 > 0 ? 'wanted' : '', { id: e.id, fig: f.itemNo }));
         neededN += miss0;
       }
     });
@@ -16040,7 +16062,7 @@
       var mf = sortMissingFigsFor(shown);
       if (mf.lots.length) {
         btns.push('<button type="button" class="reset-btn sort-tint-green sort-quick-btn sort-figwant-btn" data-act="figwant" data-id="' + id + '"' + (mf.addPieces === 0 ? ' disabled' : '') + '>'
-          + (mf.addPieces === 0 ? 'Figs on Wanted ✓' : '+ ' + mf.addPieces + ' fig' + (mf.addPieces === 1 ? '' : 's') + ' to Wanted') + '</button>');
+          + (mf.addPieces === 0 ? (mf.building ? 'Figs under way ✓' : 'Figs on Wanted ✓') : '+ ' + mf.addPieces + ' fig' + (mf.addPieces === 1 ? '' : 's') + ' to Wanted') + '</button>');
       }
       if (sortNum(shown.manual) === 0) {
         btns.push('<button type="button" class="reset-btn sort-tint-green sort-quick-btn" data-act="manualwant" data-id="' + id + '"' + (e.manualWanted ? ' disabled' : '') + '>'
@@ -16160,6 +16182,12 @@
   function patchSortComing() {
     updateFigBadges();
     if (currentView !== "sort-list" || sortPartsOpenId || !sortList) return;
+    // the fig icons and pictures too, when what's being built for a set isn't what its card was last patched with
+    sortScope().forEach(function (e) {
+      var now = Object.keys(placedAssign.builds).filter(function (id) { return placedAssign.builds[id].setId === e.id; }).map(function (id) { return id + (placedAssign.builds[id].mark ? "+" : ""); }).join();
+      var c = now && sortListView.querySelector('.sort-card[data-id="' + e.id + '"]');
+      if (c && c._builds !== now) { c._builds = now; patchSortCard(e.id); }
+    });
     sortScope().forEach(function (e) {
       var card = !sortIsCompact(e) && sortListView.querySelector('.sort-card[data-id="' + e.id + '"]');
       var head = card && card.querySelector(".sort-head-body"), old = head && head.querySelector(".sort-coming"), html = head ? sortComingHtml(e) : "";
@@ -16259,9 +16287,10 @@
     out += '<span class="sort-ic' + (partsDone ? ' on' : pw.state ? ' ' + pw.state : '') + '" title="' + ptip + '" aria-label="' + (pinfo ? 'Parts checked ' + pinfo.pct + ' percent' : 'Parts not checked') + '">' + SORT_ICON_SVG.brick + '</span>';
     if (c.need > 0) {
       var shown = Math.min(c.need, SORT_ICON_MAX_FIGS), fs = sortFigStatusCounts(src);
-      var tip = c.have + ' of ' + c.need + ' figs' + (fs.ordered ? ' · ' + fs.ordered + ' on order' : '') + (fs.wanted ? ' · ' + fs.wanted + ' on your Wanted list' : '');
+      var tip = c.have + ' of ' + c.need + ' figs' + (fs.building ? ' · ' + fs.building + ' being built' : '') + (fs.ordered ? ' · ' + fs.ordered + ' on order' : '') + (fs.wanted ? ' · ' + fs.wanted + ' on your Wanted list' : '');
       var states = [];
       for (var si = 0; si < fs.have; si++) states.push(' on');
+      for (si = 0; si < fs.building; si++) states.push(' building');
       for (si = 0; si < fs.ordered; si++) states.push(' ordered');
       for (si = 0; si < fs.wanted; si++) states.push(' wanted');
       out += '<span class="sort-ic-figs" title="' + tip + '" aria-label="' + tip + '">';
@@ -17300,7 +17329,7 @@
   }
 
   function sortPlan() {
-    var plan = { ready: [], waiting: 0, buy: [], manuals: [], pull: [], bulk: [], hold: [], keep: [], decided: 0, fromCards: 0, manualFromCards: 0 };
+    var plan = { ready: [], waiting: 0, buy: [], manuals: [], pull: [], bulk: [], hold: [], keep: [], decided: 0, building: 0, fromCards: 0, manualFromCards: 0 };
     var manualMap = {};
     var buyMap = {}, pullMap = {}, pools = {};
     var curId = null;
@@ -17368,7 +17397,10 @@
           var tgt = sortFigBuyTarget(f, unit);
           var buyPrice = tgt.price;
           var pool = pools[f.itemNo] || (pools[f.itemNo] = { own: sortOwnFigUnits(f.itemNo), free: 0, live: 0 });
-          for (var i = 0; i < miss; i++) {
+          var going = sortFigBuilding(e, f); // being built on the Figs page: nothing to buy or pull for those
+          if (going.marked) sentLeft[tgt.fig.itemNo] = Math.max(0, (sentLeft[tgt.fig.itemNo] || 0) - going.marked);
+          plan.building += Math.min(miss, going.n);
+          for (var i = going.n; i < miss; i++) {
             if (f.buyCost > 0) {
               if (sentLeft[tgt.fig.itemNo] > 0) { sentLeft[tgt.fig.itemNo]--; plan.fromCards++; continue; }
               var own = bump(buyMap, tgt.fig, label);
@@ -17583,6 +17615,9 @@
       html += '<button type="button" class="reset-btn sort-out-btn" id="sortBuyWantedBtn"' + (added ? ' disabled' : '') + '>'
         + (added ? 'Added to Wanted ✓' : 'Add all to Wanted list') + '</button>';
     } else html += '<div class="sort-out-sub">Nothing to buy.</div>';
+    if (plan.building > 0) {
+      html += '<div class="sort-out-sub">' + plan.building + ' fig' + (plan.building === 1 ? ' you’re building isn’t' : 's you’re building aren’t') + ' listed here.</div>';
+    }
     if (plan.fromCards > 0) {
       html += '<div class="sort-out-sub">' + plan.fromCards + ' fig' + (plan.fromCards === 1 ? '' : 's') + ' already added to Wanted from their own set cards aren’t listed here.</div>';
     }
