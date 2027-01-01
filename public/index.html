@@ -6057,7 +6057,7 @@
   // Each takes two BrickLink calls, so they're only fetched when asked for (opening a row's listings, or the
   // button that prices the whole list) and then remembered on this device; after 14 days they count as due again.
   var PART_PRICES_KEY = "part-prices-v1", PART_PRICE_FRESH = 14 * 24 * 60 * 60 * 1000;
-  var partPrices = null, partPriceBusy = {}, partPriceOpen = {}, partPriceRun = null, partPriceNote = null, partPricesTimer = null;
+  var partPrices = null, partPriceBusy = {}, partPriceOpen = {}, partPriceTapped = {}, partPriceRun = null, partPriceNote = null, partPricesTimer = null;
   function partPriceRow(key) { // "PART:3001:5", as on the Wanted list
     var a = key.indexOf(":"), b = key.lastIndexOf(":");
     return { key: key, type: key.slice(0, a), itemNo: key.slice(a + 1, b), colorId: Number(key.slice(b + 1)) || 0, priceExpanded: !!partPriceOpen[key] };
@@ -6118,10 +6118,16 @@
   function patchPartPrice(key) {
     var view = partPriceView();
     if (!view) return;
-    view.querySelectorAll("[data-partprice], [data-partcost]").forEach(function (el) {
-      if (el.getAttribute("data-partprice") === key) el.innerHTML = partPriceInner(key);
-      if (el.getAttribute("data-partcost") === key) el.textContent = partCostText(key, Number(el.getAttribute("data-qty")) || 0);
-    });
+    var fill = function () {
+      view.querySelectorAll("[data-partprice], [data-partcost]").forEach(function (el) {
+        if (el.getAttribute("data-partprice") === key) el.innerHTML = partPriceInner(key);
+        if (el.getAttribute("data-partcost") === key) el.textContent = partCostText(key, Number(el.getAttribute("data-qty")) || 0);
+      });
+    };
+    if (view === sortListView && !sortPartsOpenId) {
+      var tapped = partPriceTapped[key] && view.querySelector(partPriceTapped[key]), r = tapped && tapped.getBoundingClientRect();
+      sortHold(r && r.bottom > 0 && r.top < window.innerHeight ? partPriceTapped[key] : sortHoldPoint(), fill);
+    } else fill(); // another copy of the set may be open above
     patchPartCostBox();
   }
   // The list on screen: everything on the Wanted list, or what a set still misses and isn't on order.
@@ -6285,7 +6291,13 @@
       });
       if (!ready) loadPartPrice(key).catch(function () { /* the panel says so */ });
     }
+    var onCard = block.closest(".sort-card");
+    partPriceTapped[key] = onCard ? '.sort-card[data-id="' + onCard.getAttribute("data-id") + '"] [data-partprice]' : null;
+    var was = block.getBoundingClientRect().top;
+    if (partPriceView()) partPriceView().querySelectorAll("[data-partprice]").forEach(function (el) { if (el !== block && el.getAttribute("data-partprice") === key) el.innerHTML = partPriceInner(key); });
     block.innerHTML = partPriceInner(key);
+    var moved = block.getBoundingClientRect().top - was;
+    if (Math.abs(moved) > 1) window.scrollBy(0, moved);
     var top = block.getBoundingClientRect().top;
     if (!partPriceOpen[key] && top < 180 * uiZoom()) window.scrollBy(0, top - 300 * uiZoom()); // closed from the bottom of a long list: stay with its part
   });
@@ -17043,6 +17055,7 @@
     return '<div class="item-row sort-card' + (sortIsCompact(e) ? ' compact' : '') + (e.review ? ' needs-review' : '') + (e.wip ? ' is-wip' : '') + (e.collected && e.original ? ' is-original' : '') + '" data-id="' + escapeHtml(e.id) + '">'
       + '<div class="item-thumb">' + thumbHtml({ type: "SET", itemNo: e.setNo, colorId: 0, newOrUsed: "U" }) + '</div>'
       + '<div class="item-body sort-head-body">' + sortHeadBodyHtml(e) + '</div>'
+      + (failed || sortIsCompact(e) ? '' : partPriceHtml("SET:" + e.setNo + ":0")) // the set's BrickLink page and what's listed
       + body
       + (e.pile && !sortIsCompact(e) ? pileHtml(e) : '')
       + (sortIsCompact(e) ? '' : '<div class="sort-card-actions">'
