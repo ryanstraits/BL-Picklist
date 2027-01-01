@@ -16410,6 +16410,23 @@
     var p = e.partsFinal || e.partsInfo, c = sortFigCounts(e);
     return !!p && p.pieces > 0 && p.found >= p.pieces && c.have >= c.need;
   }
+  // What's left before a decided set counts as finished in the lists under the cards. Sell complete: the green check.
+  // Sell as-is: its parts check, since missing pieces and figs are part of the deal. Other decisions are final as made.
+  function sortLeftToDo(e) {
+    var left = [], p = e.partsFinal || e.partsInfo, c = sortFigCounts(e), n;
+    if (e.decision !== "set" && e.decision !== "asis") return left;
+    if (!e.partsDone) left.push("parts check");
+    if (e.decision === "set") {
+      n = p && e.partsDone ? p.pieces - p.found : 0;
+      if (n > 0) left.push(n + " piece" + (n === 1 ? "" : "s") + " missing");
+      n = c.need - c.have;
+      if (n > 0) left.push(n + " fig" + (n === 1 ? "" : "s") + " to get");
+      if (!(sortNum(e.manual) > 0)) left.push("manual");
+      if (!left.length && !sortReadyToList(e)) left.push("parts check");
+    }
+    if (e.status !== "ready") left.push("prices");
+    return left;
+  }
   function sortHeadBodyHtml(e) {
     var a = analyzeSortEntry(e, sortSettings);
     var view = sortComboViewOf(e);
@@ -17414,7 +17431,7 @@
   }
 
   function sortPlan() {
-    var plan = { ready: [], waiting: 0, buy: [], manuals: [], pull: [], bulk: [], hold: [], keep: [], decided: 0, building: 0, fromCards: 0, manualFromCards: 0 };
+    var plan = { ready: [], waiting: [], buy: [], manuals: [], pull: [], bulk: [], hold: [], keep: [], decided: 0, building: 0, fromCards: 0, manualFromCards: 0 };
     var manualMap = {};
     var buyMap = {}, pullMap = {}, pools = {};
     var curId = null;
@@ -17424,12 +17441,11 @@
       if (curId) row.ids[curId] = (row.ids[curId] || 0) + 1; // which set each piece is for, so a bulk add can mark the sets
       return row;
     }
-    // Combined groups stand in for their members as adjusted copies: the
-    // target has taken the figs / manual it was missing, so it lands in Ready
-    // to sell and the figs it still needs are the only ones to buy.
-    var combo = sortComboEntries();
-    plan.combos = combo.results;
-    var planEntries = combo.entries.filter(function (e) { return !e.collected; });
+    // Only what Ryan has settled: a combined group's routes are the app's working until its trade is applied,
+    // so its members wait in Combined sets and feed none of the lists.
+    plan.combos = sortComboEntries().results;
+    plan.combos.forEach(function (r) { plan.decided += r.members.length; });
+    var planEntries = (sortList || []).filter(function (e) { return !e.collected; });
     planEntries.forEach(function (e) {
       if (e.decision !== "set" && e.decision !== "asis" && e.decision !== "part" && e.decision !== "hold" && e.decision !== "keep") return;
       if (e.decision === "keep") {
@@ -17446,6 +17462,8 @@
       plan.decided++;
       var label = sortSetLabel(e);
       curId = e.id;
+      var left = sortLeftToDo(e);
+      if (left.length) plan.waiting.push({ label: label, name: e.name || "", left: left });
       var a = analyzeSortEntry(e, sortSettings);
       var figs = e.figs || [];
       var sentLeft = Object.assign({}, e.figsWanted || {}); // figs already put on the Wanted list from this set's card
@@ -17459,9 +17477,9 @@
         plan.hold.push({ label: label, name: e.name || "", missing: missing });
       } else if (e.decision === "asis") {
         // Sold with the figs it has: ready now, no figs to buy or pull.
-        if (e.status === "ready") plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.now.net, listPrice: a.now.net, complete: false, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: a.parts.missingCount, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
-        else plan.waiting++;
+        if (!left.length) plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.now.net, listPrice: a.now.net, complete: false, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: a.parts.missingCount, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
       } else if (e.decision === "set") {
+        if (!e.partsDone) return; // nothing to buy or pull for it until its parts check says it's worth completing
         // Selling complete includes the manual: one to buy per copy without one.
         if (sortNum(e.manual) === 0) {
           if (e.manualWanted) plan.manualFromCards++; // already on the Wanted list from its card
@@ -17472,12 +17490,10 @@
             mrow.sets[label] = (mrow.sets[label] || 0) + 1;
           }
         }
-        var incomplete = false;
         figs.forEach(function (f) {
           var qty = f.qty || 1;
           var miss = qty - sortClamp(f.have || 0, 0, qty);
           if (!miss) return;
-          incomplete = true;
           var unit = sortFigUnit(f);
           var tgt = sortFigBuyTarget(f, unit);
           var buyPrice = tgt.price;
@@ -17511,10 +17527,8 @@
             }
           }
         });
-        if (!incomplete && e.status === "ready") {
+        if (!left.length) {
           plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.target || a.now.net + a.parts.missingValue, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
-        } else {
-          plan.waiting++;
         }
       } else {
         var listed = [];
@@ -17559,7 +17573,11 @@
     var out = [];
     out.push("READY TO SELL (" + plan.ready.length + ")");
     plan.ready.forEach(function (r) { out.push(r.label + " " + r.name + " - QT " + Math.round(r.qt) + " - est " + sortMoney(r.value) + (r.asis ? " (as-is, " + r.asis + " fig" + (r.asis === 1 ? "" : "s") + " missing)" : "")); });
-    if (plan.waiting) out.push("(" + plan.waiting + " more waiting on figs)");
+    if (plan.waiting.length) {
+      out.push("");
+      out.push("NOT FINISHED YET (" + plan.waiting.length + ")");
+      plan.waiting.forEach(function (w) { out.push(w.label + " " + w.name + " - " + w.left.join(", ")); });
+    }
     if (plan.combos && plan.combos.length) {
       out.push("");
       out.push("COMBINED SETS (" + plan.combos.length + ")");
@@ -17669,7 +17687,6 @@
     } else return;
     saveSortList();
   }
-  function sortBulkReady(id) { var e = sortFindEntry(id); return !!e && e.decision === "part"; } // not one waiting on a combined group's trade
   function sortBulkedHtml() {
     if (!sortBulked.length) return '';
     var sum = function (f) { return sortBulked.reduce(function (n, e) { return n + (f(e) || 0); }, 0); };
@@ -17697,7 +17714,7 @@
     return out;
   }
   function moveSetsToBulk(id) { // no id: every one that's ready
-    var rows = sortPlan().bulk.filter(function (b) { return sortBulkReady(b.id) && (!id || b.id === id); });
+    var rows = sortPlan().bulk.filter(function (b) { return !id || b.id === id; });
     if (!rows.length) return;
     var left = sortBulkFigsLeft(rows), many = rows.length !== 1, est = rows.reduce(function (n, b) { return n + b.generalLb + b.figPartsLb; }, 0), total = !id && sortBulkTotal;
     var ask = (many ? "Move " + rows.length + " sets to bulk?\n" + rows.map(function (b) { return "• " + b.label + (b.name ? " " + b.name : ""); }).join("\n") : "Move " + rows[0].label + " to bulk?")
@@ -17766,8 +17783,11 @@
           r.asis ? 'as-is, ' + r.asis + ' fig' + (r.asis === 1 ? '' : 's') + ' missing' : '',
           r.paid !== null ? 'paid ' + sortMoney(r.paid) : ''].filter(Boolean).join(' · '));
     }).join("") : '<div class="sort-out-sub">None yet.</div>';
-    if (plan.waiting) html += '<div class="sort-out-sub">' + plan.waiting + ' more “Sell complete” waiting on figs.</div>';
     if (plan.ready.length) html += '<button type="button" class="reset-btn sort-out-btn" id="sortReadyToInventoryBtn">Send these sets to Add Inventory…</button>';
+    if (plan.waiting.length) {
+      html += '<h3 class="sort-out-title" id="sortOutWaiting">Not finished yet (' + plan.waiting.length + ')' + sortUpLinkHtml() + '</h3>'
+        + plan.waiting.map(function (w) { return sortOutRow('<span class="mono">' + escapeHtml(w.label) + '</span> ' + escapeHtml(w.name), '', 'Left: ' + escapeHtml(w.left.join(' · '))); }).join("");
+    }
     // Combined sets
     if (plan.combos && plan.combos.length) {
       var gainTotal = plan.combos.reduce(function (n, r) { return n + r.gain; }, 0);
@@ -17826,7 +17846,7 @@
       var madded = sortManualAddedSig === sortManualSig(plan);
       html += '<button type="button" class="reset-btn sort-out-btn" id="sortManualWantedBtn"' + (madded ? ' disabled' : '') + '>'
         + (madded ? 'Added to Wanted ✓' : 'Add all to Wanted list') + '</button>';
-    } else html += '<div class="sort-out-sub">None — every “Sell complete” set has its manual' + (plan.manualFromCards ? ' or has it on the Wanted list' : '') + '.</div>';
+    } else html += '<div class="sort-out-sub">Nothing to buy' + (plan.manualFromCards ? ': the rest are on the Wanted list' : '') + '.</div>';
     if (plan.manualFromCards > 0 && plan.manuals.length) {
       html += '<div class="sort-out-sub">' + plan.manualFromCards + ' manual' + (plan.manualFromCards === 1 ? '' : 's') + ' already added to Wanted from their own set cards aren’t listed here.</div>';
     }
@@ -17847,7 +17867,6 @@
     // Sets going to bulk (pounds as typed, else estimated)
     var gen = 0, fp = 0;
     plan.bulk.forEach(function (b) { gen += b.generalLb; fp += b.figPartsLb; });
-    var canBulk = plan.bulk.filter(function (b) { return sortBulkReady(b.id); }).length;
     html += '<h3 class="sort-out-title" id="sortOutBulk">Sets going to bulk (' + plan.bulk.length + (plan.bulk.length ? ' · ' + sortLbs(gen + fp) : '') + ')' + sortUpLinkHtml() + '</h3>';
     html += plan.bulk.length ? plan.bulk.map(function (b) {
       var figLines = b.figs.length
@@ -17856,12 +17875,12 @@
       return '<div class="sort-out-row"><div class="sort-out-main"><span><span class="mono">' + escapeHtml(b.label) + '</span> ' + escapeHtml(b.name) + '</span></div>'
         + '<div class="sort-out-sub">General parts ' + sortLbs(b.generalLb) + ' · fig parts ' + sortLbs(b.figPartsLb) + (b.actual ? ' (your weight)' : b.hasWeight ? ' (estimate)' : ' (no set weight)') + '</div>'
         + figLines
-        + (sortBulkReady(b.id) ? '<div class="price-box-row">' + bulkWeightHtml(b.id, b.actual, b.estLb) + '<button type="button" class="reset-btn sort-tint-green" data-bulk="one" data-id="' + escapeHtml(b.id) + '">Move to bulk</button></div>' : '<div class="sort-out-sub">Apply its trade above first.</div>')
+        + '<div class="price-box-row">' + bulkWeightHtml(b.id, b.actual, b.estLb) + '<button type="button" class="reset-btn sort-tint-green" data-bulk="one" data-id="' + escapeHtml(b.id) + '">Move to bulk</button></div>'
         + '</div>';
     }).join("") + '<div class="sort-out-row"><div class="sort-out-main"><span>Total to bulk</span><b>' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts</b></div></div>'
-      + (canBulk > 1 ? '<div class="sort-out-sub sort-bulk-all">Weighed them together? Enter the total and it’s shared out by each set’s size.</div><div class="price-box-row">'
-        + bulkWeightHtml("all", sortBulkTotal, plan.bulk.reduce(function (n, b) { return sortBulkReady(b.id) ? n + b.generalLb + b.figPartsLb : n; }, 0))
-        + '<button type="button" class="reset-btn sort-tint-green" data-bulk="all">Move all ' + canBulk + ' to bulk…</button></div>' : '')
+      + (plan.bulk.length > 1 ? '<div class="sort-out-sub sort-bulk-all">Weighed them together? Enter the total and it’s shared out by each set’s size.</div><div class="price-box-row">'
+        + bulkWeightHtml("all", sortBulkTotal, plan.bulk.reduce(function (n, b) { return n + b.generalLb + b.figPartsLb; }, 0))
+        + '<button type="button" class="reset-btn sort-tint-green" data-bulk="all">Move all ' + plan.bulk.length + ' to bulk…</button></div>' : '')
       : '<div class="sort-out-sub">None.</div>';
     html += sortBulkedHtml();
     if (plan.keep.length) {
