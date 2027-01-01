@@ -1739,6 +1739,7 @@
   .reset-btn.placed-btn:not([class*="sort-tint"]) { color: var(--text); }
   .reset-btn.placed-wide { display: block; width: 100%; margin-top: 8px; }
   .reset-btn.placed-wide.placed-confirm-all { margin: 10px 0 12px; }
+  .fig-start-note { margin-top: 8px; }
   .reset-btn.placed-wide:disabled { opacity: .65; cursor: default; }
   .placed-tracking { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--text-secondary); overflow-wrap: anywhere; }
   .reset-btn.placed-track-btn { flex: none; display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; margin: 0; padding: 0 12px; font-size: 12px; font-weight: 600; color: var(--text); text-decoration: none; }
@@ -12788,8 +12789,59 @@
       + '</div>'
       + renderPriceGuidePanel(item, true)
       + '</div>'
+      + (item.type === "MINIFIG" && figStartParts().length ? '<div class="placed-build-parts" id="figStart">' + figStartHtml(item) + '</div>' : '')
       + '</div>';
   }
+
+  // -- starting a fig in progress from its Search page --
+  // One button per set of yours still missing it (the set you came from first), and one for a loose fig. Pieces marked
+  // Temp add on the page go along as in hand, and ones put on Wanted from here as on the list.
+  var setFigLookupFromSet = null; // the card the fig was opened from
+  function figStartState() { return (setFigLookupActiveKey && setFigLookupCache[setFigLookupActiveKey]) || {}; }
+  function figStartParts() { return sortPartsFromEntries(figStartState().entries); }
+  function figStartHtml(item) {
+    var no = item.itemNo, title = '<div class="placed-hint">Have some of its pieces? Build it in Figs › In progress.</div>';
+    if (!placedAssignReady) {
+      if (placedAssignError) return title + '<button type="button" class="reset-btn placed-btn placed-wide" data-figstart="retry">Couldn’t load your figs in progress: try again</button>';
+      loadPlacedAssign().then(function () {
+        var box = document.getElementById("figStart"), now = figStartState().item;
+        if (currentView === "set-fig-lookup" && box && now) box.innerHTML = figStartHtml(now);
+      });
+      return title + '<button type="button" class="reset-btn placed-btn placed-wide" disabled>Checking your sets…</button>';
+    }
+    var btn = function (act, id, label, cls) { return '<button type="button" class="reset-btn placed-btn placed-wide ' + cls + '" data-figstart="' + act + '" data-id="' + escapeHtml(id) + '">' + escapeHtml(label) + '</button>'; };
+    var ids = Object.keys(placedAssign.builds), open = [], start = [], hand = 0;
+    figNeededBy(no).sort(function (a, b) { return (b.id === setFigLookupFromSet) - (a.id === setFigLookupFromSet) || !!a.collected - !!b.collected; }).forEach(function (e) {
+      var f = placedFindFig(e, no), going = ids.filter(function (id) { var b = placedAssign.builds[id]; return b.setId === e.id && placedBuildFig(e, b) === f; });
+      going.forEach(function (id) { open.push(btn("open", id, "In progress for " + sortSetLabel(e) + " ›", "")); });
+      if (going.length < (f.qty || 1) - (f.have || 0)) start.push(btn("new", e.id, "Build for " + sortSetLabel(e), "sort-tint-green"));
+    });
+    ids.forEach(function (id) { var b = placedAssign.builds[id]; if (b.figNo === no && !b.setId) open.push(btn("open", id, "In progress as a loose fig ›", "")); });
+    figStartState().entries.forEach(function (x) { if (x.type === "PART" && !x.isCounterpart && !x.isAlternate) hand += x.manualQty || 0; });
+    return title + open.join("") + start.join("") + btn("new", "", "Build as a loose fig", start.length ? "" : "sort-tint-green")
+      + (hand ? '<div class="placed-hint fig-start-note">' + (hand === 1 ? 'The piece' : 'The ' + hand + ' pieces') + ' you marked Temp add will go along as in hand.</div>' : '');
+  }
+  function startFigFromSearch(setId) {
+    var st = figStartState(), item = st.item, e = setId ? sortFindEntry(setId) : null;
+    if (!item || !placedAssignReady || (setId && !e)) return;
+    var id = placedNewBuild(item.itemNo, decodeHtmlEntities(item.name || "") || item.itemNo, e), b = placedAssign.builds[id];
+    st.entries.forEach(function (x) {
+      if (x.type !== "PART" || x.isCounterpart || x.isAlternate) return;
+      var k = x.itemNo + ":" + (x.colorId || 0);
+      if (x.manualQty > 0) { b.have[k] = (b.have[k] || 0) + x.manualQty; x.manualQty = 0; } // they're this fig's now
+      if (x.wantedBankAdded && !x.wantedBuild) { b.wanted[k] = (b.wanted[k] || 0) + x.quantity; x.wantedBuild = id; }
+    });
+    placedBuildParts[item.itemNo] = { parts: sortPartsFromEntries(st.entries) };
+    syncPlacedBuildMark(id);
+    placedCommit();
+    goToFigBuild(id);
+  }
+  setFigLookupView.addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-figstart]"), act = t && t.getAttribute("data-figstart");
+    if (act === "open") goToFigBuild(t.getAttribute("data-id"));
+    else if (act === "new") startFigFromSearch(t.getAttribute("data-id"));
+    else if (act === "retry") { placedAssignError = null; document.getElementById("figStart").innerHTML = figStartHtml(figStartState().item); }
+  });
 
   function renderSetFigLookupMatches(container, item, entries, colorsMap) {
     var headerHtml = item ? setFigLookupHeaderCardHtml(item) : "";
@@ -18736,6 +18788,7 @@
         sortReturnMode = sortMode;
         setFigLookupType = "MINIFIG";
         setFigLookupQuery = t.getAttribute("data-fig") || "";
+        setFigLookupFromSet = (t.closest(".sort-card") || t).getAttribute("data-id");
         setFigLookupNavStack = [];
         setFigLookupCameFromSort = true;
         runSetFigLookup();
