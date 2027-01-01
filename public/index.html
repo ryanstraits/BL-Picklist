@@ -1141,8 +1141,11 @@
   .sort-out-row { padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
   .sort-out-main { display: flex; justify-content: space-between; gap: 10px; }
   .sort-out-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
-  #sortOutputs .sort-bulk-bar { margin-top: 10px; color: var(--text); }
+  #sortOutputs .sort-bulk-bar { margin: 10px 0 0; color: var(--text); }
   .sort-bulk-all { margin-top: 10px; }
+  .sort-out-card { margin-top: 12px; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .sort-out-card > .sort-out-title { margin-top: 0; }
+  .sort-out-card > .sort-out-row:last-child { border-bottom: 0; padding-bottom: 0; }
   .sort-out-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
   .sort-out-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
   .sort-settings { margin-top: 12px; }
@@ -17655,6 +17658,7 @@
   function sortJumpTo(id) {
     var el = document.getElementById(id) || document.getElementById("sortOutputs");
     if (!el) return;
+    el = el.closest(".sort-out-card") || el;
     // The header is sticky, so aim a little below it rather than at the very top.
     var header = document.querySelector("header.topbar");
     var h = header ? header.getBoundingClientRect().height : 0;
@@ -17768,12 +17772,38 @@
     else if (act === "open") { sortBulkOpen = !sortBulkOpen; sortHold("#sortOutBulked", renderSortOutputs); }
   });
 
+  // Each list, from its heading to the next one, in a card of its own.
+  function sortOutCards(html) {
+    return html.split(/(?=<h3 class="sort-out-title")/).filter(Boolean).map(function (x) { return '<section class="sort-out-card">' + x + '</section>'; }).join("");
+  }
   function sortOutputsHtml() {
     var plan = sortPlan();
     if (!plan.decided) {
-      return '<div class="sort-out"><div class="manage-inventory-hint">Pick a Decision on a set and its lists will build here.</div>' + sortBulkedHtml() + '</div>';
+      return '<div class="sort-out"><div class="manage-inventory-hint">Pick a Decision on a set and its lists will build here.</div>' + sortOutCards(sortBulkedHtml()) + '</div>';
     }
-    var html = '<div class="sort-out">';
+    var html = '';
+    // Sets going to bulk (pounds as typed, else estimated)
+    var gen = 0, fp = 0;
+    plan.bulk.forEach(function (b) { gen += b.generalLb; fp += b.figPartsLb; });
+    html += '<h3 class="sort-out-title" id="sortOutBulk">Sets going to bulk (' + plan.bulk.length + (plan.bulk.length ? ' · ' + sortLbs(gen + fp) : '') + ')' + sortUpLinkHtml() + '</h3>';
+    html += plan.bulk.length ? plan.bulk.map(function (b) {
+      var figLines = b.figs.length
+        ? b.figs.map(function (f) { return '<div class="sort-out-sub">List: <span class="mono">' + escapeHtml(f.itemNo) + '</span> ×' + f.qty + ' ' + escapeHtml(f.name) + '</div>'; }).join("")
+        : '<div class="sort-out-sub">No figs checked off.</div>';
+      return '<div class="sort-out-row"><div class="sort-out-main"><span><span class="mono">' + escapeHtml(b.label) + '</span> ' + escapeHtml(b.name) + '</span></div>'
+        + '<div class="sort-out-sub">General parts ' + sortLbs(b.generalLb) + ' · fig parts ' + sortLbs(b.figPartsLb) + (b.actual ? ' (your weight)' : b.hasWeight ? ' (estimate)' : ' (no set weight)') + '</div>'
+        + figLines
+        + '<div class="price-box-row">' + bulkWeightHtml(b.id, b.actual, b.estLb) + '<button type="button" class="reset-btn sort-tint-green" data-bulk="one" data-id="' + escapeHtml(b.id) + '">Move to bulk</button></div>'
+        + '</div>';
+    }).join("") + '<div class="sort-out-row"><div class="sort-out-main"><span>Total to bulk</span><b>' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts</b></div></div>'
+      + (plan.bulk.length > 1 ? '<div class="sort-out-sub sort-bulk-all">Weighed them together? Enter the total and it’s shared out by each set’s size.</div><div class="price-box-row">'
+        + bulkWeightHtml("all", sortBulkTotal, plan.bulk.reduce(function (n, b) { return n + b.generalLb + b.figPartsLb; }, 0))
+        + '<button type="button" class="reset-btn sort-tint-green" data-bulk="all">Move all ' + plan.bulk.length + ' to bulk…</button></div>' : '')
+      : '<div class="sort-out-sub">None.</div>';
+    if (plan.bulk.some(function (b) { return b.figs.length; })) {
+      html += '<button type="button" class="reset-btn sort-out-btn" id="sortToInventoryBtn">Send figs to Add Inventory…</button>';
+    }
+    html += sortBulkedHtml();
     // Ready to sell
     html += '<h3 class="sort-out-title" id="sortOutReady">Ready to sell (' + plan.ready.length + ' · ' + sortMoney(plan.ready.reduce(function (n, r) { return n + r.value; }, 0)) + ')' + sortUpLinkHtml() + '</h3>';
     html += plan.ready.length ? plan.ready.map(function (r) {
@@ -17832,7 +17862,7 @@
       html += '<div class="sort-out-sub">' + plan.building + ' fig' + (plan.building === 1 ? ' you’re building isn’t' : 's you’re building aren’t') + ' listed here.</div>';
     }
     if (plan.fromCards > 0) {
-      html += '<div class="sort-out-sub">' + plan.fromCards + ' fig' + (plan.fromCards === 1 ? '' : 's') + ' already added to Wanted from their own set cards aren’t listed here.</div>';
+      html += '<div class="sort-out-sub">' + plan.fromCards + ' fig' + (plan.fromCards === 1 ? '' : 's') + ' already on the Wanted list, so not listed here.</div>';
     }
     // Manuals to buy
     var manualQty = plan.manuals.reduce(function (n, r) { return n + r.qty; }, 0);
@@ -17847,7 +17877,7 @@
         + (madded ? 'Added to Wanted ✓' : 'Add all to Wanted list') + '</button>';
     } else html += '<div class="sort-out-sub">Nothing to buy' + (plan.manualFromCards ? ': the rest are on the Wanted list' : '') + '.</div>';
     if (plan.manualFromCards > 0 && plan.manuals.length) {
-      html += '<div class="sort-out-sub">' + plan.manualFromCards + ' manual' + (plan.manualFromCards === 1 ? '' : 's') + ' already added to Wanted from their own set cards aren’t listed here.</div>';
+      html += '<div class="sort-out-sub">' + plan.manualFromCards + ' manual' + (plan.manualFromCards === 1 ? '' : 's') + ' already on the Wanted list, so not listed here.</div>';
     }
     // Pull from inventory
     var liveTotal = plan.pull.reduce(function (n, r) { return n + r.live.reduce(function (a, b) { return a + b; }, 0); }, 0);
@@ -17863,25 +17893,6 @@
         + SORT_STOCK_ROOMS.map(function (l) { return '<option value="' + l + '"' + (l === sortStockRoom ? ' selected' : '') + '>Stock Room ' + l + '</option>'; }).join("")
         + '</select><button type="button" class="reset-btn" id="sortMoveBtn"' + (sortMoveBusy ? ' disabled' : '') + '>' + (sortMoveBusy ? 'Moving…' : 'Move live ones to stock room…') + '</button></div>';
     }
-    // Sets going to bulk (pounds as typed, else estimated)
-    var gen = 0, fp = 0;
-    plan.bulk.forEach(function (b) { gen += b.generalLb; fp += b.figPartsLb; });
-    html += '<h3 class="sort-out-title" id="sortOutBulk">Sets going to bulk (' + plan.bulk.length + (plan.bulk.length ? ' · ' + sortLbs(gen + fp) : '') + ')' + sortUpLinkHtml() + '</h3>';
-    html += plan.bulk.length ? plan.bulk.map(function (b) {
-      var figLines = b.figs.length
-        ? b.figs.map(function (f) { return '<div class="sort-out-sub">List: <span class="mono">' + escapeHtml(f.itemNo) + '</span> ×' + f.qty + ' ' + escapeHtml(f.name) + '</div>'; }).join("")
-        : '<div class="sort-out-sub">No figs checked off.</div>';
-      return '<div class="sort-out-row"><div class="sort-out-main"><span><span class="mono">' + escapeHtml(b.label) + '</span> ' + escapeHtml(b.name) + '</span></div>'
-        + '<div class="sort-out-sub">General parts ' + sortLbs(b.generalLb) + ' · fig parts ' + sortLbs(b.figPartsLb) + (b.actual ? ' (your weight)' : b.hasWeight ? ' (estimate)' : ' (no set weight)') + '</div>'
-        + figLines
-        + '<div class="price-box-row">' + bulkWeightHtml(b.id, b.actual, b.estLb) + '<button type="button" class="reset-btn sort-tint-green" data-bulk="one" data-id="' + escapeHtml(b.id) + '">Move to bulk</button></div>'
-        + '</div>';
-    }).join("") + '<div class="sort-out-row"><div class="sort-out-main"><span>Total to bulk</span><b>' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts</b></div></div>'
-      + (plan.bulk.length > 1 ? '<div class="sort-out-sub sort-bulk-all">Weighed them together? Enter the total and it’s shared out by each set’s size.</div><div class="price-box-row">'
-        + bulkWeightHtml("all", sortBulkTotal, plan.bulk.reduce(function (n, b) { return n + b.generalLb + b.figPartsLb; }, 0))
-        + '<button type="button" class="reset-btn sort-tint-green" data-bulk="all">Move all ' + plan.bulk.length + ' to bulk…</button></div>' : '')
-      : '<div class="sort-out-sub">None.</div>';
-    html += sortBulkedHtml();
     if (plan.keep.length) {
       var paidTotal = plan.keep.reduce(function (n, k) { return n + (k.paid || 0); }, 0);
       html += '<h3 class="sort-out-title" id="sortOutKeep">In your collection (' + plan.keep.length + (paidTotal > 0 ? ' · ' + sortMoney(paidTotal) + ' paid' : '') + ')' + sortUpLinkHtml() + '</h3>' + plan.keep.map(function (k) {
@@ -17895,12 +17906,7 @@
           h.missing.length ? 'Missing: ' + escapeHtml(h.missing.map(function (m) { return m.itemNo + (m.qty > 1 ? ' ×' + m.qty : '') + ' ' + m.name; }).join(', ')) : 'No figs missing');
       }).join("");
     }
-    if (plan.bulk.some(function (b) { return b.figs.length; })) {
-      html += '<button type="button" class="reset-btn sort-out-btn" id="sortToInventoryBtn">Send figs to Add Inventory…</button> ';
-    }
-    html += '<a class="reset-btn sort-out-btn" id="sortEmailBtn" href="' + escapeHtml(sortPlanEmailHref(plan)) + '">Email these lists</a>';
-    html += '</div>';
-    return html;
+    return '<div class="sort-out">' + sortOutCards(html) + '<a class="reset-btn sort-out-btn" id="sortEmailBtn" href="' + escapeHtml(sortPlanEmailHref(plan)) + '">Email these lists</a></div>';
   }
 
   // The card at the top: every set counted under what it's decided on, or —
