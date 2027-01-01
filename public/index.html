@@ -5373,7 +5373,7 @@
   // An instruction manual, by its 0–10 rating on the set's card when there is one.
   function manualDescription(newOrUsed, rating) {
     var r = Math.round(rating || 0);
-    return "Instruction manual only, " + (newOrUsed === "N" ? "new" : !r ? "used with light wear" : r >= 9 ? "excellent condition" : r >= 7 ? "very good condition with light wear" : r >= 4 ? "good condition with some wear" : "well worn but usable") + ". Fast shipping!";
+    return (newOrUsed === "N" ? "New" : !r ? "Used with light wear" : r >= 9 ? "Excellent condition" : r >= 7 ? "Very good condition with light wear" : r >= 4 ? "Good condition with some wear" : "Well worn but usable") + ". Fast shipping!";
   }
   var DEFAULT_DESCRIPTION_NEW = "Taken straight out of packaging. Fast shipping!";
 
