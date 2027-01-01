@@ -15431,6 +15431,33 @@
     window.scrollBy(0, rect1.top - before);
   }
 
+  // Redraws with one thing held still on the screen: sel finds it before and after. A page that comes out too short to stay
+  // put (one search result, and the lists below it shrink) gets blank space at the end until it's scrolled away.
+  function sortHold(sel, redraw) {
+    var el = sel && sortListView.querySelector(sel), y = el ? el.getBoundingClientRect().top : 0;
+    if (!el || Date.now() - sortJumpedAt < 1200) { redraw(); return; } // mid-glide to a card: scrolling now would stop it short
+    sortListView.style.minHeight = (sortListView.offsetHeight + window.innerHeight) + "px";
+    redraw();
+    el = sortListView.querySelector(sel);
+    var moved = el ? el.getBoundingClientRect().top - y : 0;
+    if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
+    sortFitSpace();
+  }
+  function sortFitSpace() {
+    var last = sortListView.lastElementChild, box = sortListView.getBoundingClientRect();
+    sortListView.style.minHeight = last && last.getBoundingClientRect().bottom < window.innerHeight && window.scrollY > 0 ? Math.ceil((window.innerHeight - box.top) / uiZoom()) + "px" : "";
+  }
+  window.addEventListener("scroll", function () { if (sortListView.style.minHeight && currentView === "sort-list") sortFitSpace(); }, { passive: true });
+  var sortJumpedAt = 0; // when a Go to set / Jump to glide last started
+  var sortTouched = null; // the field just changed on a card: { sel, at }
+  // What to hold while the sections around the cards redraw: that field, or else the card under the page header.
+  function sortHoldPoint() {
+    var el = sortTouched && Date.now() - sortTouched.at < 1500 ? sortListView.querySelector(sortTouched.sel) : null, top = 150 * uiZoom(), r = el && el.getBoundingClientRect();
+    if (r && r.bottom > 0 && r.top < window.innerHeight) return sortTouched.sel;
+    var card = Array.prototype.filter.call(sortListView.querySelectorAll(".sort-card"), function (c) { var b = c.getBoundingClientRect(); return b.top <= top && b.bottom > top; })[0];
+    return card ? '.sort-card[data-id="' + card.getAttribute("data-id") + '"]' : null;
+  }
+
   // Taking cards out of the list (Remove, Move to Sort / Collection) used to leave the page
   // where it was, so what came after them jumped up out of view. This keeps the card that
   // followed the removed one (or, at the end of the list, the one before) where the removed
@@ -17528,6 +17555,7 @@
     // The header is sticky, so aim a little below it rather than at the very top.
     var header = document.querySelector("header.topbar");
     var h = header ? header.getBoundingClientRect().height : 0;
+    sortJumpedAt = Date.now();
     window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - h - 8), behavior: "smooth" });
   }
 
@@ -17726,10 +17754,12 @@
 
   var sortOutputsTimer = null;
   function renderSortOutputs() {
-    renderSortTally();
     var el = document.getElementById("sortOutputs");
     if (!el || currentView !== "sort-list") return;
-    el.innerHTML = sortMode !== "collect" && sortScope().length ? sortOutputsHtml() : "";
+    sortHold(sortHoldPoint(), function () {
+      renderSortTally();
+      el.innerHTML = sortMode !== "collect" && sortScope().length ? sortOutputsHtml() : "";
+    });
   }
   // Cards patch themselves one at a time (sometimes all of them in a row),
   // so the lists below are rebuilt once, just after the dust settles.
@@ -18487,6 +18517,7 @@
     if (!card) { window.alert("That set isn’t showing in the list — clear the Review / WIP filter at the top first."); return; }
     var header = document.querySelector("header.topbar");
     var h = header ? header.getBoundingClientRect().height : 0;
+    sortJumpedAt = Date.now();
     window.scrollTo({ top: Math.max(0, card.getBoundingClientRect().top + window.scrollY - h - 10), behavior: "smooth" });
     card.classList.add("sort-flash");
     setTimeout(function () { card.classList.remove("sort-flash"); }, 1800);
@@ -18560,6 +18591,7 @@
   function renderSortView() {
     if (sortSearchMode !== sortMode) sortSearch = "";
     sortSearchMode = sortMode;
+    sortListView.style.minHeight = "";
     sortListView.innerHTML = '<div class="state-block">Loading…</div>';
     ensureSortLoaded().then(function () {
       if (currentView !== "sort-list") return;
@@ -18933,6 +18965,8 @@
         return;
       }
       var field = el.getAttribute("data-sortf");
+      var at = '.sort-card[data-id="' + e.id + '"]' + (field ? ' [data-sortf="' + field + '"]' : '');
+      sortTouched = { sel: at, at: Date.now() };
       if (field === "original") {
         // A set from your childhood: the card gets a blue tint.
         e.original = !!el.checked;
@@ -18975,7 +19009,7 @@
           // "Combine" starts (or joins) a group of copies of the same set; any
           // other decision takes the copy out of its group.
           if (e.decision === "combine") { if (!e.combo) e.combo = sortNewComboId(); } else { e.combo = ""; e.comboLead = false; }
-          if (e.decision === "combine" || prevDecision === "combine") { saveSortList(); renderSortList(); return; }
+          if (e.decision === "combine" || prevDecision === "combine") { saveSortList(); sortHold(at, renderSortList); return; }
         } else if (field === "completeness") {
           e.completeness = sortClamp(Math.round(sortNum(el.value)), 0, 100);
         } else if (field === "assembly") {
@@ -18999,8 +19033,10 @@
       }
       saveSortList();
       // An ID change can create or clear a clash on a different card too.
-      if (field === "copyNo" || field === "theme") sortList.forEach(function (x) { patchSortCard(x.id); });
-      else patchSortCard(e.id);
+      sortHold(at, function () {
+        if (field === "copyNo" || field === "theme") sortList.forEach(function (x) { patchSortCard(x.id); });
+        else patchSortCard(e.id);
+      });
     });
   }
 

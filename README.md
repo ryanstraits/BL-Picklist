@@ -900,6 +900,7 @@ Token Secret as sensitive as an API key that can move money.
   the valuation keeps using only the parts share for the brick value because the figs are already counted
   through each fig's "have" count. A brick icon joins the box / manual / fig icons on
   the card: dim until every part is ticked, then lit (hover for the %). The Parts check bar on the card turns green at 100%.
+- **Changing a set card no longer moves the page (Jan 2027)** — the field just changed (the Decision menu, Paid, a slider…) is held still while its card and the sections around it redraw (`sortHold`). iPhones don't do this by themselves, and with one search result the page could get too short to stay put.
 - **Clear beside Add on the Sets page (Jan 2027)** — appears in the search / add box's row (Sets and Collection) while something is typed, like Manage's. It replaces the list's own Clear search.
 - **Searches on the Sets page are kept (Jan 2027)** — opening a fig, set, order or any other page and coming back (Back or the Sets tab) keeps the search. Sets and Collection don't share it; tapping the tab you're on, or jumping to a particular set, clears it.
 - **Blue count on verified sections (Jan 2027)** — on Manage, a section's lot count (item type, theme, All, Recently Added) gets a blue outline once every lot in it is verified.
