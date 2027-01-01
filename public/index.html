@@ -829,6 +829,26 @@
   .sort-combo-title { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 6px; }
   .sort-combo-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; font-family: inherit; font-size: 12.5px; padding: 7px 8px; margin-top: 4px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
   .sort-combo-row.on { border-color: var(--success); }
+  .sort-pile { box-sizing: border-box; width: 100%; flex: 1 0 100%; }
+  .pile-step { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; font-size: 13.5px; }
+  .pile-step .sort-out-sub { margin-top: 0; }
+  .pile-step .price-box-row { margin-top: 0; }
+  .pile-step > .reset-btn, .pile-end > .reset-btn { height: 36px; }
+  .pile-fig { padding-top: 8px; border-top: 1px solid var(--border); }
+  .pile-fig-head { display: flex; align-items: center; gap: 10px; }
+  .pile-fig-head > .item-thumb { flex: none; width: 44px; height: 44px; }
+  .pile-fig-head > .reset-btn { flex: none; height: 36px; }
+  .pile-fig-name { flex: 1; min-width: 0; font-size: 12.5px; }
+  .pile-fig-name > .sort-out-sub { display: block; }
+  .pile-copy { display: grid; grid-template-columns: minmax(0, 1fr) 84px 36px; gap: 6px; margin-top: 6px; align-items: center; }
+  .pile-copy > * { box-sizing: border-box; min-height: 36px; margin: 0; }
+  .pile-copy > select, .pile-copy > .reset-btn { height: 36px; }
+  .pile-copy > select { width: 100%; }
+  .pile-copy > .reset-btn { padding: 0; }
+  .pile-ok { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; }
+  .pile-ok input { accent-color: var(--success); margin: 0; }
+  .pile-ok.on { border-color: var(--success); color: var(--success); }
+  .pile-end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
   .sort-combo-check { flex: none; width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; color: var(--success); font-weight: 800; }
   .sort-combo-note, .sort-out-sub.sort-combo-note { color: var(--info); font-weight: 600; }
   /* Top line of a card: set number, status icons, verdict. The icons sit beside the
@@ -14760,7 +14780,7 @@
     // Route 2 — figs listed singly, everything else to bulk. The set's
     // weight has no per-part breakdown, so the loose fig accessories in the
     // leftover are an allowance per fig; the rest is general parts.
-    var remainderG = Math.max((e.setWeightG || 0) - figsWeightG, 0) * (completeness / 100);
+    var remainderG = Math.max((e.setWeightG || 0) - figsWeightG, 0) * (completeness / 100) * (e.leftSets > 1 ? e.leftSets : 1); // leftSets: what's left of several copies
     var figCount = figs.reduce(function (n, f) { return n + (f.qty || 1); }, 0);
     var figPartsG = Math.min(remainderG, figCount * st.accessoryG);
     var generalG = remainderG - figPartsG;
@@ -16167,10 +16187,11 @@
       } else {
         var grp = dec === "combine" && e.combo && sortComboGroups().filter(function (g) { return g.members.indexOf(e) !== -1; })[0];
         if (grp) {
-          btns.push('<button type="button" class="reset-btn sort-tint-orange sort-quick-btn" data-act="combo-apply" data-id="' + id + '" data-combo="' + escapeHtml(e.combo) + '" title="Move the figs / manual / box between these copies for good, and give each its own route">Apply this trade…</button>');
+          btns.push('<button type="button" class="reset-btn sort-tint-orange sort-quick-btn" data-act="pile-make" data-id="' + id + '" data-combo="' + escapeHtml(e.combo) + '" title="Make these copies one card to sort through">Put together…</button>');
           return '<div class="sort-quick">' + btns.join("") + refreshBtn + '</div>';
         }
         var why = dec === "part" ? ['Part out: figs go from the list below', 'A part-out sends its figs, not the set — use “Send figs to Add Inventory” in the lists below']
+          : e.pile ? ['Finish sorting first', 'Do the parts check and pick the figs, then Finish']
           : dec === "combine" ? ['Combine: pick another copy', 'A combined set needs at least one other copy of the same set']
           : dec === "hold" ? ['Saved for later', 'Change the decision to Sell complete, Sell as-is or Add to collection to send this set on']
           : ['Decide first to send', 'Choose Sell complete, Sell as-is or Add to collection to send this set on'];
@@ -16192,12 +16213,12 @@
       + '<div class="sort-tiles">' + sortTileOrder(shown).filter(function (k) { return k !== key; }).map(function (k) {
         return '<div class="sort-tile"><div class="sort-tile-label">' + metrics[k].label + '</div><div class="sort-tile-val ' + metrics[k].cls + '">' + metrics[k].text + '</div></div>';
       }).join("") + '</div>'
-      + setPriceBoxHtml(e)
-      + (e.collected ? '' : sortWhyHtml(e, a) + sortComboHtml(e))
-      + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown))
+      + (e.pile ? '' : setPriceBoxHtml(e)
+        + (e.collected ? '' : sortWhyHtml(e, a) + sortComboHtml(e))
+        + (sortExpanded[e.id] ? "" : sortFigBoxesHtml(shown)))
       + sortComingHtml(e)
       + sortQuickRowHtml(e, shown)
-      + sortPartsBoxHtml(e);
+      + (e.pile ? '' : sortPartsBoxHtml(e)); // a pile's own steps are right below
   }
 
   // ---- What's coming for a set, and what's ready ----
@@ -16326,7 +16347,7 @@
     });
   }
 
-  // After a trade is applied: combinedInto (on a copy that was parted out) and combinedWith (on the one kept) hold
+  // After a pile is finished (or an older trade was applied): combinedInto (on a copy that was parted out) and combinedWith (on the one kept) hold
   // the other copies' { id, label }. The label is read fresh while that copy is still here, in case its number changed.
   function sortCombinedText(e) {
     var name = function (x) { var o = sortFindEntry(x.id) || sortBulked.filter(function (y) { return y.id === x.id; })[0]; return o ? sortSetLabel(o) : x.label; };
@@ -16350,6 +16371,7 @@
     });
   }
   function sortComboNoteHtml(e) {
+    if (e.pile) return '<div class="sort-desc sort-combo-note">Put together with ' + escapeHtml(e.pile.orig.slice(1).map(sortSetLabel).join(", ")) + ', still sorting</div>';
     if (e.decision !== "combine") {
       var was = sortCombinedText(e);
       return was ? '<div class="sort-desc sort-combo-note">' + escapeHtml(was) + '</div>' : "";
@@ -16999,6 +17021,7 @@
       + '<div class="item-thumb">' + thumbHtml({ type: "SET", itemNo: e.setNo, colorId: 0, newOrUsed: "U" }) + '</div>'
       + '<div class="item-body sort-head-body">' + sortHeadBodyHtml(e) + '</div>'
       + body
+      + (e.pile && !sortIsCompact(e) ? pileHtml(e) : '')
       + (sortIsCompact(e) ? '' : '<div class="sort-card-actions">'
       + (failed ? '' : '<button type="button" class="reset-btn ' + (expanded ? 'sort-save-btn' : 'sort-edit-btn') + '" data-act="toggle" data-id="' + escapeHtml(e.id) + '">' + (expanded ? "Save" : "Edit") + '</button>')
       + (failed ? '' : '<label class="reset-btn sort-review-btn' + (e.review ? ' on' : '') + '"><input type="checkbox" data-sortf="review"' + (e.review ? ' checked' : '') + '> Review</label>')
@@ -17006,7 +17029,7 @@
       + (failed || !e.collected ? '' : '<label class="reset-btn sort-review-btn sort-orig-btn' + (e.original ? ' on' : '') + '" title="A set you\u2019ve had since childhood"><input type="checkbox" data-sortf="original"' + (e.original ? ' checked' : '') + '> Original</label>')
       + (failed ? '' : e.collected
         ? '<button type="button" class="reset-btn sort-tosort-btn" data-act="tosort" data-id="' + escapeHtml(e.id) + '">Move to Sets</button>'
-        : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
+        : e.pile ? '' : '<select class="manage-inventory-sort-select sort-decision" data-sortf="decision" aria-label="Decision">'
           + SORT_DECISIONS.map(function (d) { return '<option value="' + d.key + '"' + ((e.decision || "") === d.key ? ' selected' : '') + '>' + escapeHtml(d.label) + '</option>'; }).join("")
           + '</select>')
       + '<button type="button" class="delete-row-btn" data-act="remove" data-id="' + escapeHtml(e.id) + '">Remove</button>'
@@ -17060,6 +17083,8 @@
       figsEl.innerHTML = sortFigsHtml(e);
       wireThumbLinks(figsEl);
     }
+    var pile = card.querySelector(".sort-pile");
+    if (pile && e.pile) { pile.outerHTML = pileHtml(e); wireThumbLinks(card.querySelector(".sort-pile")); }
     renderSortReady();
     scheduleSortOutputs();
   }
@@ -17337,42 +17362,197 @@
     return bits.length ? " — " + bits.join(", ") : "";
   }
 
-  // Makes a combined group real: the figs / manual / box move between the cards for good, each copy
-  // keeps the route the combine gave it, and the group is broken up so every card stands on its own.
-  // What was paid for each set is left alone (the split shown for a group was only a calculation).
-  function sortApplyTrade(comboId) {
+  // -- two copies put together into one pile --
+  // Ryan puts copies of a set together before sorting them: the parts check then picks the best pieces of both, and the
+  // figs are chosen one by one. Until Finish the pile is one card (decision "combine" with e.pile) that feeds no list.
+  // e.pile = { orig: the copies as they were, moved: orders that pointed at a copy, leftPaid, picked,
+  //   copies: { itemNo: [{ from, cond, dmg, variant, keep }] } }. Copies with keep are the ones on the card itself
+  //   (f.have / cond / dmg), so ticking a fig there, or one arriving from an order, is followed here.
+  var PILE_RANK = { good: 0, fair: 1, poor: 2 };
+  function pileScore(c) { return (PILE_RANK[c.cond] || 0) + ((c.dmg || []).length ? 1.5 : 0); }
+  function pileWorst(list, or) { return list.reduce(function (w, c) { return w === null || PILE_RANK[c.cond] > PILE_RANK[w] ? c.cond : w; }, null) || or || "good"; }
+  function pileLabels(e) { return e.pile.orig.map(sortSetLabel); }
+  function pileCopies(e, f) {
+    var list = e.pile.copies[f.itemNo] || (e.pile.copies[f.itemNo] = []), have = sortClamp(f.have || 0, 0, f.qty || 1);
+    var kept = function () { return list.filter(function (c) { return c.keep; }); };
+    while (kept().length < have) list.push({ from: "", cond: f.cond || "good", dmg: [], variant: f.variant || "", keep: true });
+    while (kept().length > have) list.splice(list.indexOf(kept().pop()), 1);
+    var k = kept();
+    if (k.length && (f.cond || "good") !== pileWorst(k)) k.forEach(function (c) { c.cond = f.cond || "good"; });
+    var hurt = figDamagedCopies(f), known = k.filter(function (c) { return (c.dmg || []).length; }).map(function (c) { return c.dmg; });
+    if (JSON.stringify(hurt) !== JSON.stringify(known)) k.forEach(function (c, i) { c.dmg = hurt[i] || []; });
+    return list;
+  }
+  function pileApply(f, list) {
+    var k = list.filter(function (c) { return c.keep; });
+    f.have = k.length;
+    f.cond = pileWorst(k, f.cond);
+    f.dmg = k.filter(function (c) { return (c.dmg || []).length; }).map(function (c) { return c.dmg; });
+    if (k.length && k[0].variant) f.variant = k[0].variant;
+  }
+  function pileSpares(e) {
+    return (e.figs || []).map(function (f) { return { f: f, list: pileCopies(e, f).filter(function (c) { return !c.keep; }) }; }).filter(function (x) { return x.list.length; });
+  }
+  function pileLeft(e) {
+    var left = [];
+    if (!e.partsDone) left.push("parts check");
+    if (!e.pile.picked && (e.figs || []).length) left.push("figs");
+    return left;
+  }
+  // Orders and figs being built for one copy follow it into the pile (and back out).
+  function pileMoveOrders(ids, e, back) {
+    loadPlacedAssign().then(function () {
+      var n = 0, moved = back || {};
+      [["i", placedAssign.items], ["b", placedAssign.builds]].forEach(function (g) {
+        Object.keys(g[1]).forEach(function (k) {
+          var a = g[1][k], key = g[0] + k, to = back ? back[key] : e.id;
+          if (!to || (back ? a.setId !== e.id : ids.indexOf(a.setId) === -1 || a.setId === e.id)) return;
+          var x = sortFindEntry(to);
+          if (!x) return;
+          if (!back) moved[key] = a.setId;
+          a.setId = to; n++;
+          if (g[0] === "b") a.setLabel = sortSetLabel(x);
+          else a.label = a.kind === "build" ? String(a.buildId).split("|")[0] + " for " + sortSetLabel(x) : a.kind === "manual" ? "Manual for " + sortSetLabel(x) : sortSetLabel(x);
+        });
+      });
+      if (!n) return;
+      if (!back && e.pile) { e.pile.moved = moved; saveSortList(); }
+      savePlacedAssign();
+      patchSortCard(e.id, true);
+    }).catch(function () { /* orders couldn't be read: they stay as they are */ });
+  }
+  function pileMake(comboId) {
     var group = sortComboGroups().filter(function (g) { return g.id === comboId; })[0];
     if (!group) return;
-    var r = sortComboResult(group);
-    var lines = r.moves.map(function (mv) { return "• " + sortComboMoveText(r, mv); });
-    // Every copy other than the master is parted out — whatever it still has (duplicate figs and all)
-    // is listed singly. The master keeps the route the combine worked out for it.
-    var donors = r.members.filter(function (m) { return m !== r.target; });
-    r.items.forEach(function (it) {
-      var donor = donors.indexOf(it.entry) !== -1;
-      lines.push("• " + sortSetLabel(it.entry) + " → " + (donor ? "Part out (" + sortFigCounts(it.clone).have + " fig" + (sortFigCounts(it.clone).have === 1 ? "" : "s") + " left to list)" : SORT_ROUTE_NAME[it.clone.decision]));
+    var e = sortComboResult(group).target, rest = group.members.filter(function (m) { return m !== e; }), ms = [e].concat(rest);
+    if (!window.confirm("Put these together as one pile?\n\n" + ms.map(function (m) { return "• " + sortSetLabel(m); }).join("\n")
+      + "\n\nThey become one card, " + sortSetLabel(e) + ", with the figs and what you paid for all of them. It stays out of the bulk, sell and buy lists until you’ve done the parts check, picked the figs and tapped Finish. You can take it apart again before that.")) return;
+    var orig = ms.map(function (m) { return JSON.parse(JSON.stringify(m)); });
+    var most = function (k) { return Math.max.apply(null, ms.map(function (m) { return sortNum(m[k]); })); };
+    var paids = ms.map(sortPaidOf).filter(function (v) { return v !== null; });
+    var at = sortHoldPoint();
+    e.pile = { at: Date.now(), orig: orig, moved: {}, copies: {}, picked: false, leftPaid: null };
+    e.decision = "combine"; e.combo = ""; e.comboLead = false; e.target = null;
+    delete e.combinedInto;
+    e.paid = paids.length ? Math.round(100 * paids.reduce(function (a, b) { return a + b; }, 0)) / 100 : null;
+    ["manual", "box", "completeness"].forEach(function (k) { e[k] = most(k); });
+    // Pieces already ticked count toward the one set; the check is finished again for the pile.
+    ["parts", "figsWanted", "figsOrdered", "partsWanted", "partsOrdered", "ordElse"].forEach(function (k) {
+      if (!ms.some(function (m) { return m[k]; })) return;
+      var sum = {};
+      orig.forEach(function (m) { Object.keys(m[k] || {}).forEach(function (x) { sum[x] = (sum[x] || 0) + m[k][x]; }); });
+      e[k] = sum;
     });
-    if (!window.confirm("Apply this trade?\n\n" + lines.join("\n")
-      + "\n\nThe figs, manual and box really move between these cards, every other copy is set to Part out, and the group is broken up. What you paid for each set isn’t changed.")) return;
-    r.items.forEach(function (it) {
-      var e = it.entry, c = it.clone;
-      (c.figs || []).forEach(function (cf, i) {
-        var ef = (e.figs || [])[i];
-        if (!ef) return;
-        ef.have = cf.have; ef.cond = cf.cond;
-        if (cf.dmg) ef.dmg = cf.dmg;
-        if (cf.variant) ef.variant = cf.variant;
+    ["manualWanted", "manualOrdered"].forEach(function (k) { if (ms.some(function (m) { return m[k]; })) e[k] = true; });
+    e.partsDone = false; delete e.partsFinal; delete e.partsInfo;
+    (e.figs || []).forEach(function (f) {
+      var list = [];
+      orig.forEach(function (m) {
+        var mf = (m.figs || []).filter(function (x) { return x.itemNo === f.itemNo; })[0];
+        for (var i = 0, n = mf ? sortClamp(mf.have || 0, 0, mf.qty || 1) : 0; i < n; i++) list.push({ from: sortSetLabel(m), cond: mf.cond || "good", dmg: (mf.dmg || [])[i] || [], variant: mf.variant || "", keep: false });
       });
-      e.manual = c.manual; e.box = c.box;
-      e.decision = donors.indexOf(e) !== -1 ? "part" : c.decision; e.combo = ""; e.comboLead = false;
-      if (e === r.target && c._from && c._from.length) e.tradedFrom = c._from.slice(); // for the listing's remarks
+      list.slice().sort(function (a, b) { return pileScore(a) - pileScore(b); }).slice(0, f.qty || 1).forEach(function (c) { c.keep = true; }); // the best ones, until he says otherwise
+      e.pile.copies[f.itemNo] = list;
+      pileApply(f, list);
     });
-    sortMarkCombined(r.target, donors.map(function (d) { return { id: d.id, label: sortSetLabel(d) }; }));
-    donors.forEach(function (d) { d.combinedInto = { id: r.target.id, label: sortSetLabel(r.target) }; });
+    sortList = sortList.filter(function (x) { return rest.indexOf(x) === -1; });
+    sortOpen[e.id] = true;
     saveSortList();
-    renderSortList();
-    renderSortOutputs();
+    sortHold(at, renderSortList);
+    sortJumpTo("pile-" + e.id);
+    pileMoveOrders(rest.map(function (m) { return m.id; }), e);
   }
+  function pileUndo(e) {
+    if (!window.confirm("Take " + pileLabels(e).join(" and ") + " apart again?\n\nEach goes back to its own card as it was before you put them together. Parts checked and figs picked since then are lost.")) return;
+    var back = e.pile.moved || {}, at = sortList.indexOf(e);
+    sortList.splice.apply(sortList, [at, 1].concat(e.pile.orig.map(function (o) { o.decision = ""; o.combo = ""; o.comboLead = false; return o; })));
+    saveSortList();
+    sortHold(sortHoldPoint(), renderSortList);
+    if (Object.keys(back).length) pileMoveOrders([], sortFindEntry(e.id), back);
+  }
+  function pileFinish(e) {
+    if (pileLeft(e).length) return;
+    var p = e.pile, n = p.orig.length - 1, spares = pileSpares(e), paid = sortPaidOf(e), forLeft = paid === null ? null : Math.min(paid, p.leftPaid || 0);
+    var old = p.orig[1], left = JSON.parse(JSON.stringify(old)), spareN = spares.reduce(function (t, x) { return t + x.list.length; }, 0);
+    if (!window.confirm("Finish sorting " + sortSetLabel(e) + "?\n\n• " + sortSetLabel(e) + " → Sell complete" + (sortFigCounts(e).have < sortFigCounts(e).need || !(sortNum(e.manual) > 0) ? " (still missing a fig or the manual)" : "")
+      + "\n• " + sortSetLabel(old) + ", the leftover pieces → Sets going to bulk" + (spareN ? "\n• " + spareN + " spare fig" + (spareN === 1 ? "" : "s") + " → ready to send to Add Inventory: " + spares.map(function (x) { return x.f.itemNo + (x.list.length > 1 ? " ×" + x.list.length : ""); }).join(", ") : "")
+      + (paid ? "\n\nPaid: " + sortMoney(paid - forLeft) + " on the set, " + sortMoney(forLeft) + " on the leftovers." : ""))) return;
+    var second = function (k) { return p.orig.map(function (m) { return sortNum(m[k]); }).sort(function (a, b) { return b - a; })[1] || 0; };
+    ["parts", "partsInfo", "partsFinal", "figsWanted", "figsOrdered", "partsWanted", "partsOrdered", "manualWanted", "manualOrdered", "ordElse", "bulkLb", "tradedFrom", "combinedWith", "target", "pile"].forEach(function (k) { delete left[k]; });
+    Object.assign(left, { decision: "part", combo: "", comboLead: false, partsDone: false, paid: forLeft, manual: second("manual"), box: second("box"), leftSets: n, setWeightG: e.setWeightG,
+      completeness: Math.round(sortClamp((p.orig.reduce(function (t, m) { return t + sortNum(m.completeness); }, 0) - sortNum(e.completeness)) / n, 0, 100)),
+      figs: (e.figs || []).map(function (f) {
+        var x = spares.filter(function (y) { return y.f === f; })[0], list = x ? x.list : [];
+        return Object.assign({}, f, { fromInv: [], qty: Math.max(f.qty || 1, list.length), have: list.length, cond: pileWorst(list), variant: list.length ? list[0].variant || f.variant || "" : "",
+          dmg: list.filter(function (c) { return (c.dmg || []).length; }).map(function (c) { return c.dmg; }) });
+      }) });
+    e.tradedFrom = p.orig.slice(1).map(sortSetLabel); // for the listing's remarks
+    e.decision = "set";
+    if (paid !== null) e.paid = Math.round(100 * (paid - forLeft)) / 100;
+    delete e.pile;
+    sortMarkCombined(e, p.orig.slice(1).map(function (o) { return { id: o.id, label: sortSetLabel(o) }; }));
+    left.combinedInto = { id: e.id, label: sortSetLabel(e) };
+    sortList.splice(sortList.indexOf(e) + 1, 0, left);
+    saveSortList();
+    sortHold('.sort-card[data-id="' + e.id + '"]', renderSortList);
+  }
+  function pileHtml(e) {
+    var id = escapeHtml(e.id), p = e.pile, left = pileLeft(e), paid = sortPaidOf(e), info = e.partsInfo;
+    var btn = function (act, text, cls, more) { return '<button type="button" class="reset-btn ' + cls + '" data-act="pile-' + act + '" data-id="' + id + '"' + (more || '') + '>' + text + '</button>'; };
+    var figs = (e.figs || []).map(function (f) {
+      var list = pileCopies(e, f), need = f.qty || 1, have = list.length, at = ' data-fig="' + escapeHtml(f.itemNo) + '" data-i="';
+      return '<div class="pile-fig"><div class="pile-fig-head"><span class="item-thumb">' + sortFigThumb(sortFigActive(f)) + '</span><span class="pile-fig-name"><span class="mono">' + escapeHtml(f.itemNo) + '</span> ' + escapeHtml(f.name || "")
+        + '<span class="sort-out-sub">Set needs ' + need + ' · you have ' + have + (have > need ? ' · <b>' + (have - need) + ' spare</b>' : '') + '</span></span>' + btn("add", "+ 1", "sort-tint-green", at + '" aria-label="One more ' + escapeHtml(f.itemNo) + ' in the pile"') + '</div>'
+        + list.map(function (c, i) {
+          var hurt = (c.dmg || []).length ? damageSentence(c.dmg) : "";
+          return '<div class="pile-copy"><button type="button" class="sort-combo-row' + (c.keep ? ' on' : '') + '" data-act="pile-keep" data-id="' + id + '"' + at + i + '" aria-pressed="' + !!c.keep + '"><span class="sort-combo-check">' + (c.keep ? '✓' : '') + '</span>'
+            + '<span><b>' + (c.keep ? 'Stays with the set' : 'Sell on its own') + '</b>' + (c.from ? '<br>from ' + escapeHtml(c.from) : '') + (c.variant && c.variant !== f.itemNo ? ' · ' + escapeHtml(c.variant) : '') + (hurt ? '<br><span class="sort-neg">' + escapeHtml(hurt) + '</span>' : '') + '</span></button>'
+            + '<select class="manage-inventory-sort-select" data-pilecond="' + id + '"' + at + i + '" aria-label="Condition">' + [["good", "Good"], ["fair", "Fair"], ["poor", "Poor"]].map(function (o) { return '<option value="' + o[0] + '"' + (c.cond === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join("") + '</select>'
+            + btn("drop", "✕", "sort-tint-red", at + i + '" aria-label="Not in the pile"') + '</div>';
+        }).join("") + '</div>';
+    }).join("");
+    return '<div class="sort-combo sort-pile" id="pile-' + id + '"><div class="sort-combo-title">One pile: ' + escapeHtml(pileLabels(e).join(" + ")) + '</div>'
+      + '<div class="pile-step"><b>1. Parts check</b><div class="sort-out-sub">Tick off one full set, using the best pieces of each copy.' + (info ? ' ' + info.found + ' of ' + info.pieces + ' pieces so far.' : '') + '</div>'
+      + '<button type="button" class="reset-btn' + (e.partsDone ? '' : ' sort-tint-green') + '" data-act="partsopen" data-id="' + id + '">' + (e.partsDone ? 'Parts check finished ✓' : info || Object.keys(e.parts || {}).length ? 'Continue the parts check' : 'Start the parts check') + '</button></div>'
+      + (figs ? '<div class="pile-step"><b>2. Pick the figs</b><div class="sort-out-sub">Tap a fig to switch it between staying with the set and selling on its own. The best ones are ticked to start with.</div>' + figs
+        + '<label class="reset-btn pile-ok' + (p.picked ? ' on' : '') + '"><input type="checkbox" data-pileok="' + id + '"' + (p.picked ? ' checked' : '') + '> Figs are picked</label></div>' : '')
+      + '<div class="pile-step"><b>' + (figs ? 3 : 2) + '. Finish</b><div class="sort-out-sub">The set goes to Sell complete, the leftovers to bulk, and spare figs are ready to send to Add Inventory.' + (left.length ? '<br><b>Still to do: ' + left.join(" · ") + '</b>' : '') + '</div>'
+      + (paid > 0 ? '<div class="price-box-row"><label' + (p.leftPaid > 0 ? ' class="on"' : '') + '>Of the ' + sortMoney(paid) + ' paid, leftovers $<input type="number" inputmode="decimal" min="0" max="' + paid + '" step="0.01" placeholder="0" data-pilepaid="' + id + '" value="' + (p.leftPaid > 0 ? p.leftPaid : '') + '"></label></div>' : '')
+      + '<div class="pile-end">' + btn("finish", 'Finish sorting…', 'sort-tint-green', left.length ? ' disabled' : '') + btn("undo", 'Take apart…', '') + '</div></div></div>';
+  }
+  function pileTap(t) {
+    var act = t.getAttribute("data-act").slice(5), e = sortFindEntry(t.getAttribute("data-id"));
+    if (!e || !e.pile) return;
+    if (act === "finish") { pileFinish(e); return; }
+    if (act === "undo") { pileUndo(e); return; }
+    var f = (e.figs || []).filter(function (x) { return x.itemNo === t.getAttribute("data-fig"); })[0], i = Number(t.getAttribute("data-i"));
+    if (!f) return;
+    var list = pileCopies(e, f), c = list[i], kept = list.filter(function (x) { return x.keep; });
+    if (act === "add") list.push({ from: "", cond: "good", dmg: [], variant: "", keep: kept.length < (f.qty || 1) });
+    else if (act === "drop") list.splice(i, 1);
+    else if (act === "keep") {
+      if (!c.keep && kept.length >= (f.qty || 1)) kept.sort(function (a, b) { return pileScore(b) - pileScore(a); })[0].keep = false; // swaps with the worst one in the set
+      c.keep = !c.keep;
+    }
+    pileApply(f, list);
+    e.pile.picked = false;
+    saveSortList();
+    patchSortCard(e.id, true);
+  }
+  sortListView.addEventListener("change", function (ev) {
+    var el = ev.target, id = el.getAttribute("data-pilecond") || el.getAttribute("data-pilepaid") || el.getAttribute("data-pileok"), e = id && sortFindEntry(id);
+    if (!e || !e.pile) return;
+    if (el.hasAttribute("data-pileok")) e.pile.picked = el.checked;
+    else if (el.hasAttribute("data-pilepaid")) e.pile.leftPaid = Math.min(toPrice(el.value) || 0, sortPaidOf(e) || 0) || null;
+    else {
+      var f = e.figs.filter(function (x) { return x.itemNo === el.getAttribute("data-fig"); })[0], list = pileCopies(e, f);
+      list[Number(el.getAttribute("data-i"))].cond = el.value;
+      pileApply(f, list);
+      e.pile.picked = false;
+    }
+    saveSortList();
+    patchSortCard(e.id, true);
+  });
 
   function sortComboMoveText(r, mv) {
     var n = mv.figs.reduce(function (s, f) { return s + f.qty; }, 0), bits = [];
@@ -17387,7 +17567,7 @@
   function sortComboCandidates(e) {
     var groups = sortComboGroups();
     return (sortList || []).filter(function (x) {
-      return x !== e && x.setNo === e.setNo && x.status === "ready" && x.decision !== "keep" && !x.collected
+      return x !== e && x.setNo === e.setNo && x.status === "ready" && x.decision !== "keep" && !x.collected && !x.pile
         && !(x.decision === "combine" && x.combo && x.combo !== e.combo && groups.some(function (g) { return g.members.indexOf(x) !== -1; }));
     }).map(function (x) {
       // the same order whichever copy is asking, so both copies of a pair
@@ -17431,7 +17611,7 @@
   }
 
   function sortComboHtml(e) {
-    if (e.status !== "ready") return "";
+    if (e.status !== "ready" || e.pile) return "";
     var groups = sortComboGroups();
     var group = groups.filter(function (g) { return g.members.indexOf(e) !== -1; })[0];
     var cands = sortComboCandidates(e);
@@ -17444,10 +17624,10 @@
           + '<span>' + escapeHtml(sortSetLabel(c.entry)) + ' · ' + cnt.have + '/' + cnt.need + ' figs · manual ' + (sortNum(c.entry.manual) > 0 ? 'yes' : 'no') + ' · box ' + (sortNum(c.entry.box) > 0 ? 'yes' : 'no')
           + (sortPaidOf(c.entry) !== null ? ' · paid ' + sortMoney(sortPaidOf(c.entry)) : '') + '</span></button>';
       }).join("");
-      var summary = '<div class="sort-flag">Tick a copy to trade figs and the manual with it.</div>';
+      var summary = '<div class="sort-flag">Tick each copy to put together with this one.</div>';
       if (group) {
         var r = sortComboResult(group);
-        summary = '<div class="sort-flag">' + (r.moves.length ? escapeHtml(r.moves.map(function (mv) { return sortComboMoveText(r, mv); }).join("; ")) + '. ' : 'Nothing to trade between these yet. ')
+        summary = '<button type="button" class="reset-btn sort-tint-orange" data-act="pile-make" data-id="' + escapeHtml(e.id) + '" data-combo="' + escapeHtml(group.id) + '">Put together…</button><div class="sort-flag">' + (r.moves.length ? escapeHtml(r.moves.map(function (mv) { return sortComboMoveText(r, mv); }).join("; ")) + '. ' : 'Nothing to trade between these yet. ')
           + 'See “Combined sets” below the list.</div>';
       }
       return '<div class="sort-combo"><div class="sort-combo-title">Combine with other copies of ' + escapeHtml(e.setNo) + '</div>'
@@ -17462,7 +17642,7 @@
   }
 
   function sortPlan() {
-    var plan = { ready: [], waiting: [], buy: [], manuals: [], pull: [], bulk: [], hold: [], keep: [], decided: 0, building: 0, fromCards: 0, manualFromCards: 0 };
+    var plan = { ready: [], waiting: [], buy: [], manuals: [], pull: [], bulk: [], hold: [], keep: [], piles: [], decided: 0, building: 0, fromCards: 0, manualFromCards: 0 };
     var manualMap = {};
     var buyMap = {}, pullMap = {}, pools = {};
     var curId = null;
@@ -17472,12 +17652,13 @@
       if (curId) row.ids[curId] = (row.ids[curId] || 0) + 1; // which set each piece is for, so a bulk add can mark the sets
       return row;
     }
-    // Only what Ryan has settled: a combined group's routes are the app's working until its trade is applied,
+    // Only what Ryan has settled: a combined group's routes are the app's working until it's put together and sorted,
     // so its members wait in Combined sets and feed none of the lists.
     plan.combos = sortComboEntries().results;
     plan.combos.forEach(function (r) { plan.decided += r.members.length; });
     var planEntries = (sortList || []).filter(function (e) { return !e.collected; });
     planEntries.forEach(function (e) {
+      if (e.pile) { plan.decided++; plan.piles.push({ label: sortSetLabel(e), name: e.name || "", id: e.id, left: pileLeft(e) }); return; }
       if (e.decision !== "set" && e.decision !== "asis" && e.decision !== "part" && e.decision !== "hold" && e.decision !== "keep") return;
       if (e.decision === "keep") {
         // Staying in Ryan's own collection — complete or not, one copy or
@@ -17614,6 +17795,11 @@
       plan.combos.forEach(function (r) {
         out.push(r.label + " " + (r.target.name || "") + " - " + (r.moves.length ? r.moves.map(function (mv) { return sortComboMoveText(r, mv); }).join("; ") : "nothing to trade") + " - " + sortGainText(r.gain) + " vs separately");
       });
+    }
+    if (plan.piles.length) {
+      out.push("");
+      out.push("PUT TOGETHER, STILL SORTING (" + plan.piles.length + ")");
+      plan.piles.forEach(function (x) { out.push(x.label + " " + x.name + (x.left.length ? " - left: " + x.left.join(", ") : " - ready to finish")); });
     }
     out.push("");
     out.push("FIGS TO BUY (" + plan.buy.reduce(function (n, r) { return n + r.qty; }, 0) + ", est " + sortMoney(sortBuyTotal(plan)) + ")");
@@ -17864,10 +18050,16 @@
         return '<div class="sort-out-row"><div class="sort-out-main"><span><span class="mono">' + escapeHtml(r.label) + '</span> ' + escapeHtml(r.target.name || '') + '</span><b>' + sortMoney(r.after) + '</b></div>'
           + lines.map(function (l) { return '<div class="sort-out-sub">' + l + '</div>'; }).join("")
           + r.members.filter(function (m) { return m !== r.target; }).map(function (m) {
-            return '<button type="button" class="reset-btn sort-out-btn" data-act="combo-lead" data-id="' + escapeHtml(m.id) + '">Make ' + escapeHtml(sortSetLabel(m)) + ' the complete one</button> ';
+            return '<button type="button" class="reset-btn sort-out-btn" data-act="combo-lead" data-id="' + escapeHtml(m.id) + '">Make ' + escapeHtml(sortSetLabel(m)) + ' the one to keep</button> ';
           }).join("")
-          + '<button type="button" class="reset-btn sort-out-btn sort-tint-orange sort-combo-apply" data-combo="' + escapeHtml(r.group.id) + '">Apply this trade</button> '
+          + '<button type="button" class="reset-btn sort-out-btn sort-tint-orange sort-combo-apply" data-combo="' + escapeHtml(r.group.id) + '">Put together…</button> '
           + '<button type="button" class="reset-btn sort-out-btn sort-combo-break" data-combo="' + escapeHtml(r.group.id) + '">Break up</button></div>';
+      }).join("");
+    }
+    if (plan.piles.length) {
+      html += '<h3 class="sort-out-title" id="sortOutPiles">Put together, still sorting (' + plan.piles.length + ')' + sortUpLinkHtml() + '</h3>' + plan.piles.map(function (x) {
+        return sortOutRow('<span class="mono">' + escapeHtml(x.label) + '</span> ' + escapeHtml(x.name), '', x.left.length ? 'Left: ' + escapeHtml(x.left.join(' · ')) : 'Ready to finish')
+          + '<button type="button" class="reset-btn sort-out-btn sort-jump" data-jump="pile-' + escapeHtml(x.id) + '">Go to set</button>';
       }).join("");
     }
     // Figs to buy
@@ -17944,10 +18136,11 @@
   // until it is — what the app suggests. Sets still fetching, failed, or with
   // no price data yet aren't counted.
   function sortTally() {
-    var t = { complete: { n: 0, decided: 0, value: 0 }, asis: { n: 0, decided: 0, value: 0 }, part: { n: 0, decided: 0 }, figs: { n: 0, value: 0 }, bulk: { lbs: 0, value: 0 }, hold: 0, keep: 0, skipped: 0 };
+    var t = { complete: { n: 0, decided: 0, value: 0 }, asis: { n: 0, decided: 0, value: 0 }, part: { n: 0, decided: 0 }, figs: { n: 0, value: 0 }, bulk: { lbs: 0, value: 0 }, hold: 0, keep: 0, piles: 0, skipped: 0 };
     var combo = sortComboEntries();
     combo.entries.filter(function (e) { return !e.collected; }).forEach(function (e) {
       if (e.decision === "keep") { t.keep++; return; }
+      if (e.pile) { t.piles++; return; }
       if (e.status === "loading" || (e.status === "error" && !(e.figs && e.figs.length))) { t.skipped++; return; }
       if (e.decision === "hold") { t.hold++; return; }
       var a = analyzeSortEntry(e, sortSettings);
@@ -17981,6 +18174,7 @@
     var decidedTxt = function (d, n) { return d + ' of ' + n + ' decided'; };
     var foot = [];
     if (t.combos) foot.push(t.combos + ' combined set' + (t.combos === 1 ? '' : 's') + ' (figs traded) counted above');
+    if (t.piles) foot.push(t.piles + ' put together, not counted until sorted');
     if (t.skipped) foot.push(t.skipped + ' not counted yet (no prices)');
     return '<div class="sort-tally">'
       + '<div class="sort-tally-grid">'
@@ -18930,6 +19124,7 @@
       if (t.id === "sortAddBtn") { handleSortAdd(); return; }
       if (handleSortComing(t.getAttribute("data-act"), t.getAttribute("data-id"))) return;
       var jumpId = t.getAttribute("data-jump");
+      if (jumpId && jumpId.indexOf("pile-") === 0) { if (document.getElementById(jumpId)) sortJumpTo(jumpId); else goToSortSet(jumpId.slice(5)); return; }
       if (jumpId) { sortJumpTo(jumpId); return; }
       if (t.id === "sortMoveToCollectBtn") { handleMoveToCollection(); return; }
       if (t.classList.contains("sort-card-filter")) {
@@ -18959,7 +19154,7 @@
         });
         return;
       }
-      if (t.classList.contains("sort-combo-apply")) { sortApplyTrade(t.getAttribute("data-combo")); return; }
+      if (t.classList.contains("sort-combo-apply")) { pileMake(t.getAttribute("data-combo")); return; }
       if (t.classList.contains("sort-combo-break")) {
         var cid = t.getAttribute("data-combo");
         sortList.forEach(function (x) { if (x.combo === cid) { x.decision = ""; x.combo = ""; x.comboLead = false; } });
@@ -19030,7 +19225,8 @@
         if (ke && ke.decision === "keep") sortMoveToCollectionList([ke]);
         return;
       }
-      if (act === "combo-apply") { sortApplyTrade(t.getAttribute("data-combo")); return; }
+      if (act === "pile-make") { pileMake(t.getAttribute("data-combo")); return; }
+      if (act && act.indexOf("pile-") === 0) { pileTap(t); return; }
       if (act === "slider-clear") {
         var sce = sortFindEntry(t.getAttribute("data-id"));
         if (!sce || t.getAttribute("data-field") !== "assembly") return;
@@ -19150,7 +19346,7 @@
         sortKeepAnchored(e.id, function () { sortExpanded[e.id] = !sortExpanded[e.id]; renderSortList(); });
         if (sortExpanded[e.id] && !manageInventoryRows) refreshSortFigStock();
       } else if (act === "remove") {
-        if (!window.confirm("Are you sure you want to remove " + (sortIdComplete(e) ? sortEntryId(e) : e.setNo) + (e.name ? " " + e.name : "") + " from your " + (e.collected ? "collection" : "Sets list") + "?\n\nIt's deleted for good — what you paid, the figs you've ticked off and everything else on the card go with it, and it can't be undone.")) return;
+        if (!window.confirm("Are you sure you want to remove " + (e.pile ? "everything in this pile, " + pileLabels(e).join(" and ") + "," : sortIdComplete(e) ? sortEntryId(e) : e.setNo) + (e.name ? " " + e.name : "") + " from your " + (e.collected ? "collection" : "Sets list") + "?\n\nIt's deleted for good — what you paid, the figs you've ticked off and everything else on the card go with it, and it can't be undone.")) return;
         sortRemoveAnchored([e.id], function () {
           sortList = sortList.filter(function (x) { return x.id !== e.id; });
           delete sortExpanded[e.id];
