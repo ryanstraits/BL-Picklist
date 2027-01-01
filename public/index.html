@@ -1710,6 +1710,8 @@
   /* Under each item: what it's for. */
   .placed-assign, .placed-build-parts { flex: 1 0 100%; min-width: 0; border-top: 1px solid var(--border); padding-top: 10px; }
   .placed-assign:empty { display: none; }
+  .fig-take-note { margin: 6px 0 0 2px; }
+  .placed-choice.fig-take-lot { padding: 9px 10px; }
   .placed-hint { font-size: 12px; color: var(--text-secondary); }
   .placed-state { font-size: 13px; color: var(--text); }
   .placed-state.got { color: var(--success); }
@@ -11040,11 +11042,12 @@
         + (figLink && figLink.id === id ? '<div class="fig-link">' + figLinkHtml(id) + '</div>' : '<button type="button" class="reset-btn placed-btn placed-wide fig-link" data-fb="link">' + (b.setId ? 'Change its set…' : 'Link to a set…') + '</button>')
         + (t.parts ? t.parts.map(function (x) {
           var color = x.p.colorId && colorsMap ? colorsMap[x.p.colorId] : null, on = x.have >= x.p.qty;
-          var word = on ? 'Have it' : x.ordered ? 'On order' : x.wanted ? 'On Wanted list' : 'Need';
+          var word = on ? 'Have it' : x.ordered ? 'On order' : x.wanted ? 'On Wanted list' : x.have ? x.have + ' of ' + x.p.qty : 'Need';
           return '<button type="button" class="placed-choice" data-fb="have" data-key="' + escapeHtml(x.p.key) + '" aria-pressed="' + on + '"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: x.p.itemNo, colorId: x.p.colorId, newOrUsed: "U" }) + '</span>'
-            + '<span class="placed-choice-text"><b>' + (x.p.qty > 1 ? x.p.qty + ' × ' : '') + escapeHtml(decodeHtmlEntities(x.p.name)) + '</b><span>' + escapeHtml(x.p.itemNo + (isRealColorName(color) ? " · " + color : "")) + '</span></span>'
+            + '<span class="placed-choice-text"><b>' + (x.p.qty > 1 ? x.p.qty + ' × ' : '') + escapeHtml(decodeHtmlEntities(x.p.name)) + '</b><span>' + escapeHtml(x.p.itemNo + (isRealColorName(color) ? " · " + color : "") + (figTaken(b, x.p.key) ? " · " + (x.p.qty > 1 ? figTaken(b, x.p.key) + " " : "") + "from your inventory" : "")) + '</span></span>'
             + '<span class="placed-part-state ' + (on ? 'have' : x.ordered ? 'ordered' : x.wanted ? 'wanted' : '') + '">' + word + '</span></button>'
-            + (x.have > 0 ? damagePickerHtml(figDamageRow("build", id, x.p.key, x.p, (b.damage || {})[x.p.key])) : '');
+            + (x.have > 0 ? damagePickerHtml(figDamageRow("build", id, x.p.key, x.p, (b.damage || {})[x.p.key])) : '')
+            + figTakeHtml(id, x);
         }).join("") + '<div class="placed-hint">Tap a piece when you have it.</div>'
           : '<div class="placed-hint">' + (slot.error ? 'Couldn’t load its parts: ' + escapeHtml(slot.error) : 'Loading its parts…') + '</div>')
         + '<div class="placed-btns placed-status-btns">'
@@ -11143,6 +11146,64 @@
     if (!ids.length || !window.confirm("Add " + ids.length + " finished fig" + (many ? "s" : "") + " to " + (many ? "their sets" : "its set") + "?\n" + ids.map(function (id) { var b = placedAssign.builds[id]; return b.figNo + " → " + b.setLabel; }).join("\n"))) return;
     finishSetFigs(ids);
   }
+  // A piece of a fig in progress that's in your own BrickLink inventory: taken off there and into the fig. b.fromInv keeps what
+  // came from where; if the piece is unticked or the fig removed it goes to the bench, as it's no longer listed.
+  var figTake = null; // { id, key }: choosing between several listings
+  function figTakeLots(p) { // stock room first, then cheapest
+    return (manageInventoryRows || []).filter(function (r) {
+      return r.type === "PART" && r.itemNo === p.itemNo && (r.colorId || 0) === (p.colorId || 0) && !r.markedForDelete && (parseInt(r.quantity, 10) || 0) > 0;
+    }).sort(function (a, b) { return (saleRowInStockRoom(b) - saleRowInStockRoom(a)) || ((parseFloat(a.unitPrice) || 0) - (parseFloat(b.unitPrice) || 0)); });
+  }
+  function figTaken(b, key) { return ((b.fromInv || {})[key] || []).reduce(function (n, t) { return n + t.n; }, 0); }
+  function figTakeHtml(id, x) {
+    var lots = x.left > 0 ? figTakeLots(x.p) : [], key = escapeHtml(x.p.key);
+    if (!lots.length) return "";
+    var total = lots.reduce(function (n, r) { return n + (parseInt(r.quantity, 10) || 0); }, 0);
+    if (!figTake || figTake.id !== id || figTake.key !== x.p.key) {
+      var room = lots.length === 1 && lotRoom(lots[0]);
+      return '<button type="button" class="reset-btn placed-btn placed-wide sort-tint-green" data-fb="usemine" data-key="' + key + '"' + (sortUseBusy ? ' disabled' : '') + '>Use mine: ' + total + ' in your inventory' + (room ? ' · Stock Room ' + escapeHtml(room) : '') + (lots.length > 1 ? '…' : '') + '</button>';
+    }
+    return '<div class="placed-hint fig-take-note">Which one are you using?</div>' + lots.map(function (r) {
+      var rm = lotRoom(r);
+      return '<button type="button" class="placed-choice fig-take-lot" data-fb="uselot" data-key="' + key + '" data-lot="' + escapeHtml(r.key) + '"' + (sortUseBusy ? ' disabled' : '') + '><span class="placed-choice-text"><b>' + (r.newOrUsed === "N" ? 'New' : 'Used') + ' · ' + sortMoney(parseFloat(r.unitPrice) || 0) + ' · ×' + escapeHtml(r.quantity) + (rm ? ' · Stock Room ' + escapeHtml(rm) : '') + '</b>'
+        + (r.description || r.remarks ? '<span>' + escapeHtml([r.description, r.remarks].filter(Boolean).join(" · ")) + '</span>' : '') + '</span></button>';
+    }).join("") + '<button type="button" class="reset-btn placed-btn placed-wide" data-fb="usecancel">Cancel</button>';
+  }
+  function figTakeLot(id, x, lot) {
+    if (manageInventoryRows.some(isManageInventoryRowDirty)) { window.alert("You have unsaved edits in Manage. Save or cancel them there first."); return; }
+    if (!lot.inventoryId) { window.alert(lot.itemNo + " has a listing with no BrickLink id, so it can’t be changed from here."); return; }
+    var b = placedAssign.builds[id], e = b.setId ? sortFindEntry(b.setId) : null, key = x.p.key, n = Math.min(x.left, parseInt(lot.quantity, 10) || 0);
+    var drop = Math.max(0, x.wanted - (x.left - n)); // no longer to be bought
+    if (!window.confirm("Use " + (n > 1 ? n + " × " : "") + lot.itemNo + " " + decodeHtmlEntities(x.p.name || "") + (lot.newOrUsed === "N" ? " (new)" : " (used)") + " for " + b.figNo + "?\n\nThis changes your BrickLink inventory:\n• " + takeLine(lot, n)
+      + "\n\nThen it’s marked as in hand here" + (drop ? " and comes off your Wanted list" : "") + ".")) return;
+    sortUseBusy = true;
+    redrawFigs();
+    takeFromInventory(lot, n).then(function () {
+      if (!b.fromInv) b.fromInv = {};
+      (b.fromInv[key] = b.fromInv[key] || []).push({ n: n, at: Date.now(), room: lotRoom(lot), price: parseFloat(lot.unitPrice) || 0 });
+      b.have[key] = Math.min(x.p.qty, (b.have[key] || 0) + n);
+      if (drop) {
+        placedAdd(b, "wanted", key, -drop);
+        if (placedWantTake("PART", [x.p.itemNo], x.p.colorId || 0, drop, Date.now(), function (w) { return placedWantFits(w, e && e.setNo, [b.figNo]); }).length) { updateWantedListBadge(); pushWantedBankState(); }
+      }
+      figTake = null;
+      syncPlacedBuildMark(id);
+      placedCommit();
+    }).catch(function (err) {
+      window.alert("Nothing was changed here. BrickLink didn’t take it: " + err.message);
+    }).then(function () {
+      return loadManageInventoryRows().catch(function () { window.alert("Couldn’t reload your inventory. Refresh it in Manage."); });
+    }).then(function () { sortUseBusy = false; redrawFigs(); });
+  }
+  function figTakenToBench(b, key, p) { // the caller saves the bench
+    var list = (b.fromInv || {})[key];
+    if (!list) return;
+    var at = key.lastIndexOf(":"), piece = figBench.pieces[key] || (figBench.pieces[key] = { itemNo: key.slice(0, at), colorId: Number(key.slice(at + 1)) || 0, name: decodeHtmlEntities((p && p.name) || key), scans: {}, used: 0 });
+    list.forEach(function (t, i) { piece.scans[(t.room ? "Stock Room " + t.room : "") + "|inv" + t.at + "-" + i] = t.n; });
+    piece.at = Date.now();
+    if (b.damage && (b.damage[key] || []).length) setBenchDamage(piece, "", b.damage[key]);
+    delete b.fromInv[key];
+  }
   function handlePlacedBuild(ev) {
     var t = ev.target.closest("[data-fb]"), card = t && t.closest("[data-build]");
     if (!card || !placedAssignReady) return;
@@ -11159,13 +11220,31 @@
       redrawFigs();
       return;
     }
+    if (sortUseBusy) return; // a piece is on its way off BrickLink
+    if (act === "usecancel") { figTake = null; redrawFigs(); return; }
+    if (act === "usemine" || act === "uselot") {
+      var ux = (placedBuildState(id).parts || []).filter(function (y) { return y.p.key === t.getAttribute("data-key"); })[0], ulots = ux && ux.left > 0 ? figTakeLots(ux.p) : [];
+      var ulot = act === "uselot" ? ulots.filter(function (r) { return String(r.key) === t.getAttribute("data-lot"); })[0] : ulots.length === 1 ? ulots[0] : null;
+      if (ulot) figTakeLot(id, ux, ulot);
+      else if (ulots.length) { figTake = { id: id, key: ux.p.key }; redrawFigs(); }
+      else redrawFigs();
+      return;
+    }
     if (act === "open") { if (figProgressOpen[id]) delete figProgressOpen[id]; else figProgressOpen[id] = true; redrawFigs(); return; }
     if (act === "goset") { goToSortSet(b.setId); return; }
     var st = placedBuildState(id), e = b.setId ? sortFindEntry(b.setId) : null;
     if (act === "have") {
       var x = (st.parts || []).filter(function (y) { return y.p.key === t.getAttribute("data-key"); })[0];
       if (!x) return;
-      if (x.have >= x.p.qty) delete b.have[x.p.key]; else b.have[x.p.key] = x.p.qty;
+      if (x.have >= x.p.qty) {
+        if (figTaken(b, x.p.key)) {
+          if (!figBenchReady || !window.confirm("Untick this piece? It came off your BrickLink inventory and won’t go back there, so it moves to your Fig bench.")) return;
+          figTakenToBench(b, x.p.key, x.p);
+          if (b.damage) delete b.damage[x.p.key];
+          saveFigBench();
+        }
+        delete b.have[x.p.key];
+      } else b.have[x.p.key] = x.p.qty;
       syncPlacedBuildMark(id);
     } else if (act === "want") {
       if (!b.wanted) b.wanted = {};
@@ -11174,7 +11253,8 @@
         b.wanted[m.p.key] = (b.wanted[m.p.key] || 0) + m.qty;
       });
     } else if (act === "remove") {
-      if (!window.confirm("Remove " + b.figNo + " from Figs in progress? Any ordered pieces confirmed for it go back to being unconfirmed, and bench pieces go back to the bench.")) return;
+      if (!window.confirm("Remove " + b.figNo + " from Figs in progress? Any ordered pieces confirmed for it go back to being unconfirmed, and bench pieces go back to the bench." + (Object.keys(b.fromInv || {}).length ? " Pieces you took from your BrickLink inventory go to the bench too." : ""))) return;
+      Object.keys(b.fromInv || {}).forEach(function (k) { figTakenToBench(b, k, ((st.parts || []).filter(function (y) { return y.p.key === k; })[0] || {}).p); if (b.damage) delete b.damage[k]; });
       Object.keys(placedAssign.items).forEach(function (k) { if (placedAssign.items[k].buildId === id) { placedWantBack(placedAssign.items[k]); delete placedAssign.items[k]; } });
       Object.keys(b.bench || {}).forEach(function (k) {
         if (figBench.pieces[k]) figBench.pieces[k].used = Math.max(0, (figBench.pieces[k].used || 0) - b.bench[k]);
@@ -12258,6 +12338,7 @@
 
   function goToFigs(page) {
     figLink = null;
+    figTake = null;
     if (page) { figsPage = page; figBenchOpen = null; }
     currentView = "figs";
     [ordersView, orderView, inventoryView, labelPrepView, manageInventoryView, statsView, orderLookupView, ordersPlacedView, setFigLookupView, wantedListView, sortListView]
@@ -16755,6 +16836,25 @@
     return lots[0] || null;
   }
 
+  function lotRoom(lot) { return lot.stockRoomId || (lot.orig || {}).stockRoomId || ""; }
+  function takeLine(lot, n) { // what taking n copies does to the listing, for the confirmation
+    var qty = parseInt(lot.quantity, 10) || 0, room = lotRoom(lot), what = room ? "Stock Room " + room + " listing" : "live listing at " + sortMoney(parseFloat(lot.unitPrice) || 0);
+    return qty > n ? "Lower the " + what + " of " + lot.itemNo + " from ×" + qty + " to ×" + (qty - n) : "Remove the " + what + " of " + lot.itemNo + " (×" + qty + (qty > 1 ? ", all of them)" : " — the last one)");
+  }
+  // Takes n copies off a BrickLink listing, or removes it when that's all of them. Rejects if BrickLink doesn't accept it.
+  function takeFromInventory(lot, n) {
+    var qty = parseInt(lot.quantity, 10) || 0, o = lot.orig || {};
+    return (qty > n
+      ? postJSON("/api/inventory-update", { items: [{ key: lot.key, inventoryId: lot.inventoryId, quantityChange: -n, stockRoomId: lotRoom(lot), newOrUsed: o.newOrUsed || lot.newOrUsed, unitPrice: o.unitPrice || lot.unitPrice, description: o.description, remarks: o.remarks }] })
+      : postJSON("/api/inventory-delete", { items: [{ key: lot.key, inventoryId: lot.inventoryId }] })
+    ).then(function (res) {
+      var r = res && res.results && res.results[0];
+      if (!r || !r.success) throw new Error((r && r.error) || "no result from BrickLink");
+      lot.quantity = qty - n; // right even if the reload after this fails
+      if (lot.orig) lot.orig.quantity = qty - n;
+    });
+  }
+
   function handleSortUseMine(btn) {
     if (sortUseBusy) return;
     var card = btn.closest(".sort-card");
@@ -16766,20 +16866,11 @@
     var lot = sortUseMineLot(f0);
     if (!lot) { window.alert("Couldn’t find that fig in your inventory."); return; }
     if (!lot.inventoryId) { window.alert(lot.itemNo + " has a listing with no BrickLink id, so it can’t be changed from here."); return; }
-    var qty = parseInt(lot.quantity, 10) || 0, o = lot.orig || {};
-    var room = lot.stockRoomId || o.stockRoomId || "";
-    var what = room ? "Stock Room " + room + " listing" : "live listing at " + sortMoney(parseFloat(lot.unitPrice) || 0);
-    var line = qty > 1 ? "Lower the " + what + " of " + lot.itemNo + " from ×" + qty + " to ×" + (qty - 1) : "Remove the " + what + " of " + lot.itemNo + " (×1 — the last one)";
+    var room = lotRoom(lot), line = takeLine(lot, 1);
     if (!window.confirm("Use " + lot.itemNo + " " + (lot.name || "") + " for " + sortSetLabel(e) + "?\n\nThis changes your BrickLink inventory:\n• " + line + "\n\nThen it's checked off in the set.")) return;
     sortUseBusy = true;
     btn.disabled = true;
-    var failed = function (res) { return !res || !res.results || !res.results[0] || !res.results[0].success; };
-    var why = function (res) { return (res && res.results && res.results[0] && res.results[0].error) || "no result from BrickLink"; };
-    var req = qty > 1
-      ? postJSON("/api/inventory-update", { items: [{ key: lot.key, inventoryId: lot.inventoryId, quantityChange: -1, stockRoomId: room, newOrUsed: o.newOrUsed || lot.newOrUsed, unitPrice: o.unitPrice || lot.unitPrice, description: o.description, remarks: o.remarks }] })
-      : postJSON("/api/inventory-delete", { items: [{ key: lot.key, inventoryId: lot.inventoryId }] });
-    req.then(function (res) {
-      if (failed(res)) throw new Error(why(res));
+    takeFromInventory(lot, 1).then(function () {
       f0.have = sortClamp((f0.have || 0) + 1, 0, f0.qty || 1);
       // remember where it came from, shown on the fig's row
       (f0.fromInv = f0.fromInv || []).push({ at: new Date().toISOString(), itemNo: lot.itemNo, room: room, price: room ? null : (parseFloat(lot.unitPrice) || 0) });
