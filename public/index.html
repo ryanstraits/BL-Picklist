@@ -1175,7 +1175,15 @@
   .sort-out-card .reset-btn.sort-dump-wide { width: 100%; height: 38px; margin-top: 10px; box-sizing: border-box; font-weight: 600; }
   .sort-dump-figs .sort-out-row:last-child { border-bottom: 0; }
   .sort-dump-btns { grid-template-columns: 1fr 1fr; }
-  .sort-dump-btns .reset-btn:only-child { grid-column: 1 / -1; }
+  .sort-dump-btns .reset-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .sort-dump-figs .thumb-link { cursor: pointer; }
+  .sort-dump-figs .price-box { margin-top: 8px; }
+  .sort-dump-box { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; }
+  .sort-dump-picks { display: grid; gap: 8px; margin-top: 8px; }
+  .sort-dump-picks label { display: grid; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+  .sort-dump-picks select { width: 100%; }
+  .sort-dump-part { margin-top: 8px; }
+  .stock-have input { width: 18px; height: 18px; margin: 0; accent-color: var(--success); }
   .sort-out-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
   .sort-settings { margin-top: 12px; }
   .sort-figsum { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); }
@@ -11689,7 +11697,7 @@
       benchQueue.shift()().catch(function () { /* recorded on its slot */ }).then(function () {
         benchActive--;
         redrawFigsSoon();
-        if (currentView === "sort-list") patchSortComingSoon();
+        if (currentView === "sort-list") { patchSortComingSoon(); if (sortFigDump || Object.keys(sortFigValued).length) scheduleSortOutputs(); }
         if (!benchActive && !benchQueue.length) {
           var keep = {};
           Object.keys(benchPrices).forEach(function (k) { if (benchPrices[k].at) keep[k] = benchPrices[k]; });
@@ -12376,13 +12384,21 @@
         }).join("")
       + '<button type="button" class="reset-btn sort-tint-green placed-wide" data-fg="stockfigadd" id="stockFigAdd"' + (stockFigTotal() ? '' : ' disabled') + '>' + escapeHtml(stockFigBtnText()) + '</button><button type="button" class="reset-btn placed-wide" data-fg="stockfigback">Pick another fig</button>';
   }
+  function stockAdd(key, name, org, sc, n) { // sc: the scan or upload it came with
+    var at = key.lastIndexOf(":"), p = partStock.pieces[key] || (partStock.pieces[key] = { itemNo: key.slice(0, at), colorId: Number(key.slice(at + 1)) || 0, name: name || "", by: {} });
+    (p.by[org] || (p.by[org] = { scans: {}, used: 0 })).scans[sc] = n;
+  }
+  function stockOrgChoices() {
+    var all = Object.keys(stockOrgs()).sort().concat(["Star Wars"], SORT_THEMES.map(function (t) { return t[1]; }), ["General parts"]).filter(function (o, i, a) { return a.indexOf(o) === i; });
+    if (all.indexOf(stockOrg) === -1) all.unshift(stockOrg);
+    return all;
+  }
   function addStockFig() {
     var f = stockFig, sc = "fig " + f.no + "||" + Date.now(), undo = [], n = stockFigTotal();
     if (!n) return;
     f.parts.forEach(function (x) {
       if (!x.have || !(x.cnt > 0)) return;
-      var at = x.key.lastIndexOf(":"), p = partStock.pieces[x.key] || (partStock.pieces[x.key] = { itemNo: x.key.slice(0, at), colorId: Number(x.key.slice(at + 1)) || 0, name: figIdeas.names[x.key] || "", by: {} });
-      (p.by[stockOrg] || (p.by[stockOrg] = { scans: {}, used: 0 })).scans[sc] = x.cnt;
+      stockAdd(x.key, figIdeas.names[x.key], stockOrg, sc, x.cnt);
       undo.push([x.key, sc, x.cnt]);
     });
     stockLast = { org: stockOrg, list: undo };
@@ -12447,8 +12463,7 @@
   }
   function stockShellHtml() {
     var orgs = stockOrgs(), names = Object.keys(orgs).sort(), sum = stockSummary(), total = sum.total;
-    var all = names.concat(["Star Wars"], SORT_THEMES.map(function (t) { return t[1]; }), ["General parts"]).filter(function (o, i, a) { return a.indexOf(o) === i; });
-    if (all.indexOf(stockOrg) === -1) all.unshift(stockOrg);
+    var all = stockOrgChoices();
     return '<details class="sort-settings" id="stockBar"' + (stockBarOpen ? ' open' : '') + '><summary>My offline parts' + (!partStockReady ? '' : ' (' + total + ')') + '</summary>'
       + (partStockError ? '<div class="state-block error">Couldn’t load your offline parts: ' + escapeHtml(partStockError) + '<br><button class="reset-btn" data-fg="retry">Retry</button></div>' : !partStockReady ? '<div class="placed-note">Loading…</div>' :
         '<div class="placed-note" id="stockByOrg">' + sum.html + '</div>'
@@ -15296,7 +15311,7 @@
       // Sets already dumped to bulk are kept apart. After two months only what the totals need is kept of one, unless it has figs to list.
       sortBulked = list.filter(function (e) { return e.bulked; }).map(function (e) {
         var left = (e.figs || []).some(function (f) { return (f.have || 0) > ((e.listed || {})[sortFigActive(f).itemNo] || 0); });
-        return left || Date.now() - e.bulked.at < 60 * 86400000 ? e : { id: e.id, setNo: e.setNo, name: e.name, copyNo: e.copyNo, theme: e.theme, paid: e.paid, bulked: e.bulked };
+        return left || Date.now() - e.bulked.at < 60 * 86400000 ? e : { id: e.id, setNo: e.setNo, name: e.name, copyNo: e.copyNo, theme: e.theme, paid: e.paid, bulked: e.bulked, figDumps: e.figDumps };
       });
       list = list.filter(function (e) { return !e.bulked; });
       sortList = list;
@@ -18341,7 +18356,7 @@
       + (p.orig.filter(function (m) { return sortNum(m.manual) > 0; }).length > 1 ? "\n• The spare manual → ready to send with them" : "")
       + (paid ? "\n\nPaid: " + sortMoney(paid - forLeft) + " on the set, " + sortMoney(forLeft) + " on the leftovers." : ""))) return;
     var second = function (k) { return p.orig.map(function (m) { return sortNum(m[k]); }).sort(function (a, b) { return b - a; })[1] || 0; };
-    ["parts", "partsInfo", "partsFinal", "figsWanted", "figsOrdered", "partsWanted", "partsOrdered", "manualWanted", "manualOrdered", "ordElse", "bulkLb", "listed", "listedDmg", "tradedFrom", "combinedWith", "target", "pile"].forEach(function (k) { delete left[k]; });
+    ["parts", "partsInfo", "partsFinal", "figsWanted", "figsOrdered", "partsWanted", "partsOrdered", "manualWanted", "manualOrdered", "ordElse", "bulkLb", "listed", "listedDmg", "figDumps", "tradedFrom", "combinedWith", "target", "pile"].forEach(function (k) { delete left[k]; });
     Object.assign(left, { decision: "part", combo: "", comboLead: false, partsDone: false, paid: forLeft, manual: second("manual"), box: second("box"), leftSets: n, setWeightG: e.setWeightG,
       completeness: Math.round(sortClamp((p.orig.reduce(function (t, m) { return t + sortNum(m.completeness); }, 0) - sortNum(e.completeness)) / n, 0, 100)),
       figs: (e.figs || []).map(function (f) {
@@ -18807,7 +18822,7 @@
       var have = sortClamp(f.have || 0, 0, f.qty || 1);
       if (!have) return;
       var fa = sortFigActive(f), unit = figTarget(fa.itemNo) || sortFigUnit(f);
-      figs.push({ rb: !!f.rb, itemNo: fa.itemNo, name: fa.name || "", qty: have, cond: f.cond || "good", unit: unit, value: unit * sortCondFactor(f.cond, sortSettings), dmg: figDamagedCopies(f) });
+      figs.push({ rb: !!f.rb, itemNo: fa.itemNo, name: fa.name || "", qty: have, cond: f.cond || "good", unit: unit, value: unit * sortCondFactor(f.cond, sortSettings), dmg: figDamagedCopies(f), g: fa.weightG || f.weightG || 0 });
     });
     return { id: e.id, label: sortSetLabel(e), name: e.name || "", figs: figs, manual: sortNum(e.manual) > 0 ? { itemNo: e.setNo, qty: 1, rating: sortNum(e.manual), price: e.manualPrice || 0 } : null };
   }
@@ -18852,6 +18867,117 @@
     });
     return out.sort(function (a, b) { return (a.manual ? 1 : 0) - (b.manual ? 1 : 0) || b.unit * b.qty - a.unit * a.qty || a.itemNo.localeCompare(b.itemNo); });
   }
+  // -- a fig that won't be listed: its weight counts as fig parts, and its pieces can go in an offline organizer --
+  // Kept with each set it came from: e.figDumps = [{ sc, no, name, n, hurt, g (each), org, at }]; sc is also its scan id in partStock.
+  var sortFigDump = null, sortFigDumpsOpen = false, sortFigValued = {}; // sortFigDump: { no, n, org, off: { part key: true } } while choosing
+  function figDumpLb(e) { return (e.figDumps || []).reduce(function (t, d) { return t + d.n * (d.g || 0); }, 0) / GRAMS_PER_LB; }
+  function sortFigDumpHtml(r) {
+    var d = sortFigDump, slot = benchFigParts(r.itemNo), opts = "";
+    for (var i = 1; i <= r.qty; i++) opts += '<option' + (i === d.n ? ' selected' : '') + '>' + i + '</option>';
+    return '<div class="sort-dump-box"><b>Dump to fig bulk</b><div class="sort-out-sub">Its weight counts as fig parts. Untick any pieces it doesn’t have.</div>'
+      + '<div class="sort-dump-picks">' + (r.qty > 1 ? '<label>How many<select class="manage-inventory-sort-select" data-figdump="n">' + opts + '</select></label>' : '')
+      + '<label>Put its parts in<select class="manage-inventory-sort-select" data-figdump="org"><option value="">Nowhere, just count the weight</option>' + stockOrgChoices().map(function (o) { return '<option value="' + escapeHtml(o) + '"' + (o === d.org ? ' selected' : '') + '>' + escapeHtml(o) + ' organizer</option>'; }).join("") + '</select></label></div>'
+      + (!d.org ? '' : partStockError ? '<div class="sort-out-sub">Couldn’t load your offline parts: ' + escapeHtml(partStockError) + '</div>' : slot.error ? '<div class="sort-out-sub">Couldn’t load its parts: ' + escapeHtml(slot.error) + '</div>' : !slot.parts || !partStockReady ? '<div class="sort-out-sub">Loading its parts…</div>'
+        : !slot.parts.length ? '<div class="sort-out-sub">BrickLink doesn’t list this fig’s parts, so only the weight is counted.</div>'
+        : slot.parts.map(function (p) {
+          var color = (colorsMap && colorsMap[p.colorId]) || "";
+          return '<div class="placed-choice static sort-dump-part"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: p.itemNo, colorId: p.colorId, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + (p.qty > 1 ? p.qty + ' × ' : '') + escapeHtml(decodeHtmlEntities(p.name).replace(/^Minifigure,? /, "")) + '</b><span>' + escapeHtml([isRealColorName(color) ? color : "", p.itemNo].filter(Boolean).join(" · ")) + '</span></span>'
+            + '<label class="reset-btn stock-have"><input type="checkbox" data-figdump="part" data-key="' + escapeHtml(p.key) + '"' + (d.off[p.key] ? '' : ' checked') + ' aria-label="It has this piece"></label></div>';
+        }).join(""))
+      + '<div class="price-box-row sort-dump-btns"><button type="button" class="reset-btn sort-tint-orange" data-bulk="figdump"' + (d.org && (!partStockReady || slot.loading) ? ' disabled' : '') + '>Dump ' + (d.n > 1 ? d.n : 'it') + '</button><button type="button" class="reset-btn" data-bulk="figdumpx">Cancel</button></div></div>';
+  }
+  function openFigDump(no) {
+    var r = sortDumpedLeft().filter(function (x) { return x.itemNo === no; })[0];
+    if (!r) return;
+    sortFigDump = { no: no, n: r.qty, org: stockOrg, off: {} };
+    if (!partStockReady) loadPartStock().then(scheduleSortOutputs);
+    if (!colorsMap) getColors().then(scheduleSortOutputs).catch(function () { /* just numbers */ });
+    sortHold("#sortOutBulked", renderSortOutputs);
+  }
+  function dumpFigToBulk() {
+    var d = sortFigDump, slot = d && benchFigParts(d.no), left = d && d.n, at = Date.now();
+    if (!d || (d.org && (!partStockReady || slot.loading))) return;
+    if (d.org && slot.error) { window.alert("Its parts couldn’t be loaded, so they can’t go in an organizer. Try again, or pick “Nowhere, just count the weight”."); delete placedBuildParts[d.no]; return; }
+    var parts = d.org ? (slot.parts || []).filter(function (p) { return !d.off[p.key]; }) : [];
+    sortBulked.forEach(function (e, i) {
+      if (!left || !e.figs) return;
+      sortOutToList(e).figs.forEach(function (f) {
+        if (f.itemNo !== d.no) return;
+        var n = Math.min(left, f.qty - sortSentCount(e.id, d.no));
+        if (n <= 0) return;
+        var hurt = Math.min(n, Math.max(0, (f.dmg || []).length - sortSentCount(e.id, d.no, true))), sc = "dumped " + d.no + "|" + e.id + "|" + at + "-" + i; // damaged copies first
+        left -= n;
+        if (!e.listed) e.listed = {};
+        e.listed[d.no] = (e.listed[d.no] || 0) + n;
+        if (hurt) { if (!e.listedDmg) e.listedDmg = {}; e.listedDmg[d.no] = (e.listedDmg[d.no] || 0) + hurt; }
+        parts.forEach(function (p) { stockAdd(p.key, decodeHtmlEntities(p.name), d.org, sc, p.qty * n); });
+        (e.figDumps = e.figDumps || []).push({ sc: sc, no: d.no, name: f.name, n: n, hurt: hurt, g: f.g, org: parts.length ? d.org : "", at: at });
+      });
+    });
+    if (parts.length) savePartStock();
+    sortFigDump = null;
+    saveSortList();
+    sortHold("#sortOutBulked", renderSortOutputs);
+  }
+  function undoFigDump(sc) {
+    var e = sortBulked.filter(function (x) { return (x.figDumps || []).some(function (d) { return d.sc === sc; }); })[0], d = e && e.figDumps.filter(function (x) { return x.sc === sc; })[0];
+    if (!d) return;
+    loadPartStock().then(function () {
+      if (d.org && !partStockReady) { window.alert("Couldn’t load your offline parts, so nothing was changed. Try again."); return; }
+      e.figDumps = e.figDumps.filter(function (x) { return x !== d; });
+      if (e.listed) e.listed[d.no] = Math.max(0, (e.listed[d.no] || 0) - d.n);
+      if (d.hurt && e.listedDmg) e.listedDmg[d.no] = Math.max(0, (e.listedDmg[d.no] || 0) - d.hurt);
+      if (d.org) {
+        Object.keys(partStock.pieces).forEach(function (k) { var b = partStock.pieces[k].by[d.org]; if (b) delete b.scans[sc]; });
+        savePartStock();
+      }
+      saveSortList();
+      sortHold("#sortOutBulked", renderSortOutputs);
+    });
+  }
+  function sortFigDumpsHtml() {
+    var list = [], n = 0, lb = 0;
+    sortBulked.forEach(function (e) { lb += figDumpLb(e); (e.figDumps || []).forEach(function (d) { n += d.n; list.push({ e: e, d: d }); }); });
+    if (!n) return '';
+    list.sort(function (a, b) { return b.d.at - a.d.at; });
+    return '<button type="button" class="sale-area-collapsed-btn sort-bulk-bar" data-bulk="figdumps" aria-expanded="' + sortFigDumpsOpen + '">' + (sortFigDumpsOpen ? '▾' : '▸') + ' ' + n + ' fig' + (n === 1 ? '' : 's') + ' dumped to fig bulk' + (lb > 0 ? ' · ' + sortLbs(lb) : '') + '</button>'
+      + (sortFigDumpsOpen ? list.map(function (x) {
+        return '<div class="sort-out-row"><div class="sort-out-main"><span><span class="mono">' + escapeHtml(x.d.no) + '</span>' + (x.d.n > 1 ? ' ×' + x.d.n : '') + ' ' + escapeHtml(decodeHtmlEntities(x.d.name || "")) + '</span></div><div class="sort-out-sub">From ' + escapeHtml(sortSetLabel(x.e)) + (x.d.org ? ' · parts in ' + escapeHtml(x.d.org) + ' organizer' : '') + '</div>'
+          + (x.e.figs ? '<div class="price-box-row sort-dump-btns"><button type="button" class="reset-btn" data-bulk="figundo" data-id="' + escapeHtml(x.d.sc) + '">Put back</button></div>' : '') + '</div>';
+      }).join("") : '');
+  }
+  // A suggested price for a fig, asked for with the button and shown from then on while it's remembered.
+  function sortFigValueHtml(no) {
+    var m = benchPrices["M:" + no], l = benchPrices["L:" + no];
+    if (!sortFigValued[no] && !(m && m.at && l && l.at)) return '';
+    if ((m && m.error) || (l && l.error)) return '<div class="sort-out-sub">Couldn’t get a value: ' + escapeHtml((m && m.error) || l.error) + '</div>';
+    return figPriceBoxHtml(no);
+  }
+  function getSortFigValue(no) {
+    ["M:", "L:"].forEach(function (k) { if (benchPrices[k + no] && benchPrices[k + no].error) delete benchPrices[k + no]; });
+    sortFigValued[no] = true;
+    sortHold("#sortOutBulked", renderSortOutputs);
+  }
+  function setSortFigPrice(no, v) {
+    setFigTarget(no, v);
+    sortHold(sortHoldPoint(), function () { (sortList || []).forEach(function (e) { if ((e.figs || []).some(function (f) { return sortFigActive(f).itemNo === no; })) patchSortCard(e.id); }); });
+    scheduleSortOutputs();
+  }
+  sortListView.addEventListener("change", function (ev) {
+    var t = ev.target, box = t.closest(".sort-dump-figs"), what = t.getAttribute("data-figdump");
+    if (!box) return;
+    if (t.hasAttribute("data-figprice")) { setSortFigPrice(t.getAttribute("data-figprice"), t.value); return; }
+    if (!what || !sortFigDump) return;
+    if (what === "part") { if (t.checked) delete sortFigDump.off[t.getAttribute("data-key")]; else sortFigDump.off[t.getAttribute("data-key")] = true; return; }
+    sortFigDump[what] = what === "n" ? Number(t.value) : t.value;
+    sortHold("#sortOutBulked", renderSortOutputs);
+  });
+  sortListView.addEventListener("click", function (ev) {
+    if (!ev.target.closest(".sort-dump-figs")) return;
+    var pic = ev.target.closest(".thumb-link"), pb = ev.target.closest("button[data-figprice]");
+    if (pic) openLightbox(pic.getAttribute("data-img-url"));
+    else if (pb) setSortFigPrice(pb.getAttribute("data-figprice"), pb.getAttribute("data-price"));
+  });
   function sortDumpedFigsHtml() {
     var rows = sortDumpedLeft(), waiting = 0, can = rows.filter(function (r) { return !r.rb; }), n = rows.reduce(function (t, r) { return t + r.qty; }, 0), shown = sortBulkFigsAll ? rows : rows.slice(0, 12);
     (inventoryRows || []).forEach(function (r) { if (r.fromSort && r.sortParts && !(r.result && r.result.success) && sortBulked.some(function (e) { return r.sortParts[e.id]; })) waiting += parseInt(r.quantity, 10) || 0; });
@@ -18862,10 +18988,12 @@
       + (can.length ? '<button type="button" class="reset-btn sort-tint-green sort-dump-wide" data-bulk="figall">Send ' + (can.length === 1 && n === 1 ? 'it' : 'all ' + can.reduce(function (t, r) { return t + r.qty; }, 0)) + ' to Add Inventory…</button>' : '') + go
       + shown.map(function (r) {
         var live = (manageInventoryRows || []).reduce(function (t, x) { return t + (x.type === (r.manual ? "INSTRUCTION" : "MINIFIG") && x.itemNo === r.itemNo ? parseInt(x.quantity, 10) || 0 : 0); }, 0);
+        var value = r.rb || r.manual ? '' : sortFigValueHtml(r.itemNo), btn = function (act, label, tint) { return '<button type="button" class="reset-btn ' + tint + '" data-bulk="' + act + '" data-id="' + escapeHtml(r.itemNo) + '">' + label + '</button>'; };
         return '<div class="sort-out-row"><div class="placed-choice static"><span class="item-thumb">' + thumbHtml({ type: r.manual ? "INSTRUCTION" : "MINIFIG", itemNo: r.itemNo, colorId: 0, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + (r.qty > 1 ? r.qty + ' × ' : '') + escapeHtml(decodeHtmlEntities(r.name || r.itemNo)) + '</b>'
           + '<span>' + escapeHtml(r.itemNo) + (r.unit > 0 ? ' · ' + sortMoney(r.unit) + (r.qty > 1 ? ' each' : '') : '') + '</span><span>From ' + escapeHtml(r.sets.join(", ")) + '</span>'
           + (live ? '<span class="fig-hint">' + live + ' of these in your BrickLink inventory now</span>' : '') + (r.rb ? '<span>No BrickLink number yet, so it can’t be sent</span>' : '') + '</span></div>'
-          + '<div class="price-box-row sort-dump-btns">' + (r.rb ? '' : '<button type="button" class="reset-btn sort-tint-green" data-bulk="figone" data-id="' + escapeHtml(r.itemNo) + '">Add to inventory</button>') + '<button type="button" class="reset-btn" data-bulk="figdone" data-id="' + escapeHtml(r.itemNo) + '">Already listed</button></div></div>';
+          + (r.rb ? '' : '<div class="sort-dump-links">' + partPriceHtml((r.manual ? "INSTRUCTION:" : "MINIFIG:") + r.itemNo + ":0") + '</div>' + (r.manual ? '' : value))
+          + (sortFigDump && sortFigDump.no === r.itemNo ? sortFigDumpHtml(r) : '<div class="price-box-row sort-dump-btns">' + (r.rb ? '' : btn("figone", "Add to inventory", "sort-tint-green") + (r.manual ? '' : btn("figdumpask", "Dump to fig bulk…", "sort-tint-orange"))) + btn("figdone", "Already listed", "") + (r.rb || r.manual || /class="price-box"/.test(value) ? '' : btn("figvalue", "Get its value", "sort-tint-green")) + '</div>') + '</div>';
       }).join("")
       + (rows.length > 12 ? '<button type="button" class="reset-btn sort-dump-wide" data-bulk="figmore">' + (sortBulkFigsAll ? 'Show fewer' : 'Show all ' + rows.length) + '</button>' : '') + '</div>';
   }
@@ -18890,11 +19018,11 @@
   function sortBulkedHtml() {
     if (!sortBulked.length) return '';
     var sum = function (f) { return sortBulked.reduce(function (n, e) { return n + (f(e) || 0); }, 0); };
-    var gen = sum(function (e) { return e.bulked.general; }), fp = sum(function (e) { return e.bulked.figParts; }), paid = sum(function (e) { return sortNum(e.paid); });
+    var gen = sum(function (e) { return e.bulked.general; }), fp = sum(function (e) { return (e.bulked.figParts || 0) + figDumpLb(e); }), paid = sum(function (e) { return sortNum(e.paid); });
     var n = sortBulked.length, weighed = sortBulked.filter(function (e) { return e.bulked.actual; }).length, list = sortBulked.slice().sort(function (a, b) { return b.bulked.at - a.bulked.at; });
     return '<h3 class="sort-out-title" id="sortOutBulked">Dumped to bulk (' + n + ' set' + (n === 1 ? '' : 's') + ' · ' + sortLbs(gen + fp) + ')' + sortUpLinkHtml() + '</h3>'
       + '<div class="sort-out-sub">' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts' + (paid > 0 ? ' · paid ' + sortMoney(paid) : '') + ' · ' + (weighed === n ? 'all weighed' : weighed ? weighed + ' of ' + n + ' weighed, the rest estimated' : 'estimated weights') + '</div>'
-      + sortDumpedFigsHtml()
+      + sortDumpedFigsHtml() + sortFigDumpsHtml()
       + '<button type="button" class="sale-area-collapsed-btn sort-bulk-bar" data-bulk="open" aria-expanded="' + sortBulkOpen + '">' + (sortBulkOpen ? '▾ Hide' : '▸ Show') + ' the set' + (n === 1 ? '' : 's') + '</button>'
       + (sortBulkOpen ? list.map(function (e) {
         return '<div class="sort-out-row sort-bulk-row"><span class="mono">' + escapeHtml(sortSetLabel(e)) + '</span> ' + escapeHtml(e.name || "")
@@ -18954,7 +19082,7 @@
     });
   }
   var sortBulkPressed = 0;
-  sortListView.addEventListener("pointerdown", function (ev) { if (ev.target.closest("[data-bulk]")) sortBulkPressed = Date.now(); });
+  sortListView.addEventListener("pointerdown", function (ev) { if (ev.target.closest("[data-bulk], .sort-dump-figs button")) sortBulkPressed = Date.now(); });
   ["input", "change"].forEach(function (type) { // input too: a button tapped straight after typing uses what was typed
     sortListView.addEventListener(type, function (ev) {
       if (!ev.target.hasAttribute("data-bulklb")) return;
@@ -18970,6 +19098,12 @@
     else if (act === "figall") sendDumpedFigs();
     else if (act === "figone") sendDumpedFigs(t.getAttribute("data-id"));
     else if (act === "figdone") dumpedFigListed(t.getAttribute("data-id"));
+    else if (act === "figdumpask") openFigDump(t.getAttribute("data-id"));
+    else if (act === "figdump") dumpFigToBulk();
+    else if (act === "figdumpx") { sortFigDump = null; sortHold("#sortOutBulked", renderSortOutputs); }
+    else if (act === "figundo") undoFigDump(t.getAttribute("data-id"));
+    else if (act === "figdumps") { sortFigDumpsOpen = !sortFigDumpsOpen; sortHold("#sortOutBulked", renderSortOutputs); }
+    else if (act === "figvalue") getSortFigValue(t.getAttribute("data-id"));
     else if (act === "figgo") { sortReturnScrollY = window.scrollY; sortReturnMode = sortMode; goToInventory(true); }
     else if (act === "figmore") { sortBulkFigsAll = !sortBulkFigsAll; sortHold("#sortOutBulked", renderSortOutputs); }
     else if (act === "open") { sortBulkOpen = !sortBulkOpen; sortHold("#sortOutBulked", renderSortOutputs); }
@@ -19200,7 +19334,7 @@
     if (!el || currentView !== "sort-list") return;
     if (!sortHolding && Date.now() - sortBulkPressed < 800) { clearTimeout(sortOutputsTimer); sortOutputsTimer = setTimeout(renderSortOutputs, 400); return; } // a button swapped out mid-press would lose it
     var typing = document.activeElement;
-    if (!sortHolding && typing && typing.hasAttribute("data-bulklb")) { // redrawing would close the keyboard mid-number
+    if (!sortHolding && typing && (typing.hasAttribute("data-bulklb") || (typing.hasAttribute("data-figprice") && typing.tagName === "INPUT"))) { // redrawing would close the keyboard mid-number
       if (!typing._waits) { typing._waits = true; typing.addEventListener("blur", function () { setTimeout(scheduleSortOutputs, 250); }, { once: true }); } // after a tap on the button beside it
       return;
     }
