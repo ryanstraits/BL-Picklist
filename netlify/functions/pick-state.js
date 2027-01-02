@@ -15,7 +15,9 @@ const DEFAULT_KEY = 'state';
 // sets being ranked) and 'sortSettings' (its editable rates/assumptions)
 // are the Sort page's two slots.
 // 'inventoryDraft' (an array) is the Add Inventory review list, kept so a reload doesn't lose an import.
-const ALLOWED_KEYS = new Set(['state', 'actions', 'wantedListBank', 'activeSale', 'sortList', 'sortSettings', 'inventoryDraft', 'inventoryVerified', 'orderAssign', 'figBench']);
+const ALLOWED_KEYS = new Set(['state', 'actions', 'wantedListBank', 'activeSale', 'sortList', 'sortSettings', 'inventoryDraft', 'inventoryVerified', 'orderAssign', 'figBench', 'partStock', 'figIdeas']);
+// 'partStock' (an object: { pieces }) is the offline fig parts, by organizer. 'figIdeas' is what BrickLink said about torsos and
+// the figs they're in, kept so the Ideas page doesn't ask again.
 // 'figBench' (an object: { pieces, checks, settings }) is the Fig Bench: scanned pieces, their fig checks, and its costs.
 // 'orderAssign' (an object: { items, builds }) is what each placed-order item is for, and the figs in progress.
 // 'inventoryVerified' (an object: lot id -> true) is Manage Inventory's verified-lots ticks.
