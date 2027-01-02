@@ -1171,6 +1171,11 @@
   .sort-out-card > .sort-out-title { margin-top: 0; }
   .sort-out-card > .sort-out-row:last-child { border-bottom: 0; padding-bottom: 0; }
   .sort-out-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+  .sort-dump-figs { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .sort-out-card .reset-btn.sort-dump-wide { width: 100%; height: 38px; margin-top: 10px; box-sizing: border-box; font-weight: 600; }
+  .sort-dump-figs .sort-out-row:last-child { border-bottom: 0; }
+  .sort-dump-btns { grid-template-columns: 1fr 1fr; }
+  .sort-dump-btns .reset-btn:only-child { grid-column: 1 / -1; }
   .sort-out-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
   .sort-settings { margin-top: 12px; }
   .sort-figsum { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt); }
@@ -6393,6 +6398,7 @@
         inventoryRows = (inventoryRows || []).concat(back);
         inventoryRestoredCount = back.length;
         if (currentView === "inventory") renderInventoryView();
+        else scheduleSortOutputs(); // some of a set's figs may be waiting here
       });
   }
 
@@ -6433,7 +6439,7 @@
   try { inventoryRemovePartSets = window.localStorage.getItem("inventoryRemovePartSets") === "1"; } catch (err) { /* off */ }
   function inventoryPartSetIds() {
     var ids = {};
-    (inventoryRows || []).forEach(function (r) { if (r.fromSort && r.sortParts) Object.keys(r.sortParts).forEach(function (id) { if (!inventoryPartSetsDone[id]) ids[id] = true; }); });
+    (inventoryRows || []).forEach(function (r) { if (r.fromSort && r.sortParts) Object.keys(r.sortParts).forEach(function (id) { if (!inventoryPartSetsDone[id] && !sortBulked.some(function (e) { return e.id === id; })) ids[id] = true; }); });
     return Object.keys(ids);
   }
   function inventoryPartSetsHtml() {
@@ -7283,6 +7289,7 @@
         // Show what BrickLink now holds. A failed row keeps its remarks as typed, ready to retry.
         if (row && result.success && sentRemarks[row.key] !== undefined) row.remarks = sentRemarks[row.key];
       });
+      sortMarkListed();
       // Sets sent over from the Sort page leave its list once they're really in BrickLink (if asked).
       var gone = [];
       inventoryRows.forEach(function (r) {
@@ -15286,9 +15293,10 @@
         e.error = "";
       });
       sortMarkOldCombined(list);
-      // Sets already dumped to bulk are kept apart. After two months only what the totals need is kept of one.
+      // Sets already dumped to bulk are kept apart. After two months only what the totals need is kept of one, unless it has figs to list.
       sortBulked = list.filter(function (e) { return e.bulked; }).map(function (e) {
-        return Date.now() - e.bulked.at < 60 * 86400000 ? e : { id: e.id, setNo: e.setNo, name: e.name, copyNo: e.copyNo, theme: e.theme, paid: e.paid, bulked: e.bulked };
+        var left = (e.figs || []).some(function (f) { return (f.have || 0) > ((e.listed || {})[sortFigActive(f).itemNo] || 0); });
+        return left || Date.now() - e.bulked.at < 60 * 86400000 ? e : { id: e.id, setNo: e.setNo, name: e.name, copyNo: e.copyNo, theme: e.theme, paid: e.paid, bulked: e.bulked };
       });
       list = list.filter(function (e) { return !e.bulked; });
       sortList = list;
@@ -18333,7 +18341,7 @@
       + (p.orig.filter(function (m) { return sortNum(m.manual) > 0; }).length > 1 ? "\n• The spare manual → ready to send with them" : "")
       + (paid ? "\n\nPaid: " + sortMoney(paid - forLeft) + " on the set, " + sortMoney(forLeft) + " on the leftovers." : ""))) return;
     var second = function (k) { return p.orig.map(function (m) { return sortNum(m[k]); }).sort(function (a, b) { return b - a; })[1] || 0; };
-    ["parts", "partsInfo", "partsFinal", "figsWanted", "figsOrdered", "partsWanted", "partsOrdered", "manualWanted", "manualOrdered", "ordElse", "bulkLb", "tradedFrom", "combinedWith", "target", "pile"].forEach(function (k) { delete left[k]; });
+    ["parts", "partsInfo", "partsFinal", "figsWanted", "figsOrdered", "partsWanted", "partsOrdered", "manualWanted", "manualOrdered", "ordElse", "bulkLb", "listed", "listedDmg", "tradedFrom", "combinedWith", "target", "pile"].forEach(function (k) { delete left[k]; });
     Object.assign(left, { decision: "part", combo: "", comboLead: false, partsDone: false, paid: forLeft, manual: second("manual"), box: second("box"), leftSets: n, setWeightG: e.setWeightG,
       completeness: Math.round(sortClamp((p.orig.reduce(function (t, m) { return t + sortNum(m.completeness); }, 0) - sortNum(e.completeness)) / n, 0, 100)),
       figs: (e.figs || []).map(function (f) {
@@ -18636,16 +18644,10 @@
           plan.ready.push({ id: e.id, qt: sortQuickTurn(e).score, label: label, setNo: e.setNo, name: e.name || "", value: a.complete.net, listPrice: a.target || a.now.net + a.parts.missingValue, complete: sortNum(e.completeness) >= 100, desc: sortSetDescription(e), paid: a.paidKnown ? a.paid : null, asis: 0, from: (e._from && e._from.length) ? e._from : e.tradedFrom });
         }
       } else {
-        var listed = [];
-        figs.forEach(function (f) {
-          var have = sortClamp(f.have || 0, 0, f.qty || 1);
-          if (!have) return;
-          var fa = sortFigActive(f);
-          listed.push({ rb: !!f.rb, itemNo: fa.itemNo, name: fa.name || "", qty: have, cond: f.cond || "good", unit: figTarget(fa.itemNo) || sortFigUnit(f), value: (figTarget(fa.itemNo) || sortFigUnit(f)) * sortCondFactor(f.cond, sortSettings), dmg: figDamagedCopies(f) });
-        });
+        var own = sortOutToList(e);
         var lbs = bulkScaled(a.parts.generalG / GRAMS_PER_LB, a.parts.figPartsG / GRAMS_PER_LB, e.bulkLb);
         plan.bulk.push({
-          id: e.id, label: label, name: e.name || "", figs: listed, manual: sortNum(e.manual) > 0 ? { itemNo: e.setNo, qty: 1, rating: sortNum(e.manual), price: e.manualPrice || 0 } : null, was: sortCombinedText(e), actual: e.bulkLb > 0 ? e.bulkLb : null, estLb: (a.parts.generalG + a.parts.figPartsG) / GRAMS_PER_LB,
+          id: e.id, label: label, name: e.name || "", figs: own.figs, manual: own.manual, was: sortCombinedText(e), actual: e.bulkLb > 0 ? e.bulkLb : null, estLb: (a.parts.generalG + a.parts.figPartsG) / GRAMS_PER_LB,
           generalLb: lbs.general, figPartsLb: lbs.figParts,
           hasWeight: e.setWeightG > 0,
         });
@@ -18799,6 +18801,92 @@
     } else return;
     saveSortList();
   }
+  function sortOutToList(e) { // the figs and manual in hand of a set that's parted out
+    var figs = [];
+    (e.figs || []).forEach(function (f) {
+      var have = sortClamp(f.have || 0, 0, f.qty || 1);
+      if (!have) return;
+      var fa = sortFigActive(f), unit = figTarget(fa.itemNo) || sortFigUnit(f);
+      figs.push({ rb: !!f.rb, itemNo: fa.itemNo, name: fa.name || "", qty: have, cond: f.cond || "good", unit: unit, value: unit * sortCondFactor(f.cond, sortSettings), dmg: figDamagedCopies(f) });
+    });
+    return { id: e.id, label: sortSetLabel(e), name: e.name || "", figs: figs, manual: sortNum(e.manual) > 0 ? { itemNo: e.setNo, qty: 1, rating: sortNum(e.manual), price: e.manualPrice || 0 } : null };
+  }
+  // How many of an item a set has handed over: in Add Inventory now, plus what BrickLink has accepted (e.listed, kept with the set so
+  // it's still known once Add Inventory is cleared; e.listedDmg is how many of those were damaged copies).
+  function sortSentCount(id, no, hurt) {
+    var e = sortFindEntry(id) || sortBulked.filter(function (x) { return x.id === id; })[0];
+    return (inventoryRows || []).reduce(function (n, r) {
+      return n + (r.fromSort && !r.sortListed && r.sortParts && r.itemNo === no && (!hurt || r.sortDamaged) ? r.sortParts[id] || 0 : 0);
+    }, ((e && e[hurt ? "listedDmg" : "listed"]) || {})[no] || 0);
+  }
+  function sortMarkListed() { // after a submit
+    var rows = (inventoryRows || []).filter(function (r) { return r.fromSort && r.sortParts && !r.sortListed && r.result && r.result.success; });
+    if (!rows.length) return;
+    ensureSortLoaded().then(function () {
+      rows.forEach(function (r) {
+        if (r.sortListed) return;
+        r.sortListed = true;
+        Object.keys(r.sortParts).forEach(function (id) {
+          var e = sortFindEntry(id) || sortBulked.filter(function (x) { return x.id === id; })[0];
+          if (!e) return;
+          ["listed"].concat(r.sortDamaged ? ["listedDmg"] : []).forEach(function (k) { if (!e[k]) e[k] = {}; e[k][r.itemNo] = (e[k][r.itemNo] || 0) + r.sortParts[id]; });
+        });
+      });
+      saveSortList();
+    }).catch(function () { /* the rows still count while they're here */ });
+  }
+  // Figs and manuals of dumped sets that haven't been handed over, one line for each number: [{ itemNo, name, qty, unit, sets, manual }]
+  var sortBulkFigsAll = false;
+  function sortDumpedLeft() {
+    var by = {}, out = [];
+    sortBulked.forEach(function (e) {
+      if (!e.figs) return;
+      var b = sortOutToList(e);
+      b.figs.concat(b.manual || []).forEach(function (f) {
+        var left = f.qty - sortSentCount(b.id, f.itemNo);
+        if (left <= 0) return;
+        var r = by[f.itemNo];
+        if (!r) { r = by[f.itemNo] = { itemNo: f.itemNo, name: f.rating ? (b.name ? b.name + " " : "") + "manual (" + f.rating + "/10)" : f.name, qty: 0, unit: f.unit || f.price || 0, sets: [], manual: !!f.rating, rb: !!f.rb }; out.push(r); }
+        r.qty += left; r.sets.push(b.label);
+      });
+    });
+    return out.sort(function (a, b) { return (a.manual ? 1 : 0) - (b.manual ? 1 : 0) || b.unit * b.qty - a.unit * a.qty || a.itemNo.localeCompare(b.itemNo); });
+  }
+  function sortDumpedFigsHtml() {
+    var rows = sortDumpedLeft(), waiting = 0, can = rows.filter(function (r) { return !r.rb; }), n = rows.reduce(function (t, r) { return t + r.qty; }, 0), shown = sortBulkFigsAll ? rows : rows.slice(0, 12);
+    (inventoryRows || []).forEach(function (r) { if (r.fromSort && r.sortParts && !(r.result && r.result.success) && sortBulked.some(function (e) { return r.sortParts[e.id]; })) waiting += parseInt(r.quantity, 10) || 0; });
+    var go = waiting ? '<button type="button" class="reset-btn sort-dump-wide" data-bulk="figgo">' + waiting + ' waiting in Add Inventory: review ›</button>' : '';
+    if (!rows.length) return go;
+    var word = rows.some(function (r) { return r.manual; }) ? 'Figs &amp; manuals' : 'Figs';
+    return '<div class="sort-dump-figs"><div class="sort-out-main"><b>' + word + ' to add to inventory</b><span>' + n + '</span></div>'
+      + (can.length ? '<button type="button" class="reset-btn sort-tint-green sort-dump-wide" data-bulk="figall">Send ' + (can.length === 1 && n === 1 ? 'it' : 'all ' + can.reduce(function (t, r) { return t + r.qty; }, 0)) + ' to Add Inventory…</button>' : '') + go
+      + shown.map(function (r) {
+        var live = (manageInventoryRows || []).reduce(function (t, x) { return t + (x.type === (r.manual ? "INSTRUCTION" : "MINIFIG") && x.itemNo === r.itemNo ? parseInt(x.quantity, 10) || 0 : 0); }, 0);
+        return '<div class="sort-out-row"><div class="placed-choice static"><span class="item-thumb">' + thumbHtml({ type: r.manual ? "INSTRUCTION" : "MINIFIG", itemNo: r.itemNo, colorId: 0, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + (r.qty > 1 ? r.qty + ' × ' : '') + escapeHtml(decodeHtmlEntities(r.name || r.itemNo)) + '</b>'
+          + '<span>' + escapeHtml(r.itemNo) + (r.unit > 0 ? ' · ' + sortMoney(r.unit) + (r.qty > 1 ? ' each' : '') : '') + '</span><span>From ' + escapeHtml(r.sets.join(", ")) + '</span>'
+          + (live ? '<span class="fig-hint">' + live + ' of these in your BrickLink inventory now</span>' : '') + (r.rb ? '<span>No BrickLink number yet, so it can’t be sent</span>' : '') + '</span></div>'
+          + '<div class="price-box-row sort-dump-btns">' + (r.rb ? '' : '<button type="button" class="reset-btn sort-tint-green" data-bulk="figone" data-id="' + escapeHtml(r.itemNo) + '">Add to inventory</button>') + '<button type="button" class="reset-btn" data-bulk="figdone" data-id="' + escapeHtml(r.itemNo) + '">Already listed</button></div></div>';
+      }).join("")
+      + (rows.length > 12 ? '<button type="button" class="reset-btn sort-dump-wide" data-bulk="figmore">' + (sortBulkFigsAll ? 'Show fewer' : 'Show all ' + rows.length) + '</button>' : '') + '</div>';
+  }
+  function sendDumpedFigs(no) { // no: just this one, and stay on the page
+    sortHold("#sortOutBulked", function () {
+      handleSortToInventory(sortBulked.filter(function (e) { return e.figs; }).map(sortOutToList), no);
+      if (no) { saveInventoryDraft(); renderSortOutputs(); }
+    });
+  }
+  function dumpedFigListed(no) { // listed some other way, or sold: it isn't offered again
+    sortBulked.forEach(function (e) {
+      if (!e.figs) return;
+      var b = sortOutToList(e);
+      b.figs.concat(b.manual || []).forEach(function (f) {
+        var left = f.itemNo === no ? f.qty - sortSentCount(b.id, no) : 0;
+        if (left > 0) { if (!e.listed) e.listed = {}; e.listed[no] = (e.listed[no] || 0) + left; }
+      });
+    });
+    saveSortList();
+    sortHold("#sortOutBulked", renderSortOutputs);
+  }
   function sortBulkedHtml() {
     if (!sortBulked.length) return '';
     var sum = function (f) { return sortBulked.reduce(function (n, e) { return n + (f(e) || 0); }, 0); };
@@ -18806,6 +18894,7 @@
     var n = sortBulked.length, weighed = sortBulked.filter(function (e) { return e.bulked.actual; }).length, list = sortBulked.slice().sort(function (a, b) { return b.bulked.at - a.bulked.at; });
     return '<h3 class="sort-out-title" id="sortOutBulked">Dumped to bulk (' + n + ' set' + (n === 1 ? '' : 's') + ' · ' + sortLbs(gen + fp) + ')' + sortUpLinkHtml() + '</h3>'
       + '<div class="sort-out-sub">' + sortLbs(gen) + ' general · ' + sortLbs(fp) + ' fig parts' + (paid > 0 ? ' · paid ' + sortMoney(paid) : '') + ' · ' + (weighed === n ? 'all weighed' : weighed ? weighed + ' of ' + n + ' weighed, the rest estimated' : 'estimated weights') + '</div>'
+      + sortDumpedFigsHtml()
       + '<button type="button" class="sale-area-collapsed-btn sort-bulk-bar" data-bulk="open" aria-expanded="' + sortBulkOpen + '">' + (sortBulkOpen ? '▾ Hide' : '▸ Show') + ' the set' + (n === 1 ? '' : 's') + '</button>'
       + (sortBulkOpen ? list.map(function (e) {
         return '<div class="sort-out-row sort-bulk-row"><span class="mono">' + escapeHtml(sortSetLabel(e)) + '</span> ' + escapeHtml(e.name || "")
@@ -18819,7 +18908,7 @@
     var out = [];
     rows.forEach(function (b) {
       b.figs.concat(b.manual || []).forEach(function (f) {
-        var there = (inventoryRows || []).reduce(function (n, r) { return n + (r.fromSort && r.sortParts && r.itemNo === f.itemNo ? r.sortParts[b.id] || 0 : 0); }, 0);
+        var there = sortSentCount(b.id, f.itemNo);
         if (f.qty > there) out.push((f.rating ? "manual" : f.itemNo) + (f.qty - there > 1 ? " ×" + (f.qty - there) : "") + " (" + b.label + ")");
       });
     });
@@ -18830,7 +18919,7 @@
     if (!rows.length) return;
     var left = sortBulkFigsLeft(rows), many = rows.length !== 1, est = rows.reduce(function (n, b) { return n + b.generalLb + b.figPartsLb; }, 0), total = !id && sortBulkTotal;
     var ask = (many ? "Move " + rows.length + " sets to bulk?\n" + rows.map(function (b) { return "• " + b.label + (b.name ? " " + b.name : ""); }).join("\n") : "Move " + rows[0].label + " to bulk?")
-      + (left.length ? "\n\nThese aren’t in Add Inventory. If you haven’t listed them yet, cancel and send them first:\n" + left.slice(0, 12).join(", ") + (left.length > 12 ? " and " + (left.length - 12) + " more" : "") : "")
+      + (left.length ? "\n\nThese aren’t in Add Inventory yet. You can still add them from Dumped to bulk afterwards:\n" + left.slice(0, 12).join(", ") + (left.length > 12 ? " and " + (left.length - 12) + " more" : "") : "")
       + (total ? "\n\nTotal weight: " + sortLbs(total) : "") + "\n\n" + (many ? "They leave" : "It leaves") + " the Sets list and " + (many ? "count" : "counts") + " under Dumped to bulk.";
     if ((!id || left.length) && !window.confirm(ask)) return; // one set with nothing left over is just a check-off: Put back undoes it
     sortHold("#sortOutBulk", function () {
@@ -18878,6 +18967,11 @@
     if (act === "one") moveSetsToBulk(t.getAttribute("data-id"));
     else if (act === "all") moveSetsToBulk();
     else if (act === "back") putBackFromBulk(t.getAttribute("data-id"));
+    else if (act === "figall") sendDumpedFigs();
+    else if (act === "figone") sendDumpedFigs(t.getAttribute("data-id"));
+    else if (act === "figdone") dumpedFigListed(t.getAttribute("data-id"));
+    else if (act === "figgo") { sortReturnScrollY = window.scrollY; sortReturnMode = sortMode; goToInventory(true); }
+    else if (act === "figmore") { sortBulkFigsAll = !sortBulkFigsAll; sortHold("#sortOutBulked", renderSortOutputs); }
     else if (act === "open") { sortBulkOpen = !sortBulkOpen; sortHold("#sortOutBulked", renderSortOutputs); }
   });
 
@@ -19285,28 +19379,20 @@
   // Ryan to review (price, condition, description) — nothing reaches
   // BrickLink until he submits there. Figs already handed over aren't added
   // twice.
-  function handleSortToInventory() {
+  function handleSortToInventory(sets, only) { // sets: from sortOutToList; only: one item number, added without leaving the page
     sortReturnScrollY = window.scrollY;
     sortReturnMode = sortMode;
-    var plan = sortPlan();
-    // What each part-out set has already put into Add Inventory (rows still waiting or already submitted),
-    // so pressing this again only adds what's new — more figs checked off, or another part-out set.
-    var already = {}, sentHurt = {};
-    (inventoryRows || []).forEach(function (r) {
-      if (r.fromSort && r.sortParts) Object.keys(r.sortParts).forEach(function (id) {
-        var k = id + "|" + r.itemNo; already[k] = (already[k] || 0) + r.sortParts[id];
-        if (r.sortDamaged) sentHurt[k] = (sentHurt[k] || 0) + 1;
-      });
-    });
+    // Pressing this again only adds what's new: more figs checked off, or another part-out set.
+    var already = {};
     var add = {}, hurtRows = []; // a damaged copy is its own listing
-    var manuals = plan.bulk.filter(function (b) { return b.manual && !already[b.id + "|" + b.manual.itemNo]; }); // one listing each: their condition differs
-    plan.bulk.forEach(function (b) {
+    var manuals = sets.filter(function (b) { return b.manual && (!only || b.manual.itemNo === only) && !sortSentCount(b.id, b.manual.itemNo); }); // one listing each: their condition differs
+    sets.forEach(function (b) {
       b.figs.forEach(function (f) {
-        if (f.rb) return; // no BrickLink number yet — can't be listed
-        var key = b.id + "|" + f.itemNo, used = already[key] || 0, delta = f.qty - used;
+        if (f.rb || (only && f.itemNo !== only)) return; // rb: no BrickLink number yet, can't be listed
+        var key = b.id + "|" + f.itemNo, used = key in already ? already[key] : sortSentCount(b.id, f.itemNo), delta = f.qty - used;
         already[key] = Math.max(0, used - f.qty);
         if (delta <= 0) return;
-        (f.dmg || []).slice(sentHurt[key] || 0).slice(0, delta).forEach(function (d) {
+        (f.dmg || []).slice(sortSentCount(b.id, f.itemNo, true)).slice(0, delta).forEach(function (d) {
           var one = { itemNo: f.itemNo, name: f.name, qty: 1, unit: f.unit, parts: {}, dmg: d };
           one.parts[b.id] = 1; hurtRows.push(one); delta--;
         });
@@ -19318,6 +19404,7 @@
     });
     var keys = Object.keys(add);
     if (!keys.length && !hurtRows.length && !manuals.length) {
+      if (only) return;
       window.alert("Those are already in Add Inventory.");
       goToInventory(true);
       return;
@@ -19326,7 +19413,7 @@
     (inventoryRows || []).forEach(function (r) { if (r.fromSort && r.sortParts && !r.sortDamaged && !(r.result && r.result.success)) waiting[r.itemNo] = r; });
     var raised = keys.filter(function (k) { return waiting[k]; }).length;
     var pieces = keys.reduce(function (n, k) { return n + add[k].qty; }, hurtRows.length), listings = keys.length + hurtRows.length;
-    if (!window.confirm("Add " + (listings ? listings + " fig" + (listings === 1 ? "" : "s") + " (" + pieces + " total)" : "") + (listings && manuals.length ? " and " : "") + (manuals.length ? manuals.length + " manual" + (manuals.length === 1 ? "" : "s") : "") + " to Add Inventory for review?"
+    if (!only && !window.confirm("Add " + (listings ? listings + " fig" + (listings === 1 ? "" : "s") + " (" + pieces + " total)" : "") + (listings && manuals.length ? " and " : "") + (manuals.length ? manuals.length + " manual" + (manuals.length === 1 ? "" : "s") : "") + " to Add Inventory for review?"
       + (raised ? "\n" + raised + " of them are already waiting there — their quantity goes up." : "")
       + "\nNothing goes to BrickLink until you submit there.")) return;
     if (!inventoryRows) inventoryRows = [];
@@ -19358,6 +19445,7 @@
       row.sortParts = f.parts; // which part-out sets (by id) this row's pieces came from
       inventoryRows.unshift(row);
     });
+    if (only) return;
     goToInventory(true);
     ensureManageInventoryLoaded().then(function () {
       if (currentView === "inventory") patchItemStockCounts(inventoryView);
@@ -20088,7 +20176,7 @@
       if (t.id === "sortBuyWantedBtn") { handleSortBuyWanted(); return; }
       if (t.id === "sortManualWantedBtn") { handleSortManualWanted(); return; }
       if (t.id === "sortMoveBtn") { handleSortMoveToStock(); return; }
-      if (t.id === "sortToInventoryBtn") { handleSortToInventory(); return; }
+      if (t.id === "sortToInventoryBtn") { handleSortToInventory(sortPlan().bulk); return; }
       if (t.id === "sortReadyToInventoryBtn") { handleSortReadyToInventory(); return; }
       if (t.id === "sortRetryBtn") { sortLoadError = null; renderSortView(); return; }
       if (t.classList.contains("sort-check")) { handleSortFigCheck(t); return; }
