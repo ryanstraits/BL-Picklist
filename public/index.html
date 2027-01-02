@@ -1787,6 +1787,10 @@
   /* Two equal halves of a "pick one" switch (Received / Placed, Orders / On the way). */
   .seg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
   .seg-row.fig-tabs { grid-template-columns: repeat(4, auto); gap: 6px; margin: 12px 0; }
+  .seg-row.pull-tabs { grid-template-columns: repeat(3, 1fr); }
+  .pull-tabs .set-fig-subview-btn { padding: 0 4px; white-space: nowrap; }
+  .placed-choice-text > .fig-take-at { color: var(--accent); font-weight: 600; }
+  .fig-take-row .fig-for { margin-top: 2px; }
   .seg-row.idea-tabs { grid-template-columns: repeat(3, 1fr); margin: 12px 0; }
   .idea-tabs .set-fig-subview-btn { padding: 0 4px; white-space: nowrap; }
   .idea-bar > select { width: 100%; }
@@ -10193,7 +10197,7 @@
   // marked on order on its Sort / Collect set. A single fig piece (a head, a torso) goes to a
   // "fig in progress" instead, tied to the set that lacks the fig or loose, since sets only
   // track whole figs. Saved together as one object: { items: {akey: …}, builds: {id: …} }.
-  var placedAssign = { items: {}, builds: {}, status: {}, splits: {} };
+  var placedAssign = { items: {}, builds: {}, status: {}, splits: {}, pulls: {} };
   var placedAssignReady = false; // this, the Sort list and the Wanted list have all loaded
   var placedAssignError = null;
   var placedFigs = {}; // "part:color" -> { loading, figs, sets, error }
@@ -10222,8 +10226,9 @@
     placedAssignError = null;
     placedAssignLoading = Promise.all([fetchJSON("/api/pick-state?key=orderAssign"), ensureSortLoaded(), wantedBankSyncPromise || syncWantedBankFromRemote()]).then(function (res) {
       var saved = res[0] && !Array.isArray(res[0]) ? res[0] : {};
-      placedAssign = { items: saved.items || {}, builds: saved.builds || {}, status: saved.status || {}, splits: saved.splits || {} };
+      placedAssign = { items: saved.items || {}, builds: saved.builds || {}, status: saved.status || {}, splits: saved.splits || {}, pulls: saved.pulls || {} };
       placedAssignReady = true;
+      if (backfillFigTakes()) savePlacedAssign();
       applyPlacedSplits();
       placedAutoNote = "";
       var off = placedWantSync(); // confirmed before this was tracked, or while the Wanted list couldn't be read
@@ -11066,7 +11071,7 @@
           var color = x.p.colorId && colorsMap ? colorsMap[x.p.colorId] : null, on = x.have >= x.p.qty;
           var word = on ? 'Have it' : x.ordered ? 'On order' : x.wanted ? 'On Wanted list' : x.have ? x.have + ' of ' + x.p.qty : 'Need';
           return '<button type="button" class="placed-choice" data-fb="have" data-key="' + escapeHtml(x.p.key) + '" aria-pressed="' + on + '"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: x.p.itemNo, colorId: x.p.colorId, newOrUsed: "U" }) + '</span>'
-            + '<span class="placed-choice-text"><b>' + (x.p.qty > 1 ? x.p.qty + ' × ' : '') + escapeHtml(decodeHtmlEntities(x.p.name)) + '</b><span>' + escapeHtml(x.p.itemNo + (isRealColorName(color) ? " · " + color : "") + (figTaken(b, x.p.key) ? " · " + (x.p.qty > 1 ? figTaken(b, x.p.key) + " " : "") + "from your inventory" : "") + ((b.fromStock || {})[x.p.key] ? " · from " + b.fromStock[x.p.key].map(function (o) { return o.org; }).filter(function (o, i, a) { return a.indexOf(o) === i; }).join(", ") + " organizer" : "")) + '</span></span>'
+            + '<span class="placed-choice-text"><b>' + (x.p.qty > 1 ? x.p.qty + ' × ' : '') + escapeHtml(decodeHtmlEntities(x.p.name)) + '</b><span>' + escapeHtml(x.p.itemNo + (isRealColorName(color) ? " · " + color : "") + (figTaken(b, x.p.key) ? " · " + (x.p.qty > 1 ? figTaken(b, x.p.key) + " " : "") + "from your inventory" : "") + ((b.fromStock || {})[x.p.key] ? " · from " + b.fromStock[x.p.key].map(function (o) { return o.org; }).filter(function (o, i, a) { return a.indexOf(o) === i; }).join(", ") + " organizer" : "") + (((b.fromInv || {})[x.p.key] || []).concat((b.fromStock || {})[x.p.key] || []).some(function (o) { return placedAssign.pulls[o.pull] && !placedAssign.pulls[o.pull].done; }) ? " · to pull" : "")) + '</span></span>'
             + '<span class="placed-part-state ' + (on ? 'have' : x.ordered ? 'ordered' : x.wanted ? 'wanted' : '') + '">' + word + '</span></button>'
             + (x.have > 0 ? damagePickerHtml(figDamageRow("build", id, x.p.key, x.p, (b.damage || {})[x.p.key])) : '')
             + figTakeHtml(id, x);
@@ -11198,12 +11203,68 @@
           : '<b>' + escapeHtml(o.src === "stock" ? o.org + " organizer" : "Fig bench") + ' · ×' + o.qty + '</b><span>Not on BrickLink</span>') + '</span></button>';
     }).join("") + '<button type="button" class="reset-btn placed-btn placed-wide" data-fb="usecancel">Cancel</button>';
   }
+  // -- pieces to go and get --
+  //
+  // Everything taken for a fig in progress, until it's ticked as pulled: placedAssign.pulls[id] = { key, name, n, room | org, note (the
+  // listing's remarks), desc, cond, figNo, figName, setLabel, at, done, bench }. Its own list, so a piece stays on it when the fig is
+  // finished or taken apart first; what was taken (b.fromInv, b.fromStock) carries its id as pull. Bench pieces are already out.
+  function addFigTake(b, key, t) { // t: { n, room | org, name, note, desc, cond }; returns the id
+    var at = Date.now(), id = at.toString(36) + Math.random().toString(36).slice(2, 6);
+    placedAssign.pulls[id] = Object.assign({ key: key, figNo: b.figNo, figName: b.name || "", setLabel: b.setLabel || "", at: at }, t);
+    return id;
+  }
+  function backfillFigTakes() { // pieces taken before there was a list
+    var n = 0;
+    Object.keys(placedAssign.builds).forEach(function (id) {
+      var b = placedAssign.builds[id];
+      [b.fromInv || {}, b.fromStock || {}].forEach(function (from) {
+        Object.keys(from).forEach(function (key) { from[key].forEach(function (t) {
+          if (t.pull) return;
+          t.pull = addFigTake(b, key, t.org ? { n: t.n, org: t.org } : { n: t.n, room: t.room || "", old: true });
+          n++;
+        }); });
+      });
+    });
+    return n;
+  }
+  function figTakesLeft() { return Object.keys(placedAssign.pulls).filter(function (id) { return !placedAssign.pulls[id].done; }); }
+  function figTakeBlocks() {
+    var ids = Object.keys(placedAssign.pulls), sets = {}, groups = {}, out = [], done = ids.length - figTakesLeft().length;
+    Object.keys(placedAssign.builds).forEach(function (bid) { // a fig can be linked to another set after its pieces are taken
+      var b = placedAssign.builds[bid];
+      [b.fromInv || {}, b.fromStock || {}].forEach(function (from) { Object.keys(from).forEach(function (k) { from[k].forEach(function (t) { if (t.pull) sets[t.pull] = b.setLabel || ""; }); }); });
+    });
+    ids.forEach(function (id) {
+      var p = placedAssign.pulls[id], at = p.key.lastIndexOf(":"), no = p.key.slice(0, at), cid = Number(p.key.slice(at + 1)) || 0;
+      var same = (manageInventoryRows || []).filter(function (r) { return r.type === "PART" && r.itemNo === no && (r.colorId || 0) === cid; });
+      var known = ((placedBuildParts[p.figNo] || {}).parts || []).filter(function (x) { return x.key === p.key; })[0];
+      var r = { id: id, p: p, no: no, cid: cid, name: p.name || (known && known.name) || (partStock.pieces[p.key] || {}).name || (same[0] && same[0].name) || no,
+        note: p.note || (p.old && (same.filter(function (x) { return lotRoom(x) === (p.room || ""); })[0] || {}).remarks) || "", set: id in sets ? sets[id] : p.setLabel };
+      var place = p.org ? p.org + " organizer" : p.room ? "Stock Room " + p.room : "BrickLink inventory";
+      (groups[place] = groups[place] || []).push(r);
+    });
+    Object.keys(groups).sort(function (a, b) { var k = function (x) { return x === "BrickLink inventory" ? 0 : /^Stock Room/.test(x) ? 1 : 2; }; return k(a) - k(b) || a.localeCompare(b); }).forEach(function (place) {
+      var list = groups[place], left = list.reduce(function (n, r) { return n + (r.p.done ? 0 : r.p.n); }, 0);
+      list.sort(function (a, b) { return (a.p.done ? 1 : 0) - (b.p.done ? 1 : 0) || (a.note ? 0 : 1) - (b.note ? 0 : 1) || a.note.localeCompare(b.note, undefined, { numeric: true }) || a.no.localeCompare(b.no, undefined, { numeric: true }) || a.p.at - b.p.at; });
+      out.push(["g" + place, '<div class="fig-bin">' + escapeHtml(place) + ' <span>' + (left ? left + ' to pull' : 'all pulled') + '</span></div>']);
+      list.forEach(function (r) {
+        var p = r.p, color = (colorsMap && colorsMap[r.cid]) || "", fig = p.figNo + (p.figName ? " " + decodeHtmlEntities(p.figName) : "");
+        out.push(["k" + r.id, '<div class="fig-card fig-take-row' + (p.done ? ' answered' : '') + '"><div class="fig-piece-main"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: r.no, colorId: r.cid, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + (p.n > 1 ? p.n + ' × ' : '') + escapeHtml(decodeHtmlEntities(r.name)) + '</b>'
+          + '<span>' + (isRealColorName(color) ? '<strong>' + escapeHtml(color) + '</strong> · ' : '') + escapeHtml([r.no, p.cond === "N" ? "New" : p.cond ? "Used" : ""].filter(Boolean).join(" · ")) + '</span>'
+          + (r.note ? '<span class="fig-take-at">' + escapeHtml(decodeHtmlEntities(r.note)) + '</span>' : '') + (p.desc ? '<span>' + escapeHtml(decodeHtmlEntities(p.desc)) + '</span>' : '')
+          + '<span class="fig-for">' + (p.bench ? 'For your Fig bench (was for ' + escapeHtml(p.figNo) + ')' : 'For ' + escapeHtml(fig + (r.set ? " · " + r.set : ""))) + '</span></span></div>'
+          + '<div class="placed-btns"><button type="button" class="reset-btn placed-btn' + (p.done ? ' sort-tint-green' : '') + '" data-fg="pulled" data-key="' + escapeHtml(r.id) + '" aria-pressed="' + !!p.done + '">' + (p.done ? 'Pulled ✓' : 'Mark pulled') + '</button></div></div>']);
+      });
+    });
+    if (done) out.push(["clear", '<button type="button" class="reset-btn placed-wide" data-fg="pulledclear">Clear ' + done + ' pulled from this list</button>']);
+    return out;
+  }
   function figStockOut(b, key, org, n) { // b.fromStock: what came out of which organizer, to go back if the piece is unticked
     stockUse(key, org, n);
     if (!b.fromStock) b.fromStock = {};
-    (b.fromStock[key] = b.fromStock[key] || []).push({ org: org, n: n });
+    (b.fromStock[key] = b.fromStock[key] || []).push({ org: org, n: n, pull: addFigTake(b, key, { n: n, org: org, name: (partStock.pieces[key] || {}).name || "" }) });
   }
-  function figStockBack(b, key) { ((b.fromStock || {})[key] || []).forEach(function (t) { stockUse(key, t.org, -t.n); }); if (b.fromStock) delete b.fromStock[key]; }
+  function figStockBack(b, key) { ((b.fromStock || {})[key] || []).forEach(function (t) { stockUse(key, t.org, -t.n); delete placedAssign.pulls[t.pull]; }); if (b.fromStock) delete b.fromStock[key]; }
   function figBenchBack(b, key) {
     var n = (b.bench || {})[key], piece = figBench.pieces[key];
     if (!n || !piece) return;
@@ -11247,7 +11308,8 @@
     redrawFigs();
     takeFromInventory(lot, n).then(function () {
       if (!b.fromInv) b.fromInv = {};
-      (b.fromInv[key] = b.fromInv[key] || []).push({ n: n, at: Date.now(), room: lotRoom(lot), price: parseFloat(lot.unitPrice) || 0 });
+      (b.fromInv[key] = b.fromInv[key] || []).push({ n: n, at: Date.now(), room: lotRoom(lot), price: parseFloat(lot.unitPrice) || 0,
+        pull: addFigTake(b, key, { n: n, room: lotRoom(lot), name: decodeHtmlEntities(x.p.name || lot.name || ""), note: lot.remarks || "", desc: lot.description || "", cond: lot.newOrUsed }) });
       figPieceTaken(id, x, n);
       placedCommit();
     }).catch(function (err) {
@@ -11260,7 +11322,7 @@
     var list = (b.fromInv || {})[key];
     if (!list) return;
     var at = key.lastIndexOf(":"), piece = figBench.pieces[key] || (figBench.pieces[key] = { itemNo: key.slice(0, at), colorId: Number(key.slice(at + 1)) || 0, name: decodeHtmlEntities((p && p.name) || key), scans: {}, used: 0 });
-    list.forEach(function (t, i) { piece.scans[(t.room ? "Stock Room " + t.room : "") + "|inv" + t.at + "-" + i] = t.n; });
+    list.forEach(function (t, i) { piece.scans[(t.room ? "Stock Room " + t.room : "") + "|inv" + t.at + "-" + i] = t.n; if (placedAssign.pulls[t.pull]) placedAssign.pulls[t.pull].bench = true; });
     piece.at = Date.now();
     if (b.damage && (b.damage[key] || []).length) setBenchDamage(piece, "", b.damage[key]);
     delete b.fromInv[key];
@@ -11571,7 +11633,7 @@
   var figBenchReady = false, figBenchError = null;
   var figsPage = "bench"; // "bench" | "pull" | "progress"
   var figBenchOpen = null; // the piece whose figs are showing
-  var figPullTab = "pieces"; // "pieces" | "verdicts"
+  var figPullTab = ""; // "takes" | "pieces" | "verdicts"; empty: takes while there are any left
   var FIG_SORTS = [["gain", "Most gained"], ["verdict", "Best verdict"], ["newest", "Newest first"], ["roi", "ROI"], ["profit", "Profit"], ["value", "Total value"], ["sold", "Most sold"], ["figno", "Number"], ["place", "Location"]];
   var figSorts = { ideas: "gain", bench: "value", pull: "verdict", progress: "newest" }; // each tab keeps its own
   var FIG_PROFIT_MAX = 25; // more loose pieces than this and their profit is only worked out when sorted by it (every piece of each fig has to be priced)
@@ -12837,10 +12899,14 @@
   }
   function figPullBlocks() {
     var ids = figPulled(), rows = figPullRows(), left = rows.filter(function (r) { return !r.x.ans; }).length, out = [];
-    if (!ids.length) return [["empty", '<div class="state-block">Nothing to pull. Add figs from the Bench and their pieces are listed here by bin.</div>']];
-    var tab = function (k, label) { return '<button type="button" class="set-fig-subview-btn' + (figPullTab === k ? ' active' : '') + '" data-fg="pulltab" data-v="' + k + '">' + label + '</button>'; };
-    out.push(["tabs", '<div class="seg-row">' + tab("pieces", "Pieces (" + left + " to find)") + tab("verdicts", "Verdicts (" + ids.length + ")") + '</div>']);
-    if (figPullTab === "verdicts") {
+    var takes = Object.keys(placedAssign.pulls).length, toPull = figTakesLeft().length;
+    if (!ids.length && !takes) return [["empty", '<div class="state-block">Nothing to pull. Pieces you take from your inventory or offline parts for a fig are listed here, and so are the pieces of figs you add from the Bench.</div>']];
+    if (!ids.length) return figTakeBlocks();
+    var on = figPullTab === "takes" && !takes ? "pieces" : figPullTab || (toPull ? "takes" : "pieces");
+    var tab = function (k, label) { return '<button type="button" class="set-fig-subview-btn' + (on === k ? ' active' : '') + '" data-fg="pulltab" data-v="' + k + '">' + label + '</button>'; };
+    out.push(["tabs", '<div class="seg-row' + (takes ? ' pull-tabs' : '') + '">' + (takes ? tab("takes", "To pull (" + toPull + ")") : '') + tab("pieces", takes ? "To find (" + left + ")" : "Pieces (" + left + " to find)") + tab("verdicts", "Verdicts (" + ids.length + ")") + '</div>']);
+    if (on === "takes") return out.concat(figTakeBlocks());
+    if (on === "verdicts") {
       var rank = { good: 0, ok: 1, bad: 2, none: 3 };
       var vs = ids.map(function (id) { var c = figBench.checks[id], v = figVerdict(c.piece, c.figNo); return { id: id, c: c, v: v, w: figVerdictNumbers(v), no: c.figNo, at: c.at, rank: rank[v.tone] === undefined ? 4 : rank[v.tone] }; });
       out.push(["bar", '<div class="placed-filter"><div class="placed-note">' + figTotals(vs) + '</div>' + figSortHtml(["verdict", "newest", "roi", "profit", "value", "sold", "figno"]) + '</div>']);
@@ -12912,7 +12978,7 @@
   }
   function updateFigBadges() {
     var set = function (id, n) { var b = document.getElementById(id); if (!b) return; b.textContent = String(n); b.classList.toggle("hidden", !n); };
-    set("figPullBadge", figPulled().length);
+    set("figPullBadge", figPulled().length + figTakesLeft().length);
     set("figProgressBadge", Object.keys(placedAssign.builds).length);
     set("figsBadge", Object.keys(placedAssign.builds).length);
   }
@@ -13096,6 +13162,8 @@
     }
     if (act === "more") { figBenchShown[key] = (figBenchShown[key] || 6) + 6; redrawFigs(); return; }
     if (act === "price") { figBenchCap[key] = (figBenchCap[key] || 40) + 40; figBenchShown[key] = (figBenchShown[key] || 6) + 6; redrawFigs(); return; }
+    if (act === "pulled") { var pl = placedAssign.pulls[key]; if (pl) { if (pl.done) delete pl.done; else pl.done = Date.now(); savePlacedAssign(); redrawFigs(); } return; }
+    if (act === "pulledclear") { Object.keys(placedAssign.pulls).forEach(function (k) { if (placedAssign.pulls[k].done) delete placedAssign.pulls[k]; }); savePlacedAssign(); redrawFigs(); return; }
     if (act === "pulltab") { figPullTab = t.getAttribute("data-v"); redrawFigs(); return; }
     if (act === "ans" || act === "pull" || act === "unpull") {
       var cut = id.split(">"), c = figCheck(cut[0], cut[1], true);
