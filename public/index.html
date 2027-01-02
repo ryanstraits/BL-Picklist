@@ -1796,6 +1796,18 @@
   #stockBar[open] > * + * { margin-top: 10px; }
   #stockBar select, #stockBar input { width: 100%; box-sizing: border-box; }
   .stock-row { margin-top: 8px; }
+  .stock-row.on .stock-n { color: var(--success); border-color: var(--success); }
+  #stockBar .seg-row { margin-bottom: 0; }
+  .seg-row.stock-tools { grid-template-columns: repeat(3, 1fr); }
+  .seg-row.stock-groups { grid-template-columns: repeat(4, auto); gap: 6px; }
+  .stock-tools .set-fig-subview-btn, .stock-groups .set-fig-subview-btn { padding: 0 4px; white-space: nowrap; }
+  .stock-legs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #stockTool > * + * { margin-top: 10px; }
+  #stockBar input.stock-n { width: 46px; height: 34px; padding: 0 2px; text-align: center; font: inherit; font-size: 14px; font-weight: 600; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; appearance: textfield; -moz-appearance: textfield; }
+  input.stock-n::-webkit-inner-spin-button, input.stock-n::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .stock-figrow.off .item-thumb, .stock-figrow.off .placed-choice-text, .stock-figrow.off .stock-n { opacity: .45; }
+  .reset-btn.stock-have { width: 36px; height: 34px; padding: 0; margin: 0; display: flex; align-items: center; justify-content: center; }
+  #stockBar .stock-have input { width: 18px; height: 18px; margin: 0; accent-color: var(--success); }
   .reset-btn.fig-use-mine { height: auto; min-height: 36px; padding: 6px 8px; white-space: normal; }
   .fig-tabs .set-fig-subview-btn { padding: 0 4px; white-space: nowrap; }
   /* The Set/Minifig lookup-type toggle and the Minifigs/Parts results
@@ -12143,6 +12155,210 @@
     savePartStock();
     return true;
   }
+  // -- counting parts in by hand --
+  //
+  // For standard parts there's no point scanning: the checklist is every part of the figs Ideas has looked up, and a whole fig's parts
+  // can be added at once. A count typed in is the count (kept as an adjustment in used); a fig's pieces are added like a scan.
+  var STOCK_GROUPS = ["Legs", "Headgear", "Heads", "Accessories"];
+  var STOCK_LEG_COLORS = [11, 1, 86, 85, 9, 10, 2, 69, 88, 8, 120, 7, 63, 5, 59, 48, 55, 155, 4, 68];
+  var stockTool = "import", stockGroup = "Legs", stockFind = "", stockCap = 20, stockLeg = { hip: "", leg: "" }, stockFig = null, stockFigNote = "", stockFigBusy = false, stockTimer = null;
+  function stockPartWord(name) {
+    var w = damagePieceWord(name), n = (name || "").toLowerCase();
+    if (/^torso/.test(w)) return "";
+    if (/^(legs|skirt)$/.test(w)) return "Legs";
+    if (w === "head") return "Heads";
+    return /headgear|helmet|visor|\bhair\b|\bhood\b|\bhat\b|\bcap\b/.test(n) ? "Headgear" : "Accessories";
+  }
+  function stockPartName(key) { return (partStock.pieces[key] || {}).name || figIdeas.names[key] || (stockLeg.key === key && stockLeg.name) || ""; }
+  function stockSet(key, org, n) {
+    var at = key.lastIndexOf(":"), p = partStock.pieces[key] || (partStock.pieces[key] = { itemNo: key.slice(0, at), colorId: Number(key.slice(at + 1)) || 0, name: stockPartName(key), by: {} });
+    var b = p.by[org] || (p.by[org] = { scans: {}, used: 0 });
+    b.used = Object.keys(b.scans).reduce(function (t, k) { return t + b.scans[k]; }, 0) - Math.max(0, n);
+    savePartStock();
+  }
+  function stockRowHtml(key, org, name, extra) {
+    var at = key.lastIndexOf(":"), no = key.slice(0, at), cid = Number(key.slice(at + 1)) || 0, color = (colorsMap && colorsMap[cid]) || "", n = stockIn(key, org), attrs = ' data-key="' + escapeHtml(key) + '" data-org="' + escapeHtml(org) + '"';
+    var step = function (d) { return '<button type="button" class="reset-btn placed-step" data-fg="stockadj"' + attrs + ' data-d="' + d + '"' + (d < 0 && !n ? ' disabled' : '') + ' aria-label="One ' + (d < 0 ? 'less' : 'more') + '">' + (d < 0 ? '−' : '+') + '</button>'; };
+    return '<div class="placed-choice static stock-row' + (n ? ' on' : '') + '"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: no, colorId: cid, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + escapeHtml(decodeHtmlEntities(name || no).replace(/^Minifigure,? /, "").replace(/\s+/g, " ")) + '</b><span>' + escapeHtml([isRealColorName(color) ? color : "", no, extra].filter(Boolean).join(" · ")) + '</span></span>'
+      + '<span class="placed-steps">' + step(-1) + '<input type="number" inputmode="numeric" min="0" step="1" class="stock-n" data-stockn' + attrs + ' value="' + n + '" aria-label="How many">' + step(1) + '</span></div>';
+  }
+  function stockSummary() {
+    var orgs = stockOrgs(), names = Object.keys(orgs).sort();
+    return { total: names.reduce(function (n, o) { return n + orgs[o]; }, 0), html: names.map(function (o) { return escapeHtml(o) + ' <b>' + orgs[o] + '</b>'; }).join(" · ") };
+  }
+  function refreshStockCounts() { // in place, so the list doesn't move under a finger
+    var bar = document.getElementById("stockBar"), sum = stockSummary();
+    if (!bar) return;
+    bar.querySelector("summary").textContent = "My offline parts (" + sum.total + ")";
+    var by = document.getElementById("stockByOrg");
+    if (by) by.innerHTML = sum.html;
+    bar.querySelectorAll("[data-stockn]").forEach(function (el) {
+      var n = stockIn(el.getAttribute("data-key"), el.getAttribute("data-org"));
+      if (Number(el.value) !== n || el.value === "") el.value = n;
+      el.parentNode.querySelector('[data-d="-1"]').disabled = !n;
+      el.closest(".stock-row").classList.toggle("on", n > 0);
+    });
+    clearTimeout(stockTimer);
+    stockTimer = setTimeout(function () { if (currentView === "figs" && figsPage === "ideas") redrawFigs(); }, 400);
+  }
+  function stockChecklist() { // the parts of every fig looked up, the most used first
+    var by = {}, sw = stockOrg === "Star Wars";
+    Object.keys(figIdeas.figs).forEach(function (no) {
+      if (sw && !/^sw/i.test(no)) return;
+      (figIdeas.figs[no].p || []).forEach(function (p) { by[p[0]] = (by[p[0]] || 0) + 1; });
+    });
+    return Object.keys(by).map(function (k) { return { key: k, n: by[k], name: figIdeas.names[k] || "", group: stockPartWord(figIdeas.names[k]) }; }).filter(function (x) { return x.group; })
+      .sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name) || a.key.localeCompare(b.key); });
+  }
+  function stockCountListHtml() {
+    var all = stockChecklist(), words = stockFind.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!all.length) return '<div class="placed-note">' + (figIdeasReady ? 'Nothing to list yet. Load your torsos, then tap Find fig ideas below: the parts of the figs it finds show up here.' : figIdeasError ? 'Couldn’t load the list: ' + escapeHtml(figIdeasError) : 'Loading…') + '</div>';
+    var rows = all.filter(function (x) {
+      var at = x.key.lastIndexOf(":"), t = (x.name + " " + x.key.slice(0, at) + " " + ((colorsMap && colorsMap[x.key.slice(at + 1)]) || "")).toLowerCase();
+      return x.group === stockGroup && words.every(function (w) { return t.indexOf(w) !== -1; });
+    });
+    return (rows.length ? '' : '<div class="placed-note">' + (words.length ? 'Nothing in ' + stockGroup + ' matches.' : 'None in the figs found so far.') + '</div>')
+      + rows.slice(0, stockCap).map(function (x) { return stockRowHtml(x.key, stockOrg, x.name, "in " + x.n + " fig" + (x.n === 1 ? "" : "s")); }).join("")
+      + (rows.length > stockCap ? '<button type="button" class="reset-btn placed-wide" data-fg="stockmore">Show more (' + (rows.length - stockCap) + ')</button>' : '');
+  }
+  function stockLegHtml() {
+    var ids = Object.keys(colorsMap || {}).map(Number).filter(function (c) { return isRealColorName(colorsMap[c]); }), pick = function (which, label) {
+      var opt = function (c) { return '<option value="' + c + '"' + (String(c) === stockLeg[which] ? ' selected' : '') + '>' + escapeHtml(colorsMap[c]) + '</option>'; };
+      var common = STOCK_LEG_COLORS.filter(function (c) { return ids.indexOf(c) !== -1; }), rest = ids.filter(function (c) { return common.indexOf(c) === -1; }).sort(function (a, b) { return colorsMap[a].localeCompare(colorsMap[b]); });
+      return '<select class="manage-inventory-sort-select" data-stockleg="' + which + '" aria-label="' + label + '"><option value="">' + label + '…</option><optgroup label="Common">' + common.map(opt).join("") + '</optgroup><optgroup label="All colors">' + rest.map(opt).join("") + '</optgroup></select>';
+    };
+    return '<div class="stock-legs">' + pick("hip", "Hip color") + pick("leg", "Leg color") + '</div>'
+      + (stockLeg.note ? '<div class="placed-note">' + escapeHtml(stockLeg.note) + '</div>' : '') + (stockLeg.key ? stockRowHtml(stockLeg.key, stockOrg, stockLeg.name) : '');
+  }
+  // BrickLink numbers plain legs by the leg color and files them under the hip color: 970c01 in Black is black hips with white legs,
+  // and 970c00 is both the same. The name and where it's used are checked with BrickLink before it's offered.
+  function findStockLeg() {
+    var l = stockLeg, same = l.hip === l.leg;
+    l.key = l.name = l.note = "";
+    if (!l.hip || !l.leg) { drawStockTool(); return; }
+    var no = "970c" + (same ? "00" : ("0" + l.leg).slice(l.leg.length > 2 ? -l.leg.length : -2)), key = no + ":" + l.hip, known = stockPartName(key);
+    if (known) { l.key = key; l.name = known; drawStockTool(); return; }
+    l.note = "Checking with BrickLink…"; l.ask = key;
+    drawStockTool();
+    Promise.all([fetchJSON("/api/item-lookup?type=PART&no=" + no), fetchJSON("/api/item-figs?no=" + no + "&color=" + l.hip)]).then(function (r) {
+      if (l.ask !== key) return;
+      var name = decodeHtmlEntities((r[0].item && r[0].item.name) || ""), word = String(colorsMap[l.leg]).toLowerCase();
+      if (!name || (!same && name.toLowerCase().indexOf(word) === -1)) { l.note = "Couldn’t match those colors to a BrickLink part. Look for them in the list below, or add them by fig."; return; }
+      l.key = key; l.name = name;
+      l.note = (r[1].figs || []).length || (r[1].sets || []).length ? "" : "BrickLink doesn’t have this pair in any fig or set, so check the colors before you count it.";
+    }, function (err) {
+      if (l.ask === key) l.note = /not.?found/i.test(err.message) ? "BrickLink has no legs in those colors." : "Couldn’t check with BrickLink: " + err.message;
+    }).then(function () { if (l.ask === key) { l.ask = ""; drawStockTool(); } });
+  }
+  function stockFigMatches(q) {
+    var low = q.trim().toLowerCase(), seen = {}, out = [];
+    if (low.length < 2) return [];
+    Object.keys(figIdeas.figs).forEach(function (no) { var f = figIdeas.figs[no]; if (f.p && (no.toLowerCase().indexOf(low) === 0 || (f.name || "").toLowerCase().indexOf(low) !== -1)) { seen[no.toLowerCase()] = true; out.push({ no: no, name: f.name || "" }); } });
+    out.sort(function (a, b) { return a.no.localeCompare(b.no, undefined, { numeric: true }); });
+    return out.concat(figNumberMatches(q).filter(function (m) { return !seen[m.no.toLowerCase()]; })).slice(0, 8);
+  }
+  function drawStockFigMatches() {
+    var box = document.getElementById("stockFigMatches"), input = document.getElementById("stockFigNo");
+    if (!box || !input) return;
+    box.innerHTML = stockFigMatches(input.value).map(function (m) {
+      return '<button type="button" class="placed-choice" data-fg="stockfig" data-key="' + escapeHtml(m.no) + '"><span class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: m.no, colorId: 0, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + escapeHtml(m.no) + '</b><span>' + escapeHtml(m.name) + '</span></span></button>';
+    }).join("");
+  }
+  function openStockFig(raw) {
+    var no = (raw || "").trim();
+    if (!no || stockFigBusy || !figIdeasReady) return;
+    var show = function (n) {
+      var f = figIdeas.figs[n];
+      stockFigNote = "";
+      stockFig = { no: n, name: f.name || "", n: 1, parts: f.p.map(function (p) { // a torso is usually scanned in already
+        return { key: p[0], qty: p[1], have: !(benchIsTorso({ itemNo: p[0].slice(0, p[0].lastIndexOf(":")), name: figIdeas.names[p[0]] }) && stockIn(p[0], stockOrg)), cnt: p[1] };
+      }) };
+      drawStockTool();
+    };
+    var known = Object.keys(figIdeas.figs).filter(function (k) { return k.toLowerCase() === no.toLowerCase() && (figIdeas.figs[k].p || []).length; })[0];
+    if (known) { show(known); return; }
+    var look = function (n) { return fetchJSON("/api/item-subsets?type=MINIFIG&no=" + encodeURIComponent(n)).then(function (d) { return d.item && d.item.name ? d : null; }, function (err) { if (/not.?found/i.test(err.message)) return null; throw err; }); };
+    stockFigBusy = true; stockFigNote = "Looking up " + no + "…";
+    drawStockTool();
+    look(no).then(function (d) { return d || no === no.toLowerCase() ? d : look(no.toLowerCase()); }).then(function (d) {
+      stockFigBusy = false;
+      if (!d) { stockFigNote = "BrickLink has no minifig numbered " + no + "."; drawStockTool(); return; }
+      var parts = sortPartsFromEntries(d.entries), f = figIdeas.figs[d.item.itemNo] = figIdeas.figs[d.item.itemNo] || {};
+      f.name = decodeHtmlEntities(d.item.name);
+      if (!parts.length) { stockFigNote = "BrickLink doesn’t list the pieces of " + d.item.itemNo + "."; drawStockTool(); return; }
+      f.p = parts.map(function (p) { figIdeas.names[p.key] = decodeHtmlEntities(p.name); return [p.key, p.qty]; });
+      f.at = Date.now();
+      saveFigIdeas(); // its parts are on the checklist from now on
+      show(d.item.itemNo);
+    }).catch(function (err) { stockFigBusy = false; stockFigNote = "Couldn’t look up " + no + ": " + err.message; drawStockTool(); });
+  }
+  function stockFigTotal() { return stockFig.parts.reduce(function (n, p) { return n + (p.have ? p.cnt : 0); }, 0); }
+  function stockFigBtnText() { var n = stockFigTotal(); return n ? 'Add ' + n + ' piece' + (n === 1 ? '' : 's') + ' to ' + stockOrg : 'Nothing ticked'; }
+  function stockFigHtml() {
+    if (!stockFig) return '<div class="wanted-manual-itemno-row"><input type="text" class="wanted-manual-itemno-input" id="stockFigNo" placeholder="Fig name or number" aria-label="Fig name or number" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="button" class="reset-btn sort-tint-green" id="stockFigFind">Find</button></div><div id="stockFigMatches"></div>'
+      + '<div class="placed-note" role="status">' + escapeHtml(stockFigNote || "Pick a fig you have the parts for, then say how many.") + '</div>';
+    var f = stockFig;
+    return '<div class="placed-choice static"><span class="item-thumb">' + thumbHtml({ type: "MINIFIG", itemNo: f.no, colorId: 0, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + escapeHtml(f.name) + '</b><span>' + escapeHtml(f.no) + '</span></span></div>'
+      + '<div class="inventory-field"><label for="stockFigN">Parts for how many?</label><input type="number" inputmode="numeric" min="1" step="1" id="stockFigN" value="' + f.n + '"></div>'
+      + f.parts.map(function (p, i) {
+          var at = p.key.lastIndexOf(":"), cid = Number(p.key.slice(at + 1)) || 0, color = (colorsMap && colorsMap[cid]) || "", now = stockIn(p.key, stockOrg);
+          return '<div class="placed-choice static stock-figrow' + (p.have ? '' : ' off') + '"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: p.key.slice(0, at), colorId: cid, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + escapeHtml((figIdeas.names[p.key] || p.key).replace(/^Minifigure,? /, "")) + '</b><span>' + escapeHtml([isRealColorName(color) ? color : "", p.key.slice(0, at), now ? now + " there now" : ""].filter(Boolean).join(" · ")) + '</span></span>'
+            + '<span class="placed-steps"><input type="number" inputmode="numeric" min="0" step="1" class="stock-n" data-stockcnt="' + i + '" value="' + p.cnt + '" aria-label="How many to add"' + (p.have ? '' : ' disabled') + '><label class="reset-btn stock-have"><input type="checkbox" data-stockhave="' + i + '"' + (p.have ? ' checked' : '') + ' aria-label="I have this piece"></label></span></div>';
+        }).join("")
+      + '<button type="button" class="reset-btn sort-tint-green placed-wide" data-fg="stockfigadd" id="stockFigAdd"' + (stockFigTotal() ? '' : ' disabled') + '>' + escapeHtml(stockFigBtnText()) + '</button><button type="button" class="reset-btn placed-wide" data-fg="stockfigback">Pick another fig</button>';
+  }
+  function addStockFig() {
+    var f = stockFig, sc = "fig " + f.no + "||" + Date.now(), undo = [], n = stockFigTotal();
+    if (!n) return;
+    f.parts.forEach(function (x) {
+      if (!x.have || !(x.cnt > 0)) return;
+      var at = x.key.lastIndexOf(":"), p = partStock.pieces[x.key] || (partStock.pieces[x.key] = { itemNo: x.key.slice(0, at), colorId: Number(x.key.slice(at + 1)) || 0, name: figIdeas.names[x.key] || "", by: {} });
+      (p.by[stockOrg] || (p.by[stockOrg] = { scans: {}, used: 0 })).scans[sc] = x.cnt;
+      undo.push([x.key, sc, x.cnt]);
+    });
+    stockLast = { org: stockOrg, list: undo };
+    stockErr = ""; stockNote = "Added " + n + " piece" + (n === 1 ? "" : "s") + " of " + (f.name || f.no) + " to " + stockOrg + ".";
+    stockFig = null;
+    savePartStock();
+    renderFigsShell();
+  }
+  function stockToolHtml() {
+    if (stockTool === "count") return '<div class="seg-row stock-groups">' + STOCK_GROUPS.map(function (g) { return '<button type="button" class="set-fig-subview-btn' + (g === stockGroup ? ' active' : '') + '" data-fg="stockgroup" data-v="' + g + '">' + g + '</button>'; }).join("") + '</div>'
+      + (stockGroup === "Legs" ? stockLegHtml() : '')
+      + '<input type="search" class="manage-inventory-search" id="stockFind" placeholder="Filter by name or color" aria-label="Filter this list" autocomplete="off" value="' + escapeHtml(stockFind) + '"><div id="stockCountList">' + stockCountListHtml() + '</div>';
+    if (stockTool === "fig") return stockFigHtml();
+    return importPasteHtml({ open: stockErr ? stockImportOpen : "", fileHint: "Choose a BrickScan CSV export of parts that aren’t listed on BrickLink.", fileInput: '<input type="file" accept=".csv,text/csv" class="inventory-file-input" id="stockFile">',
+      pasteHint: "Paste a BrickScan CSV export of parts that aren’t listed on BrickLink.", pasteTextId: "stockText", pasteBtnId: "stockPasteBtn", pasteBtnLabel: "Add to organizer", pastePlaceholder: "Paste a BrickScan CSV export here" });
+  }
+  function drawStockCountList() {
+    var list = document.getElementById("stockCountList");
+    if (list) { list.innerHTML = stockCountListHtml(); wireThumbLinks(list); }
+  }
+  function drawStockTool() {
+    var box = document.getElementById("stockTool");
+    if (!box) return;
+    box.innerHTML = stockToolHtml();
+    wireThumbLinks(box);
+    wireStockTool();
+  }
+  function wireStockTool() { // the import panels are wired with the rest of the page
+    var find = document.getElementById("stockFind"), no = document.getElementById("stockFigNo");
+    if (find) find.addEventListener("input", function () { stockFind = find.value; stockCap = 20; drawStockCountList(); });
+    if (!no) return;
+    no.addEventListener("input", drawStockFigMatches);
+    no.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); openStockFig(no.value); } });
+    document.getElementById("stockFigFind").addEventListener("click", function () { openStockFig(no.value); });
+  }
+  function stockToolChange(t) {
+    var whole = function (min) { return Math.max(min, Math.floor(Number(t.value)) || 0); };
+    if (t.hasAttribute("data-stockn")) {
+      if (t.value !== "") stockSet(t.getAttribute("data-key"), t.getAttribute("data-org"), whole(0));
+      refreshStockCounts();
+    } else if (t.hasAttribute("data-stockleg")) { stockLeg[t.getAttribute("data-stockleg")] = t.value; findStockLeg(); }
+    else if (t.id === "stockFigN" && stockFig) { stockFig.n = whole(1); stockFig.parts.forEach(function (p) { p.cnt = p.qty * stockFig.n; }); drawStockTool(); }
+    else if (t.hasAttribute("data-stockhave") && stockFig) { stockFig.parts[t.getAttribute("data-stockhave")].have = t.checked; drawStockTool(); }
+    else if (t.hasAttribute("data-stockcnt") && stockFig) { stockFig.parts[t.getAttribute("data-stockcnt")].cnt = whole(0); drawStockTool(); }
+  }
   function stockListHtml() {
     var q = stockQuery.trim().toLowerCase(), rows = [];
     if (!q) return '';
@@ -12152,10 +12368,8 @@
       Object.keys(p.by).forEach(function (o) { rows.push({ k: k, p: p, o: o, n: stockIn(k, o), color: color }); });
     });
     rows.sort(function (a, b) { return (b.n > 0) - (a.n > 0) || a.p.itemNo.localeCompare(b.p.itemNo, undefined, { numeric: true }); });
-    var step = function (r, d) { return '<button type="button" class="reset-btn placed-step" data-fg="stockadj" data-key="' + escapeHtml(r.k) + '" data-org="' + escapeHtml(r.o) + '" data-d="' + d + '"' + (d < 0 && !r.n ? ' disabled' : '') + ' aria-label="One ' + (d < 0 ? 'less' : 'more') + '">' + (d < 0 ? '−' : '+') + '</button>'; };
     return (rows.length ? '' : '<div class="placed-note">No offline parts match.</div>') + rows.slice(0, 30).map(function (r) {
-      return '<div class="placed-choice static stock-row"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: r.p.itemNo, colorId: r.p.colorId, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + escapeHtml(r.p.name || r.p.itemNo) + '</b><span>' + escapeHtml([isRealColorName(r.color) ? r.color : "", r.p.itemNo, r.o].filter(Boolean).join(" · ")) + '</span></span>'
-        + '<span class="placed-steps">' + step(r, -1) + '<b class="mono">' + r.n + '</b>' + step(r, 1) + '</span></div>';
+      return stockRowHtml(r.k, r.o, r.p.name, r.o);
     }).join("") + (rows.length > 30 ? '<div class="placed-note">Showing 30 of ' + rows.length + '. Keep typing to narrow it down.</div>' : '');
   }
   function drawStockList() {
@@ -12163,19 +12377,18 @@
     if (box) { box.innerHTML = stockListHtml(); wireThumbLinks(box); }
   }
   function stockShellHtml() {
-    var orgs = stockOrgs(), names = Object.keys(orgs).sort(), total = names.reduce(function (n, o) { return n + orgs[o]; }, 0);
+    var orgs = stockOrgs(), names = Object.keys(orgs).sort(), sum = stockSummary(), total = sum.total;
     var all = names.concat(["Star Wars"], SORT_THEMES.map(function (t) { return t[1]; }), ["General parts"]).filter(function (o, i, a) { return a.indexOf(o) === i; });
     if (all.indexOf(stockOrg) === -1) all.unshift(stockOrg);
     return '<details class="sort-settings" id="stockBar"' + (stockBarOpen ? ' open' : '') + '><summary>My offline parts' + (!partStockReady ? '' : ' (' + total + ')') + '</summary>'
       + (partStockError ? '<div class="state-block error">Couldn’t load your offline parts: ' + escapeHtml(partStockError) + '<br><button class="reset-btn" data-fg="retry">Retry</button></div>' : !partStockReady ? '<div class="placed-note">Loading…</div>' :
-        (names.length ? '<div class="placed-note">' + names.map(function (o) { return escapeHtml(o) + ' <b>' + orgs[o] + '</b>'; }).join(" · ") + '</div>' : '')
+        '<div class="placed-note" id="stockByOrg">' + sum.html + '</div>'
         + '<div class="inventory-field"><label for="stockOrgSelect">Organizer to add to</label><select class="manage-inventory-sort-select" id="stockOrgSelect">' + all.map(function (o) { return '<option' + (o === stockOrg ? ' selected' : '') + '>' + escapeHtml(o) + '</option>'; }).join("") + '</select></div>'
-        + importPasteHtml({ open: stockErr ? stockImportOpen : "", fileHint: "Choose a BrickScan CSV export of parts that aren’t listed on BrickLink.", fileInput: '<input type="file" accept=".csv,text/csv" class="inventory-file-input" id="stockFile">',
-          pasteHint: "Paste a BrickScan CSV export of parts that aren’t listed on BrickLink.", pasteTextId: "stockText", pasteBtnId: "stockPasteBtn", pasteBtnLabel: "Add to organizer", pastePlaceholder: "Paste a BrickScan CSV export here" })
+        + '<div class="seg-row stock-tools">' + [["import", "Import"], ["count", "Count parts"], ["fig", "Add by fig"]].map(function (t) { return '<button type="button" class="set-fig-subview-btn' + (t[0] === stockTool ? ' active' : '') + '" data-fg="stocktool" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join("") + '</div><div id="stockTool">' + stockToolHtml() + '</div>'
         + (stockErr ? '<div class="state-block error">' + escapeHtml(stockErr) + '</div>' : stockNote ? '<div class="placed-note">' + escapeHtml(stockNote) + '</div>' : '')
-        + (stockLast ? '<button type="button" class="reset-btn placed-wide" data-fg="stockundo">Undo this upload</button>' : '')
-        + (total ? '<input type="search" class="manage-inventory-search" id="stockSearch" placeholder="Find an offline part to change its count" aria-label="Find an offline part" autocomplete="off" value="' + escapeHtml(stockQuery) + '"><div id="stockList">' + stockListHtml() + '</div>' : '')
-        + (orgs[stockOrg] ? '<button type="button" class="reset-btn sort-tint-red placed-wide" data-fg="stockdrop">Empty the ' + escapeHtml(stockOrg) + ' organizer…</button>' : ''))
+        + (stockLast ? '<button type="button" class="reset-btn placed-wide" data-fg="stockundo">Undo</button>' : '')
+        + (total && stockTool === "import" ? '<input type="search" class="manage-inventory-search" id="stockSearch" placeholder="Find an offline part to change its count" aria-label="Find an offline part" autocomplete="off" value="' + escapeHtml(stockQuery) + '"><div id="stockList">' + stockListHtml() + '</div>' : '')
+        + (orgs[stockOrg] && stockTool === "import" ? '<button type="button" class="reset-btn sort-tint-red placed-wide" data-fg="stockdrop">Empty the ' + escapeHtml(stockOrg) + ' organizer…</button>' : ''))
       + '</details>';
   }
   function wireStockShell() {
@@ -12183,6 +12396,9 @@
     if (!bar) return;
     wireThumbLinks(bar);
     bar.addEventListener("toggle", function () { stockBarOpen = bar.open; });
+    bar.addEventListener("change", function (ev) { stockToolChange(ev.target); });
+    bar.addEventListener("keydown", function (ev) { if (ev.key === "Enter" && ev.target.type === "number") ev.target.blur(); });
+    wireStockTool();
     var load = function (text, what, how) { stockImportOpen = how; importPartStock(text, what); renderFigsShell(); };
     if (org) org.addEventListener("change", function () {
       stockOrg = org.value; stockNote = stockErr = ""; stockLast = null;
@@ -12331,6 +12547,7 @@
         : run.count >= IDEA_RUN_MAX ? "Paused after " + run.count + " lookups, so there are some left for the rest of the app today. Carry on now or tomorrow." : failed ? failed + " couldn’t be looked up: " + last : "";
       ideaFailed = {}; // the button tries them again
       saveFigIdeas().then(redrawFigs);
+      if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest("#stockBar"))) drawStockCountList();
       redrawFigs();
     };
     var step = function () {
@@ -12406,7 +12623,7 @@
     return out;
   }
   // The buttons of the Ideas page. Returns true when it was one of them.
-  function handleIdeas(act, t) {
+  function handleIdeas(act, t, ev) {
     var key = t.getAttribute("data-key");
     if (act === "idearun") runIdeas();
     else if (act === "ideastop") { if (ideaRun) { ideaRun.stop = true; t.disabled = true; } }
@@ -12420,11 +12637,17 @@
       if (!placedBuildParts[key] || !placedBuildParts[key].parts) placedBuildParts[key] = { parts: f.p.map(function (p) { var at = p[0].lastIndexOf(":"); return { key: p[0], itemNo: p[0].slice(0, at), colorId: Number(p[0].slice(at + 1)) || 0, name: figIdeas.names[p[0]] || "", qty: p[1] }; }) };
       savePlacedAssign();
       goToFigBuild(id);
-    } else if (act === "stockadj") { stockUse(key, t.getAttribute("data-org"), -Number(t.getAttribute("data-d"))); drawStockList(); redrawFigs(); }
+    } else if (act === "stockadj") { var so = t.getAttribute("data-org"); stockSet(key, so, stockIn(key, so) + Number(t.getAttribute("data-d"))); refreshStockCounts(); }
+    else if (act === "stocktool") { stockTool = t.getAttribute("data-v"); stockNote = stockErr = ""; stockLast = null; stockFig = null; stockFigNote = ""; renderFigsShell(); }
+    else if (act === "stockgroup") { stockGroup = t.getAttribute("data-v"); stockFind = ""; stockCap = 20; drawStockTool(); }
+    else if (act === "stockmore") { stockCap += 20; drawStockCountList(); }
+    else if (act === "stockfig") { if (!ev.target.closest(".thumb-link")) openStockFig(key); }
+    else if (act === "stockfigback") { stockFig = null; drawStockTool(); }
+    else if (act === "stockfigadd") addStockFig();
     else if (act === "stockundo") {
       if (!stockLast) return true;
       stockLast.list.forEach(function (x) { var b = partStock.pieces[x[0]] && partStock.pieces[x[0]].by[stockLast.org]; if (b) { b.scans[x[1]] -= x[2]; if (b.scans[x[1]] <= 0) delete b.scans[x[1]]; } });
-      stockLast = null; stockNote = "That upload was taken back out.";
+      stockLast = null; stockNote = "Taken back out.";
       savePartStock(); renderFigsShell();
     } else if (act === "stockdrop") {
       if (!window.confirm("Empty the " + stockOrg + " organizer? Its " + (stockOrgs()[stockOrg] || 0) + " offline parts are removed from the app. BrickLink isn’t changed.")) return true;
@@ -12839,7 +13062,7 @@
     if (act === "retry") { goToFigs(); return; }
     if (act === "page") { goToFigs(t.getAttribute("data-v")); window.scrollTo(0, 0); return; }
     if (!figBenchReady || !placedAssignReady) return;
-    if (handleIdeas(act, t)) return;
+    if (handleIdeas(act, t, ev)) return;
     if (act === "open") {
       if (ev.target.closest(".thumb-link")) return; // the picture opens by itself
       placedListScrollY = window.scrollY;
