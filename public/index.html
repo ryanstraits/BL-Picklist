@@ -12448,7 +12448,7 @@
   function figGainText(x) { return x.gain === null ? (x.value > 0 ? "worth " + sortMoney(x.value) + " built" : "") : x.gain > 0 ? sortMoney(x.gain) + " more as a fig" : x.gain < 0 ? sortMoney(-x.gain) + " less than its pieces" : "the same as its pieces"; }
   function stockSellHtml() {
     if (!figIdeasReady) return '<div class="placed-note">Loading…</div>';
-    var rows = stockSellRows(), own = ideaStock(), by = figsByPiece(), none = rows.filter(function (r) { return !figIdeas.alone[r.k]; }).length;
+    var rows = stockSellRows(), own = ideaStock(), by = figsByPiece(), none = rows.filter(function (r) { return !figIdeas.alone[r.k] && !isBasicPiece(r.p); }).length;
     return (stockSellNote ? '<div class="placed-note" role="status">' + escapeHtml(stockSellNote) + '</div><button type="button" class="reset-btn sort-tint-green placed-wide" data-fg="sellgo">Go to Add Inventory</button>' : '')
       + (none ? '<button type="button" class="reset-btn placed-wide" data-fg="sellprices"' + (stockSellBusy ? ' disabled' : '') + '>' + (stockSellBusy ? 'Getting prices…' : 'Get used prices for ' + Math.min(50, none) + ' piece' + (none === 1 ? '' : 's')) + '</button>' : '')
       + (rows.length ? '' : '<div class="placed-note">' + (stockFind ? 'No offline parts match.' : 'No offline parts yet.') + '</div>')
@@ -12456,13 +12456,13 @@
         var fig = ideaFigRows(own, by[r.k] || []).filter(function (x) { return x.f.p.length - x.miss.length > 1; }).sort(function (a, b) { return a.miss.length - b.miss.length || (b.gain || 0) - (a.gain || 0); })[0], known = figIdeas.torsos[r.k] || by[r.k];
         var btn = function (n, label) { return '<button type="button" class="reset-btn sort-tint-green" data-fg="sellmove" data-key="' + escapeHtml(r.k) + '" data-org="' + escapeHtml(r.org) + '" data-n="' + n + '">' + label + '</button>'; };
         return '<div class="stock-sell"><div class="placed-choice static"><span class="item-thumb">' + thumbHtml({ type: "PART", itemNo: r.p.itemNo, colorId: r.p.colorId, newOrUsed: "U" }) + '</span><span class="placed-choice-text"><b>' + (r.n > 1 ? r.n + ' × ' : '') + escapeHtml(decodeHtmlEntities(r.p.name || r.p.itemNo).replace(/^Minifigure,? /, "")) + '</b><span>' + escapeHtml([isRealColorName(r.color) ? r.color : "", r.p.itemNo, r.org].filter(Boolean).join(" · ")) + '</span>'
-          + '<span>' + (r.price > 0 ? 'Sells for <b class="stock-sell-price">' + sortMoney(r.price) + '</b>' + (figIdeas.alone[r.k] ? '' : ' (price when imported)') : figIdeas.alone[r.k] ? 'No used sales to go by' : 'No price yet') + '</span><span>' + (fig ? 'Closest fig ' + escapeHtml(fig.no) + ': ' + [figShortText(fig), figGainText(fig)].filter(Boolean).join(", ") : known ? 'No fig close to finished' : 'Not checked for figs yet') + '</span></span></div>'
+          + '<span>' + (r.price > 0 ? 'Sells for <b class="stock-sell-price">' + sortMoney(r.price) + '</b>' + (figIdeas.alone[r.k] ? '' : ' (price when imported)') : figIdeas.alone[r.k] ? 'No used sales to go by' : 'No price yet') + '</span><span>' + (fig ? 'Closest fig ' + escapeHtml(fig.no) + ': ' + [figShortText(fig), figGainText(fig)].filter(Boolean).join(", ") : known ? 'No fig close to finished' : isBasicPiece(r.p) ? 'Basic piece, not looked up' : 'Not checked for figs yet') + '</span></span></div>'
           + partPriceHtml("PART:" + r.k) + '<div class="pile-miss">' + btn(1, r.n > 1 ? "Add 1 to inventory" : "Add to inventory") + (r.n > 1 ? btn(r.n, "Add all " + r.n) : '') + '</div></div>';
       }).join("") + (rows.length > stockCap ? '<button type="button" class="reset-btn placed-wide" data-fg="stockmore">Show more (' + (rows.length - stockCap) + ')</button>' : '');
   }
   function getSellPrices() {
     if (stockSellBusy || !figIdeasReady) return;
-    var seen = {}, keys = stockSellRows().map(function (r) { return r.k; }).filter(function (k) { if (seen[k] || figIdeas.alone[k]) return false; return (seen[k] = true); }).slice(0, 50), failed = 0, last = "";
+    var seen = {}, keys = stockSellRows().map(function (r) { return r.k; }).filter(function (k) { if (seen[k] || figIdeas.alone[k] || isBasicPiece(partStock.pieces[k])) return false; return (seen[k] = true); }).slice(0, 50), failed = 0, last = "";
     stockSellBusy = true; drawStockCountList();
     runPool(keys.map(function (k) {
       return function () {
@@ -12521,7 +12521,7 @@
       o.add = (o.add || 0) + n;
       if (price > 0) o.price = price;
     });
-    rows.forEach(function (r) { if (!r.figOk) keys[addRowKey(r)] = true; });
+    rows.forEach(function (r) { if (!r.figOk && !isBasicPiece(r)) keys[addRowKey(r)] = true; });
     var scope = { own: own, failed: addFig.failed, torsos: Object.keys(keys) };
     scope.hits = function (k) {
       var plain = !((figIdeas.torsos[k] || {}).figs || []).length, before = own[k].live + own[k].stock + own[k].bench;
@@ -12560,6 +12560,7 @@
           + '<div class="pile-miss">' + (set ? btn("build", "Build for " + escapeHtml(sortSetLabel(set)), "sort-tint-green", ' data-no="' + escapeHtml(x.no) + '" data-set="' + escapeHtml(set.id) + '"') : '') + btn("build", "Build to sell", "sort-tint-green", ' data-no="' + escapeHtml(x.no) + '"') + '</div>';
       }).join("") + '<div class="pile-miss add-fig-foot">' + (better.length > 2 && !row.figAll ? btn("all", "Show " + (better.length - 2) + " more", "") : '') + keep + btn("ok", "List it anyway", "") + '</div></div>';
     }
+    if (isBasicPiece(row)) return '<div class="add-fig-note">Basic piece, so it’s only matched with figs already looked up. None need it.</div><div class="pile-miss">' + keep + '</div>';
     if (addFig.run && (scope.waiting.indexOf(k) !== -1 || scope.todo)) return '<div class="add-fig-note">Checking for figs it could make…</div>';
     if (scope.waiting.indexOf(k) !== -1 || (scope.todo && !addFig.run)) return '<div class="add-fig-note">Not checked for figs yet.</div>';
     if (failed && !(figIdeas.torsos[k] || {}).at) return '<div class="add-fig-note">Couldn’t check it for figs.</div><div class="pile-miss">' + btn("retry", "Try again", "") + keep + '</div>';
@@ -12819,11 +12820,19 @@
     return own;
   }
   function isFigPiece(o) { return /^(minifig(ure)?\b|torso\b|hips\b|legs?\b|skirt\b|head\b|headgear\b|hair\b|helmet\b)/i.test(decodeHtmlEntities(o.name || "")) || /^(973|970|3626)/.test(o.itemNo); }
-  // theme: "SW" / "" start from torsos, "SWF" / "F" from any fig piece (not weapons and tools, which are in too many figs). Torsos come first.
+  // Plain legs, heads, hair and torsos, and general accessories: low priority, so never looked up for the figs they're in. They're still
+  // matched with figs already known. Printed (a "pb" number or "Pattern") or Star Wars heads, headgear and legs are worth it.
+  function isBasicPiece(o) {
+    var name = decodeHtmlEntities(o.name || "").replace(/^minifig(ure)?,?\s*/i, ""), special = /\dp[bxs]?\d|pb\d/i.test(o.itemNo) || /\bpattern\b/i.test(name);
+    if (/^torso\b/i.test(name) || /^973/.test(o.itemNo)) return !special && /^torso,?\s*\(?plain\b/i.test(name);
+    if (/^(hips|legs?|head|headgear|hair|helmet)\b/i.test(name) || /^(970|3626)/.test(o.itemNo)) return !special && !/\bSW\b|Star Wars/.test(name);
+    return true;
+  }
+  // theme: "SW" / "" start from torsos, "SWF" / "F" from any fig piece that isn't a basic one. Torsos come first.
   function ideaTorsos(own, theme) {
     var any = /F$/.test(theme), list = Object.keys(own).filter(function (k) {
       var o = own[k];
-      return (benchIsTorso(o) || (any && isFigPiece(o) && !/^minifig(ure)?,\s*(utensil|weapon)/i.test(o.name || ""))) && (!/^SW/.test(theme) || o.sw || /\bSW\b|Star Wars/.test(o.name || ""));
+      return (benchIsTorso(o) || (any && isFigPiece(o))) && !isBasicPiece(o) && (!/^SW/.test(theme) || o.sw || /\bSW\b|Star Wars/.test(o.name || ""));
     });
     return any ? list.filter(function (k) { return benchIsTorso(own[k]); }).concat(list.filter(function (k) { return !benchIsTorso(own[k]); })) : list;
   }
@@ -12891,11 +12900,11 @@
       return benchSold("MINIFIG", no).then(function (r) { var f = figIdeas.figs[no]; f.s = r.sold; f.n = r.n; f.pat = now; });
     });
     if (third) return third;
-    var buy = {}, alone = {};
+    var buy = {}, alone = {}, keep = function (k, name) { return isBasicPiece({ itemNo: k.slice(0, k.lastIndexOf(":")), name: name }) ? IDEA_LIST_MS : IDEA_PRICE_MS; }; // a basic piece's price hardly matters, so it's kept longer
     rows.filter(function (x) { return x.value > 0; }).forEach(function (x) {
       var miss = {};
-      x.miss.forEach(function (m) { miss[m.key] = true; if (stale((figIdeas.buy[m.key] || [])[1], IDEA_PRICE_MS)) buy[m.key] = true; });
-      x.f.p.forEach(function (p) { if (own[p[0]] && !own[p[0]].price && stale((figIdeas.alone[p[0]] || [])[1], IDEA_PRICE_MS)) alone[p[0]] = true; });
+      x.miss.forEach(function (m) { miss[m.key] = true; if (stale((figIdeas.buy[m.key] || [])[1], keep(m.key, figIdeas.names[m.key]))) buy[m.key] = true; });
+      x.f.p.forEach(function (p) { if (own[p[0]] && !own[p[0]].price && stale((figIdeas.alone[p[0]] || [])[1], keep(p[0], own[p[0]].name))) alone[p[0]] = true; });
     });
     return make("Missing pieces", Object.keys(buy), function (k) {
       var p = split(k);
